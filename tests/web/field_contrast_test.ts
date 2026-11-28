@@ -21,3 +21,9 @@ Deno.test("composer has a visible border and a teal focus state; inputs use the 
   assert(/\.composer-entry:focus-within\{[^}]*border-color:var\(--field-focus\)/.test(css));
   assert(/^input,select,textarea\{[^}]*border:1px solid var\(--field-border\);background:var\(--field-bg\)/m.test(css));
 });
+Deno.test("autofilled inputs keep the shared field background and text colour", () => {
+  const block = css.match(/:-webkit-autofill[\s\S]*?-webkit-box-shadow:0 0 0 1000px var\(--field-bg\) inset[\s\S]*?-webkit-text-fill-color:var\(--text\);caret-color:var\(--text\);transition:background-color 600000s 0s,color 600000s 0s/);
+  assert(block, "autofill rule must paint --field-bg and --text");
+  assert(/input[^{]*:is\(:-webkit-autofill,:-webkit-autofill:hover,:-webkit-autofill:focus,:-webkit-autofill:active,:autofill/.test(css), "covers webkit hover/focus/active and :autofill");
+  assert(/input[^{]*:is\(:-webkit-autofill,:autofill,\.is-autofilled\):focus\{[^}]*border-color:var\(--field-focus\);[^}]*box-shadow:0 0 0 1000px var\(--field-bg\) inset/.test(css), "autofill focus keeps the teal border and inset field fill");
+});
