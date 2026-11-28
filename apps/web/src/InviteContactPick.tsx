@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Lang } from "./i18n";
-import { getContactEmailPicker, getInviteEmailDraft, setInviteEmailDraft, subscribeInviteEmailDraft, type InviteDraftKey } from "./native/contactPicker";
+import { armInviteSubmitQuiet, getContactEmailPicker, getInviteEmailDraft, setInviteEmailDraft, subscribeInviteEmailDraft, type InviteDraftKey } from "./native/contactPicker";
+import { swallowPickerGhosts } from "./modalLayer";
 
 /** Button by the invite email field, plus a chooser if the contact has several emails. Hidden when no picker is available. */
 export function useInviteContactPick(lang: Lang, onPick: (email: string) => void, draftKey: InviteDraftKey): { button: ReactNode; panel: ReactNode } {
@@ -20,16 +21,24 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
   const run = async () => {
     setErr("");
     setChoices([]);
+    armInviteSubmitQuiet(800);
+    swallowPickerGhosts(800);
     try {
       const emails = await picker.pickEmails();
       if (emails.length === 0) return;
-      if (emails.length === 1) apply(emails[0]);
-      else setChoices(emails);
+      // Always fill the first valid address. A contact with two emails used to
+      // leave the field empty until a second tap, and a leftover tap from the
+      // system "Del en kontakt" sheet then submitted the empty form.
+      apply(emails[0]);
+      setChoices(emails.length > 1 ? emails : []);
     } catch (e) {
       const noEmail = e instanceof Error && e.message === "no_email";
       setErr(noEmail
         ? (da ? "Kontakten har ingen e-mail. Skriv den selv." : "This contact has no email. Type it instead.")
         : (da ? "Kontakten kunne ikke åbnes. Skriv e-mailen selv." : "Could not open contacts. Type the email instead."));
+    } finally {
+      armInviteSubmitQuiet(800);
+      swallowPickerGhosts(800);
     }
   };
   const button = supported
