@@ -25,6 +25,19 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .contact-emails .meta{margin:0}
 .contact-email-opt{width:100%;justify-content:flex-start;text-align:left}
 input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])):focus,select:focus,textarea:focus{border-color:var(--field-focus);outline:2px solid var(--field-focus);outline-offset:1px}
+/* Chrome/Safari paint a light yellow/white :-webkit-autofill background that overrides the field colour, including in dark theme. An inset box-shadow and a very long background-color transition keep the app's field tokens; the focus ring stays on outline and border (not box-shadow). .is-autofilled is a QA hook that shares this exact paint. */
+input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit]):not([type=reset]):not([type=hidden])):is(:-webkit-autofill,:-webkit-autofill:hover,:-webkit-autofill:focus,:-webkit-autofill:active,:autofill,.is-autofilled),
+textarea:is(:-webkit-autofill,:-webkit-autofill:hover,:-webkit-autofill:focus,:-webkit-autofill:active,:autofill,.is-autofilled),
+select:is(:-webkit-autofill,:-webkit-autofill:hover,:-webkit-autofill:focus,:-webkit-autofill:active,:autofill,.is-autofilled){-webkit-box-shadow:0 0 0 1000px var(--field-bg) inset;box-shadow:0 0 0 1000px var(--field-bg) inset;-webkit-text-fill-color:var(--text);caret-color:var(--text);transition:background-color 600000s 0s,color 600000s 0s}
+/* Autofill must not replace the teal focus ring. Re-state the inset fill so it stacks with outline/border, not instead of them. */
+input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])):is(:-webkit-autofill,:autofill,.is-autofilled):focus,
+textarea:is(:-webkit-autofill,:autofill,.is-autofilled):focus,
+select:is(:-webkit-autofill,:autofill,.is-autofilled):focus{border-color:var(--field-focus);-webkit-box-shadow:0 0 0 1000px var(--field-bg) inset;box-shadow:0 0 0 1000px var(--field-bg) inset}
+/* Transparent fields sit on a different surface; keep that surface when Chrome autofills them. */
+.searchbar input:is(:-webkit-autofill,:-webkit-autofill:hover,:-webkit-autofill:focus,:-webkit-autofill:active,:autofill,.is-autofilled){-webkit-box-shadow:0 0 0 1000px var(--card) inset;box-shadow:0 0 0 1000px var(--card) inset}
+.composer-input-row .message-input:is(:-webkit-autofill,:-webkit-autofill:hover,:-webkit-autofill:focus,:-webkit-autofill:active,:autofill,.is-autofilled),
+.composer-entry .message-input:is(:-webkit-autofill,:-webkit-autofill:hover,:-webkit-autofill:focus,:-webkit-autofill:active,:autofill,.is-autofilled){-webkit-box-shadow:0 0 0 1000px var(--composer-surface) inset;box-shadow:0 0 0 1000px var(--composer-surface) inset}
+.composer-entry:focus-within .message-input:is(:-webkit-autofill,:-webkit-autofill:hover,:-webkit-autofill:focus,:-webkit-autofill:active,:autofill,.is-autofilled){-webkit-box-shadow:0 0 0 1000px var(--composer-focus) inset;box-shadow:0 0 0 1000px var(--composer-focus) inset}
 label{display:block;margin:6px 0 2px;color:var(--muted);font-size:14px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.spacer{flex:1}
 .notice{background:var(--warn);border:1px solid var(--warn-b);border-radius:10px;padding:8px 12px;font-size:14px;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
