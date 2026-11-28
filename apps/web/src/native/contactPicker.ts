@@ -25,6 +25,7 @@
 // fills the field if the card remounts when the page becomes visible again.
 import { plugin } from "./platform";
 import { holdBackDismiss } from "../backNavigation";
+import { swallowPickerGhosts } from "../modalLayer";
 
 export type ContactEmailPicker = {
   /** True when a system or native picker can be shown right now. */
@@ -84,15 +85,39 @@ export function uniqueEmails(raw: unknown): string[] {
   return acc;
 }
 
+/** Same rule as the invite field: a normal address, not a loose "a@b" fragment. */
+export function isUsableEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+}
+
+export function usableEmails(raw: unknown): string[] {
+  return uniqueEmails(raw).filter(isUsableEmail);
+}
+
+let submitQuietUntil = 0;
+/** Ignore invite-form submit for a moment after the system contact sheet closes (ghost tap). */
+export function armInviteSubmitQuiet(ms = 800): void {
+  submitQuietUntil = Math.max(submitQuietUntil, Date.now() + ms);
+}
+export function shouldIgnoreInviteSubmit(): boolean {
+  return Date.now() < submitQuietUntil;
+}
+
+function guardPickerSheet(): () => void {
+  armInviteSubmitQuiet(800);
+  swallowPickerGhosts(800);
+  const release = holdBackDismiss();
+  return () => {
+    armInviteSubmitQuiet(800);
+    swallowPickerGhosts(800);
+    const t = setTimeout(release, 800) as unknown as { unref?: () => void };
+    t.unref?.();
+  };
+}
+
 function isCancel(e: unknown): boolean {
   const name = e && typeof e === "object" && "name" in e ? String((e as { name?: string }).name) : "";
   return name === "AbortError" || name === "NotAllowedError";
-}
-
-function releaseLater(release: () => void): void {
-  // The system sheet can fire popstate just after select() resolves.
-  const t = setTimeout(release, 500) as unknown as { unref?: () => void };
-  t.unref?.();
 }
 
 function webPicker(): ContactEmailPicker {
@@ -100,21 +125,21 @@ function webPicker(): ContactEmailPicker {
   return {
     supported: () => typeof contacts()?.select === "function",
     pickEmails: async () => {
-      const release = holdBackDismiss();
+      const release = guardPickerSheet();
       try {
         // Request name as well: some Android Chrome builds returned an empty
         // email list when only "email" was asked for, even after the user
         // shared a Mailadresse on the "Del en kontakt" sheet.
         const picked = await contacts()!.select!(["name", "email"], { multiple: false });
         if (!Array.isArray(picked) || picked.length === 0) return [];
-        const emails = uniqueEmails(picked);
+        const emails = usableEmails(picked);
         if (emails.length === 0) throw new Error("no_email");
         return emails;
       } catch (e) {
         if (isCancel(e)) return [];
         throw e;
       } finally {
-        releaseLater(release);
+        release();
       }
     },
   };
@@ -129,11 +154,11 @@ function nativePicker(): ContactEmailPicker | null {
   return {
     supported: () => true,
     pickEmails: async () => {
-      const release = holdBackDismiss();
+      const release = guardPickerSheet();
       try {
         const raw = await pick.call(p);
         if (raw == null) return [];
-        const emails = uniqueEmails(raw);
+        const emails = usableEmails(raw);
         const emptyObject = raw && typeof raw === "object" && !Array.isArray(raw) && Object.keys(raw as object).length === 0;
         const emptyArray = Array.isArray(raw) && raw.length === 0;
         if (emails.length === 0 && !emptyObject && !emptyArray && raw !== "") throw new Error("no_email");
@@ -142,7 +167,7 @@ function nativePicker(): ContactEmailPicker | null {
         if (isCancel(e)) return [];
         throw e;
       } finally {
-        releaseLater(release);
+        release();
       }
     },
   };

@@ -1,5 +1,5 @@
 // Invite email field: "Vælg fra kontakter" is hidden unless a picker is available,
-// fills the field without storing anything, and lets the user choose when a
+// fills the field without sending, and prefers the first address when a
 // contact has several emails. Synthetic mocks only — no real contacts.
 const { test } = require('node:test'); const assert = require('node:assert/strict');
 const { env, delay, label, click } = require('./support.cjs');
@@ -54,11 +54,11 @@ test('Invitér person til denne samtale: several emails, user chooses one', asyn
     await openChatInvite(d, w);
     assert.ok(btn(d, 'Vælg fra kontakter'));
     await click(btn(d, 'Vælg fra kontakter')); await delay(20);
-    assert.equal(d.getElementById('me').value, '', 'field empty until a choice');
+    assert.equal(d.getElementById('me').value, 'arbejde@example.invalid', 'first valid email is filled at once');
     assert.match(d.querySelector('.contact-emails').textContent, /Kontakten har flere e-mails/);
-    const work = btn(d, 'arbejde@example.invalid'); assert.ok(work);
-    await click(work); await delay(20);
-    assert.equal(d.getElementById('me').value, 'arbejde@example.invalid');
+    const priv = btn(d, 'privat@example.invalid'); assert.ok(priv);
+    await click(priv); await delay(20);
+    assert.equal(d.getElementById('me').value, 'privat@example.invalid');
     assert.equal(d.querySelector('.contact-emails'), null, 'chooser closes');
     assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
   } finally { await f.close(); }
@@ -94,7 +94,19 @@ test('uniqueEmails and the Web Contact Picker API fill the field from a Mor-like
     assert.equal(JSON.stringify(ue([{ name: ['Mor'], email: [{ address: 'mor@example.invalid' }, { address: 'mor@example.invalid' }] }])), JSON.stringify(['mor@example.invalid']));
     assert.equal(JSON.stringify(ue([{ email: 'mailto:mor@example.invalid' }])), JSON.stringify(['mor@example.invalid']));
     assert.equal(JSON.stringify(ue([{ email: 'Mor <mor@example.invalid>' }])), JSON.stringify(['mor@example.invalid']));
+    assert.equal(JSON.stringify(ue('one@example.invalid')), JSON.stringify(['one@example.invalid']));
+    assert.equal(JSON.stringify(ue(['one@example.invalid'])), JSON.stringify(['one@example.invalid']));
+    assert.equal(JSON.stringify(ue(['one@example.invalid', 'two@example.invalid'])), JSON.stringify(['one@example.invalid', 'two@example.invalid']));
     assert.equal(JSON.stringify(ue({ email: 'one@example.invalid' })), JSON.stringify(['one@example.invalid']));
+    assert.equal(JSON.stringify(ue({ email: ['one@example.invalid', 'two@example.invalid'] })), JSON.stringify(['one@example.invalid', 'two@example.invalid']));
+    assert.equal(JSON.stringify(ue({ emails: [{ address: 'one@example.invalid' }, { value: 'two@example.invalid' }] })), JSON.stringify(['one@example.invalid', 'two@example.invalid']));
+    assert.equal(JSON.stringify(ue('one@example.invalid, two@example.invalid')), JSON.stringify(['one@example.invalid', 'two@example.invalid']));
+    assert.ok(!ue('one@example.invalid, two@example.invalid').some((x) => x.includes(',')));
+    assert.equal(JSON.stringify(ue('')), JSON.stringify([]));
+    assert.equal(JSON.stringify(ue([])), JSON.stringify([]));
+    assert.equal(JSON.stringify(ue({})), JSON.stringify([]));
+    assert.equal(JSON.stringify(ue(null)), JSON.stringify([]));
+    assert.equal(JSON.stringify(ue([{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com', 'k.sennels@example.invalid'] }])), JSON.stringify(['katrine.sof@gmail.com', 'k.sennels@example.invalid']));
 
     w.QA.setContactEmailPicker(null);
     w.QA.clearInviteEmailDrafts();
@@ -114,5 +126,82 @@ test('uniqueEmails and the Web Contact Picker API fill the field from a Mor-like
     assert.deepEqual(w.__pickedProps.props, ['name', 'email']);
     assert.equal(w.__pickedProps.multiple, false);
     assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
+  } finally { await f.close(); }
+});
+
+test('two emails from the Web Contact Picker fill the first address and do not send', async () => {
+  const f = await env(); const { d, w } = f; try {
+    w.QA.setContactEmailPicker(null);
+    w.QA.clearInviteEmailDrafts();
+    Object.defineProperty(w.navigator, 'contacts', {
+      configurable: true,
+      value: {
+        select: async () => [{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com', 'k.sennels@example.invalid'] }],
+      },
+    });
+    await openFrontInvite(d);
+    await click(btn(d, 'Vælg fra kontakter')); await delay(40);
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.match(d.querySelector('.contact-emails').textContent, /Kontakten har flere e-mails/);
+    assert.equal(d.querySelector('#ie-err'), null, 'no validation error');
+    assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
+  } finally { await f.close(); }
+});
+
+test('a leftover submit after the picker does not show a validation error or send', async () => {
+  const f = await env(); const { d, w } = f; try {
+    w.QA.setContactEmailPicker({
+      supported: () => true,
+      pickEmails: async () => ['katrine.sof@gmail.com', 'k.sennels@example.invalid'],
+    });
+    await openFrontInvite(d);
+    await click(btn(d, 'Vælg fra kontakter')); await delay(20);
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    d.getElementById('ie').form.requestSubmit();
+    await delay(30);
+    assert.equal(d.querySelector('#ie-err'), null, 'ghost submit is ignored');
+    assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+  } finally { await f.close(); }
+});
+
+test('the picked address survives a remount of the invite card', async () => {
+  const f = await env(); const { d, w } = f; try {
+    w.QA.setContactEmailPicker({
+      supported: () => true,
+      pickEmails: async () => ['katrine.sof@gmail.com', 'k.sennels@example.invalid'],
+    });
+    await openFrontInvite(d);
+    await click(btn(d, 'Vælg fra kontakter')); await delay(20);
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    d.querySelector('.sheet [aria-label="Luk"]').click(); await delay(40);
+    assert.ok(!d.getElementById('ie'));
+    await openFrontInvite(d);
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com', 'draft fills the remounted field');
+  } finally { await f.close(); }
+});
+
+test('popstate while the system picker is open does not close the card or lose the address', async () => {
+  const f = await env(); const { d, w } = f; try {
+    w.QA.setContactEmailPicker(null);
+    w.QA.clearInviteEmailDrafts();
+    let resolveSelect;
+    const pending = new Promise((r) => { resolveSelect = r; });
+    Object.defineProperty(w.navigator, 'contacts', {
+      configurable: true,
+      value: { select: async () => pending },
+    });
+    await openFrontInvite(d);
+    assert.ok(d.querySelector('.sheet'));
+    const opened = click(btn(d, 'Vælg fra kontakter'));
+    await delay(20);
+    w.history.back();
+    await delay(40);
+    assert.ok(d.querySelector('.sheet'), 'invite card stays open during the native sheet');
+    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com', 'k.sennels@example.invalid'] }]);
+    await opened;
+    await delay(40);
+    assert.ok(d.querySelector('.sheet'));
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
   } finally { await f.close(); }
 });
