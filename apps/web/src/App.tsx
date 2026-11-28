@@ -15,7 +15,7 @@ import { EditComposer } from "./EditComposer";
 import { DELAYED_SEND_SECONDS, isHeldMessage, isPendingSend, pendingSeconds, soonestPending } from "./delayedSend";
 import { invActions, invText, type PendingInv } from "./inviteText";
 import { useInviteContactPick } from "./InviteContactPick";
-import { clearInviteEmailDrafts, getInviteEmailDraft, setInviteEmailDraft } from "./native/contactPicker";
+import { clearInviteEmailDrafts, getInviteEmailDraft, setInviteEmailDraft, shouldIgnoreInviteSubmit } from "./native/contactPicker";
 import { Toast, showToast } from "./toast";
 import { ConfirmHost, confirmDialog } from "./confirmDialog";
 import { downgradeConfirmCopy } from "./planText";
@@ -911,7 +911,7 @@ function InviteByEmail({ lang, done }: { lang: Lang; done: (toast: string, tone?
   const [email, setEmail] = useState(() => getInviteEmailDraft("front")); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; text: string; plan?: boolean } | null>(null);
   const pick = useInviteContactPick(lang, (addr) => { setEmail(addr); if (msg && !msg.ok) setMsg(null); }, "front");
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); if (busy) return;
+    e.preventDefault(); if (busy || shouldIgnoreInviteSubmit()) return;
     const addr = email.trim();
     if (!EMAIL_RE.test(addr)) { setMsg({ ok: false, text: da ? "Skriv en gyldig e-mailadresse, fx navn@eksempel.dk." : "Enter a valid email address, e.g. name@example.com." }); return; }
     setBusy(true); setMsg(null);
@@ -1512,7 +1512,7 @@ function AddMember({ lang, conv, done, openPlans }: { lang: Lang; conv: string; 
   const [email, setEmail] = useState(() => getInviteEmailDraft("member")); const [role, setRole] = useState("reader"); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; text: string; plan?: boolean } | null>(null);
   const pick = useInviteContactPick(lang, (addr) => { setEmail(addr); if (msg && !msg.ok) setMsg(null); }, "member");
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); if (busy) return;
+    e.preventDefault(); if (busy || shouldIgnoreInviteSubmit()) return;
     const addr = email.trim();
     if (!EMAIL_RE.test(addr)) { setMsg({ ok: false, text: da ? "Skriv en gyldig e-mailadresse, fx navn@eksempel.dk." : "Enter a valid email address, e.g. name@example.com." }); return; }
     setBusy(true); setMsg(null);

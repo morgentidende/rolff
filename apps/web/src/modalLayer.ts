@@ -176,6 +176,33 @@ export function swallowGhostTaps(ms = 350): void {
   window.setTimeout(() => { if (Date.now() >= ghostUntil) uninstallGhost(); }, ms + 20);
 }
 
+const PICKER_GHOST_EVENTS = [...GHOST_EVENTS, "submit"] as const;
+let pickerGhostUntil = 0;
+let pickerGhostInstalled = false;
+function pickerGhostSwallow(e: Event) {
+  if (Date.now() > pickerGhostUntil) { uninstallPickerGhost(); return; }
+  if (ghostConfig.onlyTrusted && !e.isTrusted) return;
+  e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+}
+function uninstallPickerGhost() {
+  if (!pickerGhostInstalled) return; pickerGhostInstalled = false;
+  for (const n of PICKER_GHOST_EVENTS) window.removeEventListener(n, pickerGhostSwallow, true);
+}
+/**
+ * After the Android Chrome contact sheet closes, a trailing tap can land on the
+ * invite form (including Send invitation). Swallow those events even inside the
+ * open card, for a short window. Programmatic test clicks stay untouched when
+ * ghostConfig.onlyTrusted is on.
+ */
+export function swallowPickerGhosts(ms = 800): void {
+  pickerGhostUntil = Math.max(pickerGhostUntil, Date.now() + ms);
+  if (!pickerGhostInstalled) {
+    pickerGhostInstalled = true;
+    for (const n of PICKER_GHOST_EVENTS) window.addEventListener(n, pickerGhostSwallow, true);
+  }
+  window.setTimeout(() => { if (Date.now() >= pickerGhostUntil) uninstallPickerGhost(); }, ms + 20);
+}
+
 /**
  * Props for a full-screen backdrop element. A tap dismisses only when the press STARTED and ENDED
  * on the backdrop, and only at click time (never on pointerdown, which used to remove the backdrop
