@@ -185,3 +185,70 @@ test('Skift straks (kun test) on a pending downgrade also asks before applying i
   } finally { await f.close(); }
 });
 
+
+function features(planEl) {
+  return [...planEl.querySelectorAll('.plan-features li')].map(li => li.textContent.trim());
+}
+function planByTitle(root, title) {
+  return [...root.querySelectorAll('.plan')].find(p => p.querySelector('h3')?.textContent === title);
+}
+async function setEnglish(d) {
+  await click(label(d, 'Menu'));
+  const it = [...d.querySelectorAll('[role=menuitem]')].find(b => b.textContent.trim() === 'App-sprog');
+  assert.ok(it, 'App-sprog');
+  await click(it); await delay(60);
+  const en = [...d.querySelectorAll('.sheet .choice')].find(c => c.textContent.includes('English'));
+  await click(en.querySelector('input')); await delay(40);
+  const x = d.querySelector('.sheet [aria-label="Luk"], .sheet [aria-label="Close"]');
+  if (x) await click(x); await delay(40);
+}
+
+test('plan cards list features as short bullets (da and en); footnotes stay the same', async () => {
+  const f = await env(); const { d } = f; try {
+    const plans = await openPlans(f);
+    const standard = planByTitle(plans, 'Standard');
+    const premium = planByTitle(plans, 'Premium');
+    assert.ok(standard && premium);
+    assert.deepEqual(features(standard), [
+      'Beskeder på op til 160 tegn',
+      'Tonetjek af dine beskeder',
+      'Skriv med den anden forælder',
+      'Se billeder og filer, du får',
+      'Vær med, når andre tilføjer dig',
+    ]);
+    assert.deepEqual(features(premium), [
+      'Beskeder på op til 480 tegn',
+      "Send billeder, screenshots og PDF'er (tjekkes før afsendelse)",
+      'Tilføj flere personer til en samtale',
+      'Brug Rolff på flere enheder (sky-synk)',
+    ]);
+    assert.ok(!/Op til 160 tegn pr\. besked med|tjekket af AI før afsendelse|sky-synk på flere enheder/.test(plans.textContent), 'old prose is gone');
+    const rules = [...d.querySelectorAll('.plan-rule')].map(p => p.textContent);
+    assert.deepEqual(rules, ['Opgradering gælder med det samme. Nedgradering gælder fra næste periode.', 'Planen gælder kun dig – den anden forælder kan have en anden plan, og alle kan altid se vedhæftninger, de modtager.']);
+    const css = require('fs').readFileSync(require('path').join(__dirname, '../../src/styles.css'), 'utf8');
+    assert.match(css, /\.plan-features li::before\{[^}]*var\(--accent\)/);
+
+    const x = d.querySelector('.sheet [aria-label="Luk"]'); if (x) await click(x); await delay(40);
+    await setEnglish(d);
+    await click(label(d, 'Menu'));
+    const item = [...d.querySelectorAll('button,[role=menuitem]')].find(b => b.textContent.trim() === 'Plan');
+    assert.ok(item, 'Plan menu item');
+    await click(item); await delay(60);
+    const enPlans = d.querySelector('.plans'); assert.ok(enPlans);
+    assert.deepEqual(features(planByTitle(enPlans, 'Standard')), [
+      'Messages of up to 160 characters',
+      'Tone check of your messages',
+      'Write with the other parent',
+      'See pictures and files you receive',
+      'Join when others add you',
+    ]);
+    assert.deepEqual(features(planByTitle(enPlans, 'Premium')), [
+      'Messages of up to 480 characters',
+      'Send pictures, screenshots and PDFs (checked before sending)',
+      'Add more people to a conversation',
+      'Use Rolff on several devices (cloud sync)',
+    ]);
+    const enRules = [...d.querySelectorAll('.plan-rule')].map(p => p.textContent);
+    assert.deepEqual(enRules, ['Upgrades apply right away. Downgrades apply from the next period.', 'The plan only applies to you – the other parent may have a different plan, and everyone can always see attachments they receive.']);
+  } finally { await f.close(); }
+});
