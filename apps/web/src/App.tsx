@@ -1628,8 +1628,30 @@ function AccountPanel({ lang, openPlans, onForgot }: { lang: Lang; openPlans: ()
 // Display names are Standard (49) and Premium (79) in da and en. Internal ids stay text / text_attachments.
 const PLAN_TOAST_MS = 3500;
 export const PLANS = [
-  { id: "text", price: 49, da: ["Standard", "Op til 160 tegn pr. besked med AI-tonetjek og samtale med den anden forælder. Du kan se vedhæftninger og deltage, når andre tilføjer dig."], en: ["Standard", "Up to 160 characters per message with AI tone check. You can view attachments others send."] },
-  { id: "text_attachments", price: 79, da: ["Premium", "Op til 480 tegn pr. besked, og du kan sende screenshots, billeder og PDF'er (tjekket af AI før afsendelse), tilføje ekstra personer til samtaler og bruge sky-synk på flere enheder."], en: ["Premium", "Up to 480 characters per message, plus sending screenshots, images and PDFs (checked by AI before sending), adding extra people to conversations, and cloud sync across devices."] },
+  { id: "text", price: 49, da: ["Standard", [
+    "Beskeder på op til 160 tegn",
+    "Tonetjek af dine beskeder",
+    "Skriv med den anden forælder",
+    "Se billeder og filer, du får",
+    "Vær med, når andre tilføjer dig",
+  ]], en: ["Standard", [
+    "Messages of up to 160 characters",
+    "Tone check of your messages",
+    "Write with the other parent",
+    "See pictures and files you receive",
+    "Join when others add you",
+  ]] },
+  { id: "text_attachments", price: 79, da: ["Premium", [
+    "Beskeder på op til 480 tegn",
+    "Send billeder, screenshots og PDF'er (tjekkes før afsendelse)",
+    "Tilføj flere personer til en samtale",
+    "Brug Rolff på flere enheder (sky-synk)",
+  ]], en: ["Premium", [
+    "Messages of up to 480 characters",
+    "Send pictures, screenshots and PDFs (checked before sending)",
+    "Add more people to a conversation",
+    "Use Rolff on several devices (cloud sync)",
+  ]] },
 ] as const;
 const PAID_PLANS = new Set(["text", "text_attachments"]);
 export const planName = (id: string, da: boolean) => id === "free" ? (da ? "Ingen betalt plan" : "No paid plan") : ((PLANS.find((x) => x.id === id)?.[da ? "da" : "en"] ?? [id])[0]);
@@ -1733,13 +1755,15 @@ function Plans({ lang }: { lang: Lang }) {
   return (<div>
     <div className="notice" role="note"><strong>{da ? "TESTFUNKTION – ingen betaling." : "TEST FEATURE – no payment."}</strong> {da ? "Du kan skifte frit for at prøve planerne. Der trækkes ingen penge, og der er ikke koblet betaling på endnu." : "Switch freely to try the plans. Nothing is charged; no payment is connected yet."}</div>
     <div className="plans" role="list">
-      {PLANS.map((x) => { const cur = p.plan === x.id; const [title, desc] = x[da ? "da" : "en"]; const action = x.id === "text_attachments" ? (da ? "Opgradér til Premium" : "Upgrade to Premium") : p.plan === "free" ? (da ? "Vælg Standard" : "Choose Standard") : (da ? "Nedgradér til Standard" : "Downgrade to Standard"); return (
+      {PLANS.map((x) => { const cur = p.plan === x.id; const [title, points] = x[da ? "da" : "en"]; const action = x.id === "text_attachments" ? (da ? "Opgradér til Premium" : "Upgrade to Premium") : p.plan === "free" ? (da ? "Vælg Standard" : "Choose Standard") : (da ? "Nedgradér til Standard" : "Downgrade to Standard"); return (
         <section key={x.id} role="listitem" className={`card plan${cur ? " current" : ""}`} aria-current={cur ? "true" : undefined} aria-labelledby={`plan-${x.id}`}>
           {/* Quiet label, not a button. The other card gets an invisible spacer so the titles line up. */}
           {cur ? <span className="plan-badge">{da ? "Din plan" : "Your plan"}</span> : <span className="plan-badge plan-badge-spacer" aria-hidden="true">{da ? "Din plan" : "Your plan"}</span>}
           <h3 id={`plan-${x.id}`}>{title}</h3>
           <p className="price"><strong>{x.price} kr.</strong> / {da ? "md." : "month"}</p>
-          <p className="meta">{desc}</p>
+          <ul className="plan-features">
+            {points.map((point) => <li key={point}>{point}</li>)}
+          </ul>
           <div className="plan-foot">
             {p.pending_plan === x.id && <p className="meta">{da ? "Skifter hertil ved næste periode." : "Switches here next period."}</p>}
             {!cur && <button disabled={!fresh || busy || !p.test_switch} onClick={() => change(x.id)}>{action}</button>}
