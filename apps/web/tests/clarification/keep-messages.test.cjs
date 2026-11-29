@@ -21,11 +21,20 @@ test('dropdown (da): "Indtil jeg sletter dem (standard)" is first and selected b
   } finally { await f.close(); }
 });
 
-test('text under the dropdown (da): kept until I delete them, shorter is optional, 3-day warning, PDF export, other party keeps their copy', async () => {
+test('text under the dropdown (da): short bullet list with the same facts (kept until I delete them, shorter is optional, 3-day warning, export, other party keeps their copy)', async () => {
   const f = await env(); const { d } = f; try {
     const s = await openItem(d, 'Privatliv og sletning');
-    const txt = [...s.querySelectorAll('p.meta')].map(p => p.textContent).find(t => /gemmes dine beskeder/.test(t)); assert.ok(txt, 'explanation');
-    for (const part of ['indtil du selv sletter dem eller din konto', 'Vælger du en kortere tid', 'beholder de deres kopi', '3 dage før', 'mail', 'notifikation', 'eksportere samtalen som PDF', 'Eksportér samtale', 'længere tid'])
+    const list = s.querySelector('ul.bullet-list'); assert.ok(list, 'bullet list');
+    const items = [...list.querySelectorAll('li')].map(li => li.textContent.trim());
+    assert.deepEqual(items, [
+      'Som standard beholder du dine beskeder, indtil du selv sletter dem eller din konto.',
+      'Vælger du en kortere tid, forsvinder ældre beskeder for dig.',
+      'De slettes først fra serveren, når alle i samtalen har nået deres egen grænse. Den anden beholder sin kopi, hvis vedkommende har valgt længere tid.',
+      '3 dage før får du en mail (og en notifikation, hvis de er slået til).',
+      'Vil du gemme samtalen? Tryk ⋮ i samtalen → Eksportér samtale, eller vælg en længere tid.',
+    ]);
+    const txt = items.join(' ');
+    for (const part of ['indtil du selv sletter dem eller din konto', 'Vælger du en kortere tid', 'beholder sin kopi', '3 dage før', 'mail', 'notifikation', 'Eksportér samtale', 'længere tid'])
       assert.ok(txt.includes(part), part);
     assert.ok(!/OpenAI|Gemini|ChatGPT|Luna/i.test(txt));
   } finally { await f.close(); }
@@ -44,8 +53,18 @@ test('choosing a shorter time saves exactly that choice; choosing the default ag
 });
 
 test('source: English labels, explanation and the new FAQ item exist in da and en without provider names', () => {
-  for (const part of ['Until I delete them (default)', 'Indtil jeg sletter dem (standard)', 'By default your messages are kept until you delete them or your account', 'Are my old messages deleted automatically?', 'Bliver mine gamle beskeder slettet automatisk?', '3 days before the first messages disappear', '3 dage før de første beskeder forsvinder', 'export the conversation as a PDF'])
+  for (const part of ['Until I delete them (default)', 'Indtil jeg sletter dem (standard)', 'By default you keep your messages until you delete them or your account.', 'Are my old messages deleted automatically?', 'Bliver mine gamle beskeder slettet automatisk?', '3 days before the first messages disappear', '3 dage før de første beskeder forsvinder', 'export the conversation as a PDF', 'Want to save the conversation? Tap ⋮ in the conversation → Export conversation, or choose a longer time.'])
     assert.ok(APP.includes(part), part);
   const faq = APP.slice(APP.indexOf('function Faq'), APP.indexOf('export const evidenceNote'));
   assert.doesNotMatch(faq.slice(faq.indexOf('Bliver mine gamle'), faq.indexOf('Bliver mine gamle') + 900), /OpenAI|ChatGPT|Gemini|Grok|Claude/i);
+});
+
+test('source: all native selects use a custom theme-coloured chevron with room at the right edge', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../../src/styles.css'), 'utf8');
+  assert.match(css, /select{appearance:none;-webkit-appearance:none;padding-right:44px;/);
+  assert.match(css, /background-position:right 16px center/);
+  assert.match(css, /--select-chevron:url\("data:image\/svg\+xml/);
+  assert.match(css, /\[data-theme=dark\]{[^}]*--select-chevron:url\("data:image\/svg\+xml/);
+  assert.match(css, /stroke='%231d2a2a'/);
+  assert.match(css, /stroke='%23e6eeec'/);
 });
