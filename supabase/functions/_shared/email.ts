@@ -316,23 +316,24 @@ export function reportMail(p: { category: string; body: string; reportId: string
   return { subject, html, text };
 }
 
+/** Password reset. Link expiry matches the project's Auth mailer_otp_exp (3600 seconds = 1 hour), verified read-only via the Management API. */
 export function recoveryMail(p: { link: string; lang?: MailLang }) {
   const lang = mailLang(p.lang);
   if (lang === "en") {
     const subject = "Reset your Rolff password";
     const html = shell(subject, `<p style="margin:0 0 14px">Hi,</p>
-<p style="margin:0 0 22px">Someone (hopefully you) asked to reset the password for your Rolff account. Tap the button to choose a new one. The link works once and expires shortly.</p>
+<p style="margin:0 0 22px">Someone (hopefully you) asked to reset the password for your Rolff account. Tap the button to choose a new one. The link works once and expires in 1 hour.</p>
 ${btn(p.link, "Choose a new password")}
 <p style="margin:22px 0 0;font-size:13px;color:#7a807e">If you did not ask for this, you can ignore this e-mail. Your password will not change.</p>`, lang);
-    const text = `${TESTWARN_EN}Hi,\n\nSomeone (hopefully you) asked to reset the password for your Rolff account. Choose a new one here (works once, expires shortly):\n${p.link}\n\nIf you did not ask for this, you can ignore this e-mail. Your password will not change.\n\n${TEXT_FOOT}`;
+    const text = `${TESTWARN_EN}Hi,\n\nSomeone (hopefully you) asked to reset the password for your Rolff account. Choose a new one here (works once, expires in 1 hour):\n${p.link}\n\nIf you did not ask for this, you can ignore this e-mail. Your password will not change.\n\n${TEXT_FOOT}`;
     return { subject, html, text };
   }
   const subject = "Nulstil din adgangskode til Rolff";
   const html = shell(subject, `<p style="margin:0 0 14px">Hej,</p>
-<p style="margin:0 0 22px">Nogen (forhåbentlig dig) har bedt om at nulstille adgangskoden til din Rolff-konto. Tryk på knappen for at vælge en ny. Linket virker én gang og udløber efter kort tid.</p>
+<p style="margin:0 0 22px">Nogen (forhåbentlig dig) har bedt om at nulstille adgangskoden til din Rolff-konto. Tryk på knappen for at vælge en ny. Linket virker én gang og udløber om 1 time.</p>
 ${btn(p.link, "Vælg ny adgangskode")}
 <p style="margin:22px 0 0;font-size:13px;color:#7a807e">Har du ikke bedt om det, kan du se bort fra denne mail. Din adgangskode ændres ikke.</p>`, lang);
-  const text = `${TESTWARN}Hej,\n\nNogen (forhåbentlig dig) har bedt om at nulstille adgangskoden til din Rolff-konto. Vælg en ny her (virker én gang, udløber efter kort tid):\n${p.link}\n\nHar du ikke bedt om det, kan du se bort fra denne mail.`;
+  const text = `${TESTWARN}Hej,\n\nNogen (forhåbentlig dig) har bedt om at nulstille adgangskoden til din Rolff-konto. Vælg en ny her (virker én gang, udløber om 1 time):\n${p.link}\n\nHar du ikke bedt om det, kan du se bort fra denne mail.`;
   return { subject, html, text };
 }
 export function emailChangeMail(p: { link: string; current: boolean; newEmail: string; lang?: MailLang }) {
@@ -430,15 +431,15 @@ export function accountTranscriptMail(p: { conversations: number; messages: numb
     const html = shell(subject, `<p style="margin:0 0 14px">Hi,</p>
 <p style="margin:0 0 14px">Attached is a full transcript of all your conversations as they appeared to you. You asked for this copy before deleting your Rolff account.</p>
 <p style="margin:0 0 14px;font-size:14px">${p.conversations} conversations · ${p.messages} messages</p>
-<p style="margin:0">The file is an HTML document you can open and save. Message text is only in the attachment, not in this e-mail.</p>`, lang);
-    const text = `${TESTWARN_EN}Hi,\n\nAttached is a full transcript of all your conversations as they appeared to you. You asked for this copy before deleting your Rolff account.\n${p.conversations} conversations · ${p.messages} messages\nThe file is an HTML document you can open and save. Message text is only in the attachment, not in this e-mail.\n\n${TEXT_FOOT}`;
+<p style="margin:0">Open the attachment to read or save your conversations. Message text is only in the attachment, not in this e-mail.</p>`, lang);
+    const text = `${TESTWARN_EN}Hi,\n\nAttached is a full transcript of all your conversations as they appeared to you. You asked for this copy before deleting your Rolff account.\n${p.conversations} conversations · ${p.messages} messages\nOpen the attachment to read or save your conversations. Message text is only in the attachment, not in this e-mail.\n\n${TEXT_FOOT}`;
     return { subject, html, text };
   }
   const subject = "Din udskrift af alle dine samtaler i Rolff";
   const html = shell(subject, `<p style="margin:0 0 14px">Hej,</p>
 <p style="margin:0 0 14px">Vedhæftet er en fuld udskrift af alle dine samtaler, som de så ud for dig. Du bad om denne kopi, før din Rolff-konto slettes.</p>
 <p style="margin:0 0 14px;font-size:14px">${p.conversations} samtaler · ${p.messages} beskeder</p>
-<p style="margin:0">Filen er et HTML-dokument, du kan åbne og gemme. Beskedteksten står kun i vedhæftningen, ikke i denne mail.</p>`, lang);
-  const text = `${TESTWARN}Hej,\n\nVedhæftet er en fuld udskrift af alle dine samtaler, som de så ud for dig. Du bad om denne kopi, før din Rolff-konto slettes.\n${p.conversations} samtaler · ${p.messages} beskeder\nFilen er et HTML-dokument, du kan åbne og gemme. Beskedteksten står kun i vedhæftningen, ikke i denne mail.`;
+<p style="margin:0">Åbn vedhæftningen for at læse eller gemme dine samtaler. Beskedteksten står kun i vedhæftningen, ikke i denne mail.</p>`, lang);
+  const text = `${TESTWARN}Hej,\n\nVedhæftet er en fuld udskrift af alle dine samtaler, som de så ud for dig. Du bad om denne kopi, før din Rolff-konto slettes.\n${p.conversations} samtaler · ${p.messages} beskeder\nÅbn vedhæftningen for at læse eller gemme dine samtaler. Beskedteksten står kun i vedhæftningen, ikke i denne mail.`;
   return { subject, html, text };
 }
