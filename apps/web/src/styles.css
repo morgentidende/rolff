@@ -294,9 +294,8 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 .plan-foot .meta{margin:0}
 .plan-rule{margin:6px 0 0}
 .plan h3{overflow-wrap:anywhere;hyphens:auto}
-.plan-features{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
-.plan-features li{display:grid;grid-template-columns:12px 1fr;column-gap:6px;align-items:start;margin:0;font-size:12.5px;line-height:1.35;color:var(--text);overflow-wrap:anywhere}
-.plan-features li::before{content:"";width:6px;height:3.5px;margin-top:.42em;justify-self:center;border-right:1.6px solid var(--accent);border-bottom:1.6px solid var(--accent);transform:rotate(45deg);box-sizing:content-box}
+.plan-features{margin:0;font-size:12.5px;line-height:1.35;color:var(--text)}
+.plan-features li{margin:0 0 5px;overflow-wrap:anywhere}
 .plan.current{border:1px solid var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 /* Privacy and account: equal section headings, themed checkboxes, delete in its own danger card. */

@@ -1781,9 +1781,7 @@ function Plans({ lang }: { lang: Lang }) {
           {cur ? <span className="plan-badge">{da ? "Din plan" : "Your plan"}</span> : <span className="plan-badge plan-badge-spacer" aria-hidden="true">{da ? "Din plan" : "Your plan"}</span>}
           <h3 id={`plan-${x.id}`}>{title}</h3>
           <p className="price"><strong>{x.price} kr.</strong> / {da ? "md." : "month"}</p>
-          <ul className="plan-features">
-            {points.map((point) => <li key={point}>{point}</li>)}
-          </ul>
+          <BulletList variant="check" className="plan-features" items={points} />
           <div className="plan-foot">
             {p.pending_plan === x.id && <p className="meta">{da ? "Skifter hertil ved næste periode." : "Switches here next period."}</p>}
             {!cur && <button disabled={!fresh || busy || !p.test_switch} onClick={() => change(x.id)}>{action}</button>}
