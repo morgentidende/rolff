@@ -226,7 +226,7 @@ test('plan cards list features as short bullets (da and en); footnotes stay the 
     const rules = [...d.querySelectorAll('.plan-rule')].map(p => p.textContent);
     assert.deepEqual(rules, ['Opgradering gælder med det samme. Nedgradering gælder fra næste periode.', 'Planen gælder kun dig – den anden forælder kan have en anden plan, og alle kan altid se vedhæftninger, de modtager.']);
     const css = require('fs').readFileSync(require('path').join(__dirname, '../../src/styles.css'), 'utf8');
-    assert.match(css, /\.plan-features li::before\{[^}]*var\(--accent\)/);
+    assert.match(css, /\.bullet-list\.check li::before\{[^}]*var\(--accent\)/);
 
     const x = d.querySelector('.sheet [aria-label="Luk"]'); if (x) await click(x); await delay(40);
     await setEnglish(d);

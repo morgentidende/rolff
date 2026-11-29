@@ -19,6 +19,7 @@ import { clearInviteEmailDrafts, getInviteEmailDraft, setInviteEmailDraft, shoul
 import { Toast, showToast } from "./toast";
 import { ConfirmHost, confirmDialog } from "./confirmDialog";
 import { downgradeConfirmCopy } from "./planText";
+import { BulletList } from "./bulletList";
 import { PolicyView } from "./PolicyView";
 import { MuteDialog } from "./MuteDialog";
 import { MutedBellIcon } from "./icons";
@@ -479,6 +480,23 @@ function MyDataExport({ lang, email, onForgot }: { lang: Lang; email: string; on
     </form>);
 }
 
+export const RETENTION_BULLETS = {
+  da: [
+    "Som standard beholder du dine beskeder, indtil du selv sletter dem eller din konto.",
+    "Vælger du en kortere tid, forsvinder ældre beskeder for dig.",
+    "De slettes først fra serveren, når alle i samtalen har nået deres egen grænse. Den anden beholder sin kopi, hvis vedkommende har valgt længere tid.",
+    "3 dage før får du en mail (og en notifikation, hvis de er slået til).",
+    "Vil du gemme samtalen? Tryk ⋮ i samtalen → Eksportér samtale, eller vælg en længere tid.",
+  ],
+  en: [
+    "By default you keep your messages until you delete them or your account.",
+    "If you choose a shorter time, older messages disappear for you.",
+    "They are only deleted from the server once everyone in the conversation has reached their own limit. The other person keeps their copy if they chose a longer time.",
+    "3 days before, you get an e-mail (and a notification, if they are turned on).",
+    "Want to save the conversation? Tap ⋮ in the conversation → Export conversation, or choose a longer time.",
+  ],
+} as const;
+
 function PrivacyPanel({ lang, openPlans, onForgot }: { lang: Lang; openPlans: () => void; onForgot: (email: string) => void }) {
   const da = lang === "da";
   const [email, setEmail] = useState("");
@@ -512,9 +530,11 @@ function PrivacyPanel({ lang, openPlans, onForgot }: { lang: Lang; openPlans: ()
         <label htmlFor="ret">{da ? "Behold mine beskeder i" : "Keep my messages for"}</label>
         <select id="ret" value={p.retention} onChange={(e) => saveData({ ...p, retention: e.target.value })}>
           <option value="unlimited">{da ? "Indtil jeg sletter dem (standard)" : "Until I delete them (default)"}</option><option value="5y">{da ? "5 år" : "5 years"}</option><option value="1y">{da ? "1 år" : "1 year"}</option></select>
-        <p className="meta">{da ? "Som standard gemmes dine beskeder, indtil du selv sletter dem eller din konto. Vælger du en kortere tid, forsvinder ældre beskeder for dig, og de slettes fra serveren, når alle i samtalen har nået deres egen grænse. Har den anden valgt længere tid, beholder de deres kopi. 3 dage før de første beskeder forsvinder, får du en mail – og en notifikation, hvis du har slået dem til – så du kan eksportere samtalen som PDF (i samtalen: ⋮ → Eksportér samtale) eller vælge en længere tid." : "By default your messages are kept until you delete them or your account. If you choose a shorter time, older messages disappear for you and are deleted from the server once everyone in the conversation has reached their own limit. If the other person chose a longer time, they keep their copy. 3 days before the first messages disappear you get an e-mail – and a notification, if you have turned them on – so you can export the conversation as a PDF (in the conversation: ⋮ → Export conversation) or choose a longer time."}</p>
+        <BulletList items={RETENTION_BULLETS[lang]} />
+        <div className="sync-opt">
         <CheckRow checked={premium && p.cloud_sync} disabled={!premium} onChange={(v) => saveData({ ...p, cloud_sync: v })} label={da ? "Sky-synk (brug Rolff på flere enheder)" : "Cloud sync (use Rolff on several devices)"} />
         {!premium && <p className="meta sync-premium-note"><strong>{da ? "Kun Premium." : "Premium only."}</strong>{" "}<button type="button" className="textbtn strong" onClick={openPlans}>{da ? "Opgradér til Premium" : "Upgrade to Premium"}</button></p>}
+        </div>
         <p className="meta">{premium
           ? (da ? "Valgfrit og slået fra, til du selv slår det til. Ændringen gemmes med det samme. I denne testversion ligger dine beskeder altid på en server i EU (Frankfurt), uanset hvad du vælger. I mobilappen betyder “fra”, at serveren kun gemmer en besked, indtil den er leveret, og at din synk-kopi og -nøgle slettes straks. Modpartens kopi røres ikke. Mister du Premium, slås sky-synk fra automatisk med samme virkning." : "Optional and off until you turn it on. The change is saved right away. In this test version your messages are always stored on a server in the EU (Frankfurt), whatever you choose. In the mobile app, “off” means the server only keeps a message until it has been delivered, and your sync copy and key are deleted immediately. The other party’s copy is not touched. If you leave Premium, cloud sync turns off automatically with the same effect.")
           : (da ? "I denne testversion ligger dine beskeder altid på en server i EU (Frankfurt). I mobilappen betyder “fra”, at serveren kun gemmer en besked, indtil den er leveret." : "In this test version your messages are always stored on a server in the EU (Frankfurt). In the mobile app, “off” means the server only keeps a message until it has been delivered.")}</p></>}
@@ -1761,9 +1781,7 @@ function Plans({ lang }: { lang: Lang }) {
           {cur ? <span className="plan-badge">{da ? "Din plan" : "Your plan"}</span> : <span className="plan-badge plan-badge-spacer" aria-hidden="true">{da ? "Din plan" : "Your plan"}</span>}
           <h3 id={`plan-${x.id}`}>{title}</h3>
           <p className="price"><strong>{x.price} kr.</strong> / {da ? "md." : "month"}</p>
-          <ul className="plan-features">
-            {points.map((point) => <li key={point}>{point}</li>)}
-          </ul>
+          <BulletList variant="check" className="plan-features" items={points} />
           <div className="plan-foot">
             {p.pending_plan === x.id && <p className="meta">{da ? "Skifter hertil ved næste periode." : "Switches here next period."}</p>}
             {!cur && <button disabled={!fresh || busy || !p.test_switch} onClick={() => change(x.id)}>{action}</button>}

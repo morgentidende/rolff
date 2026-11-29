@@ -6,7 +6,7 @@
 .blocking-info{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:transparent;color:var(--muted);border:0;font-size:17px;padding:8px;touch-action:manipulation;border-radius:50%}
 .blocking-info:hover{color:var(--text)}
 .blocking-sort{margin:0 0 0 auto;flex:none}
-.blocking-sort select{width:auto;min-height:36px;padding:4px 28px 4px 10px;font-size:14px;border-radius:999px;color:var(--muted)}
+.blocking-sort select{width:auto;min-height:36px;padding:4px 44px 4px 10px;font-size:14px;border-radius:999px;color:var(--muted);background-position:right 14px center}
 .blocking-lead,.blocking-help,.blocking-empty{font-size:13.5px;line-height:1.4;color:var(--muted)}
 .blocking-lead{margin:0 0 10px}
 .blocking-empty{margin:4px 0 6px;font-style:italic}

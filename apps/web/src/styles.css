@@ -1,7 +1,7 @@
 @import "./blockingLists.css";
 @import "./lunaRobot.css";
-:root{--bg:#f4f6f5;--card:#fff;--text:#1d2a2a;--muted:#5b6b6a;--accent:#00788A;--accent-text:#fff;--mine:#72d7bb;--theirs:#fff;--warn:#fff4e0;--warn-b:#c98a1b;--err:#fbe9e9;--border:#d5dedc;--composer-surface:#fff;--composer-focus:#fff;--field-bg:#f3f6f5;--field-border:#6f817f;--field-focus:var(--accent)}
-[data-theme=dark]{--bg:#141a1a;--card:#1d2525;--text:#e6eeec;--muted:#9fb0ad;--accent:#4AD8E4;--accent-text:#0e1414;--mine:#155545;--theirs:#232c2c;--warn:#3a3020;--warn-b:#e0b060;--err:#3d2424;--border:#33403e;--composer-surface:#2b3534;--composer-focus:#303c3a;--field-bg:#1f2c30;--field-border:#7f979c;--field-focus:var(--accent)}
+:root{--bg:#f4f6f5;--card:#fff;--text:#1d2a2a;--muted:#5b6b6a;--accent:#00788A;--accent-text:#fff;--mine:#72d7bb;--theirs:#fff;--warn:#fff4e0;--warn-b:#c98a1b;--err:#fbe9e9;--border:#d5dedc;--composer-surface:#fff;--composer-focus:#fff;--field-bg:#f3f6f5;--field-border:#6f817f;--field-focus:var(--accent);--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%231d2a2a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+[data-theme=dark]{--bg:#141a1a;--card:#1d2525;--text:#e6eeec;--muted:#9fb0ad;--accent:#4AD8E4;--accent-text:#0e1414;--mine:#155545;--theirs:#232c2c;--warn:#3a3020;--warn-b:#e0b060;--err:#3d2424;--border:#33403e;--composer-surface:#2b3534;--composer-focus:#303c3a;--field-bg:#1f2c30;--field-border:#7f979c;--field-focus:var(--accent);--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%23e6eeec' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 /* Never let the page grow sideways: during the list→chat slide the incoming page sits translated off to the right, and
    mobile Chrome then widened the layout viewport (the list copy re-wrapped and shifted up, the page zoomed out). */
 html,body{overflow-x:clip}
@@ -17,6 +17,8 @@ button:focus:not(:focus-visible),[role=button]:focus:not(:focus-visible),[role=s
 button.ghost{background:transparent;color:var(--accent)}button:disabled{opacity:.6;cursor:default}
 /* Shared text-field style. Border >= 3:1 against the surrounding surface in both themes (WCAG 1.4.11); focus = solid brand-teal border + ring. */
 input,select,textarea{font-family:inherit;min-height:44px;padding:8px 10px;border-radius:10px;border:1px solid var(--field-border);background:var(--field-bg);color:var(--text);font-size:16px;width:100%}
+/* Custom chevron on every native select: hide the OS arrow (too tight on Samsung/Chrome) and draw one in the theme text colour, 16px from the right edge, with 44px text padding so the label never overlaps. */
+select{appearance:none;-webkit-appearance:none;padding-right:44px;background-color:var(--field-bg);background-image:var(--select-chevron);background-repeat:no-repeat;background-position:right 16px center;background-size:16px 16px}
 input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .invite-email-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:6px 0 2px}
 .invite-email-head label{margin:0;flex:1;min-width:0}
@@ -111,7 +113,7 @@ button.swatch[aria-pressed=true]{box-shadow:0 0 0 3px var(--text)}
 .chattitle .alias{white-space:nowrap}
 .chattitle .convname{font-weight:700}
 .chattitle .convstatus{font-weight:400;white-space:normal}
-select.compact{width:auto;min-height:40px;padding:6px 8px;font-size:15px}
+select.compact{width:auto;min-height:40px;padding:6px 44px 6px 8px;font-size:15px}
 button.icon{min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--text);border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:18px;flex:none}
 button.icon:hover{background:color-mix(in srgb,var(--text) 8%,transparent)}button.icon[aria-pressed=true]{color:var(--accent)}
 button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -173,11 +175,11 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
 .switch{display:flex;align-items:center;gap:10px;color:var(--text);font-size:16px;margin:6px 0 10px}.switch input{width:22px;min-height:22px;accent-color:var(--accent)}
 .wlist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .wrow{display:grid;grid-template-columns:minmax(58px,.9fr) minmax(0,1.2fr) 10px minmax(0,1.2fr) 40px;gap:6px;align-items:center}
-.wrow select,.wrow input{min-width:0;width:100%;padding:8px 6px;min-height:44px}.wrow input[type=time]{text-align:center}
+.wrow select,.wrow input{min-width:0;width:100%;padding:8px 6px;min-height:44px}.wrow select{padding-right:44px}.wrow input[type=time]{text-align:center}
 .wrow .dash{text-align:center;color:var(--muted)}.wrow button.rm{min-width:40px;color:var(--muted)}
 .card.composer{padding:4px 0 0;background:transparent;border:0;border-radius:0}
 .topbar.chat:has(form){flex-wrap:wrap}.chattitle:has(form){white-space:normal;overflow:visible;flex-basis:100%;order:9}
-.wrow select.tsel{text-align:center;text-align-last:center;font-variant-numeric:tabular-nums;padding:8px 2px}
+.wrow select.tsel{text-align:center;text-align-last:center;font-variant-numeric:tabular-nums;padding:8px 44px 8px 2px}
 button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:disabled{opacity:.5}
 #inactivity,#delete{margin:18px 0 6px;font-size:1rem}
 .words{list-style:none;padding:0;margin:8px 0}.words li{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
@@ -292,17 +294,23 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 .plan-foot .meta{margin:0}
 .plan-rule{margin:6px 0 0}
 .plan h3{overflow-wrap:anywhere;hyphens:auto}
-.plan-features{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
-.plan-features li{display:grid;grid-template-columns:12px 1fr;column-gap:6px;align-items:start;margin:0;font-size:12.5px;line-height:1.35;color:var(--text);overflow-wrap:anywhere}
-.plan-features li::before{content:"";width:6px;height:3.5px;margin-top:.42em;justify-self:center;border-right:1.6px solid var(--accent);border-bottom:1.6px solid var(--accent);transform:rotate(45deg);box-sizing:content-box}
+.plan-features{margin:0;font-size:12.5px;line-height:1.35;color:var(--text)}
+.plan-features li{margin:0 0 5px;overflow-wrap:anywhere}
 .plan.current{border:1px solid var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 /* Privacy and account: equal section headings, themed checkboxes, delete in its own danger card. */
 .privacy .psec{margin:0 0 18px}
 .privacy .psec-h{font-size:17px;font-weight:650;line-height:1.3;margin:6px 0 8px}
 .check-row.is-disabled{opacity:.65;cursor:default}
-.privacy .sync-premium-note{margin-top:2px}
+.privacy .sync-opt{margin:0}.privacy .sync-opt .check-row{padding-bottom:0}.privacy .sync-premium-note{margin:0 0 8px 36px;padding-top:0}
 .privacy .sync-premium-note .textbtn{margin-left:0}
+/* Shared teal-dot / teal-check list (privacy explainers and plan features). */
+.bullet-list{margin:8px 0 14px;padding:0;list-style:none;font-size:15px;line-height:1.45;color:var(--muted)}
+.bullet-list li{position:relative;margin:0 0 8px;padding-left:22px}
+.bullet-list li:last-child{margin:0}
+.bullet-list li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.bullet-list.check li::before{width:12px;height:12px;border-radius:0;top:.35em;background-color:var(--accent);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat}
+
 .privacy form{margin:0}
 .danger-card{border:1.5px solid #c0392b;border-radius:14px;padding:12px 14px 14px;background:color-mix(in srgb,#c0392b 5%,var(--card))}
 [data-theme=dark] .danger-card{border-color:#ff8a80;background:color-mix(in srgb,#ff8a80 6%,var(--card))}
@@ -511,7 +519,7 @@ details.more p{font-size:13.5px;line-height:1.5;color:var(--muted);margin:0 0 10
 .day-closed{color:var(--muted);font-size:13.5px;line-height:1.2}
 .day-ranges{display:flex;flex-direction:column;gap:4px;min-width:0}
 .times .day-ranges .wrow{display:grid;grid-template-columns:minmax(0,1fr) 10px minmax(0,1fr) 32px;gap:4px;align-items:center;padding:0;margin:0}
-.times .day-ranges .wrow select.tsel{min-height:32px;padding:2px 2px;font-size:13.5px}
+.times .day-ranges .wrow select.tsel{min-height:32px;padding:2px 44px 2px 2px;font-size:13.5px}
 .times .day-ranges .wrow button.rm{width:32px;min-width:32px;min-height:32px}
 .dayrow-actions{display:flex;flex-direction:column;gap:0;flex:none;padding-top:0}
 .dayrow-actions .icon{width:32px;min-width:32px;min-height:32px;color:var(--muted);border-radius:8px;font-size:18px;line-height:1}
