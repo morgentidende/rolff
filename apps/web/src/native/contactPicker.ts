@@ -25,7 +25,8 @@
 // fills the field if the card remounts when the page becomes visible again.
 import { plugin } from "./platform";
 import { holdBackDismiss } from "../backNavigation";
-import { swallowPickerGhosts } from "../modalLayer";
+import { holdPickerGhosts, swallowPickerGhosts } from "../modalLayer";
+import { noteContactPickProperties, noteContactPickRaw, startContactPickDiag } from "../contactPickDiag";
 
 export type ContactEmailPicker = {
   /** True when a system or native picker can be shown right now. */
@@ -94,25 +95,56 @@ export function usableEmails(raw: unknown): string[] {
   return uniqueEmails(raw).filter(isUsableEmail);
 }
 
+export type InviteDraftKey = "front" | "member";
+
 let submitQuietUntil = 0;
+let pickHolds = 0;
+let activeDraftKey: InviteDraftKey | null = null;
 /** Ignore invite-form submit for a moment after the system contact sheet closes (ghost tap). */
 export function armInviteSubmitQuiet(ms = 800): void {
   submitQuietUntil = Math.max(submitQuietUntil, Date.now() + ms);
 }
 export function shouldIgnoreInviteSubmit(): boolean {
-  return Date.now() < submitQuietUntil;
+  return Date.now() < submitQuietUntil || pickHolds > 0;
+}
+
+/**
+ * True from the moment the system contact sheet opens until a short grace
+ * after it closes. The 800 ms ghost window used to start at open and expire
+ * while the user was still choosing a contact; the leftover tap then hit the
+ * invite card's backdrop and closed it before select() resolved.
+ */
+export function isContactPickInFlight(): boolean {
+  return pickHolds > 0 || Date.now() < submitQuietUntil;
+}
+
+export function beginContactPick(draftKey?: InviteDraftKey): () => void {
+  pickHolds++;
+  if (draftKey) activeDraftKey = draftKey;
+  if (pickHolds === 1) startContactPickDiag();
+  const releaseGhost = holdPickerGhosts(800);
+  const releaseBack = holdBackDismiss();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    armInviteSubmitQuiet(800);
+    swallowPickerGhosts(800);
+    const t = setTimeout(() => {
+      pickHolds = Math.max(0, pickHolds - 1);
+      releaseGhost();
+      releaseBack();
+    }, 800) as unknown as { unref?: () => void };
+    t.unref?.();
+  };
+}
+
+function rememberPicked(emails: string[]): void {
+  if (activeDraftKey && emails[0]) setInviteEmailDraft(activeDraftKey, emails[0]);
 }
 
 function guardPickerSheet(): () => void {
-  armInviteSubmitQuiet(800);
-  swallowPickerGhosts(800);
-  const release = holdBackDismiss();
-  return () => {
-    armInviteSubmitQuiet(800);
-    swallowPickerGhosts(800);
-    const t = setTimeout(release, 800) as unknown as { unref?: () => void };
-    t.unref?.();
-  };
+  return beginContactPick();
 }
 
 function isCancel(e: unknown): boolean {
@@ -130,13 +162,23 @@ function webPicker(): ContactEmailPicker {
         // Request name as well: some Android Chrome builds returned an empty
         // email list when only "email" was asked for, even after the user
         // shared a Mailadresse on the "Del en kontakt" sheet.
+        try {
+          const props = await contacts()!.getProperties?.();
+          if (props !== undefined) noteContactPickProperties(props);
+        } catch (e) { noteContactPickProperties({ error: String(e) }); }
         const picked = await contacts()!.select!(["name", "email"], { multiple: false });
-        if (!Array.isArray(picked) || picked.length === 0) return [];
+        if (!Array.isArray(picked) || picked.length === 0) {
+          noteContactPickRaw(picked, [], picked && Array.isArray(picked) ? "" : "empty_or_non_array");
+          return [];
+        }
         const emails = usableEmails(picked);
+        noteContactPickRaw(picked, emails, emails.length === 0 ? "no_email" : "");
         if (emails.length === 0) throw new Error("no_email");
+        rememberPicked(emails);
         return emails;
       } catch (e) {
-        if (isCancel(e)) return [];
+        if (isCancel(e)) { noteContactPickRaw({ cancelled: true, name: (e as { name?: string })?.name }, [], "cancelled"); return []; }
+        if (!(e instanceof Error && e.message === "no_email")) noteContactPickRaw({ error: String(e) }, [], String(e));
         throw e;
       } finally {
         release();
@@ -157,11 +199,16 @@ function nativePicker(): ContactEmailPicker | null {
       const release = guardPickerSheet();
       try {
         const raw = await pick.call(p);
-        if (raw == null) return [];
+        if (raw == null) { noteContactPickRaw(raw, [], "empty"); return []; }
         const emails = usableEmails(raw);
         const emptyObject = raw && typeof raw === "object" && !Array.isArray(raw) && Object.keys(raw as object).length === 0;
         const emptyArray = Array.isArray(raw) && raw.length === 0;
-        if (emails.length === 0 && !emptyObject && !emptyArray && raw !== "") throw new Error("no_email");
+        if (emails.length === 0 && !emptyObject && !emptyArray && raw !== "") {
+          noteContactPickRaw(raw, emails, "no_email");
+          throw new Error("no_email");
+        }
+        noteContactPickRaw(raw, emails, emails.length === 0 ? "empty" : "");
+        rememberPicked(emails);
         return emails;
       } catch (e) {
         if (isCancel(e)) return [];
@@ -184,7 +231,6 @@ export function getContactEmailPicker(): ContactEmailPicker {
   return override ?? nativePicker() ?? webPicker();
 }
 
-export type InviteDraftKey = "front" | "member";
 const DRAFT_PREFIX = "rolff.inviteEmail.";
 const draftMem: Partial<Record<InviteDraftKey, string>> = {};
 const draftSubs = new Set<(key: InviteDraftKey, email: string) => void>();
