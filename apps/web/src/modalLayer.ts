@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 import { afterSettle } from "./viewportSettle";
+import { recordPickEvent } from "./contactPickDiag";
 
 /**
  * Shared behaviour for every modal surface (sheets, confirm/mute dialogs, native <dialog>s,
@@ -178,29 +179,51 @@ export function swallowGhostTaps(ms = 350): void {
 
 const PICKER_GHOST_EVENTS = [...GHOST_EVENTS, "submit"] as const;
 let pickerGhostUntil = 0;
+let pickerGhostHolds = 0;
 let pickerGhostInstalled = false;
+function pickerGhostActive(): boolean {
+  return pickerGhostHolds > 0 || Date.now() <= pickerGhostUntil;
+}
 function pickerGhostSwallow(e: Event) {
-  if (Date.now() > pickerGhostUntil) { uninstallPickerGhost(); return; }
+  if (!pickerGhostActive()) { uninstallPickerGhost(); return; }
   if (ghostConfig.onlyTrusted && !e.isTrusted) return;
   e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
+  recordPickEvent("picker-ghost-swallowed", e.type);
 }
 function uninstallPickerGhost() {
   if (!pickerGhostInstalled) return; pickerGhostInstalled = false;
   for (const n of PICKER_GHOST_EVENTS) window.removeEventListener(n, pickerGhostSwallow, true);
 }
+function installPickerGhost(): void {
+  if (pickerGhostInstalled) return;
+  pickerGhostInstalled = true;
+  for (const n of PICKER_GHOST_EVENTS) window.addEventListener(n, pickerGhostSwallow, true);
+}
 /**
  * After the Android Chrome contact sheet closes, a trailing tap can land on the
  * invite form (including Send invitation). Swallow those events even inside the
- * open card, for a short window. Programmatic test clicks stay untouched when
- * ghostConfig.onlyTrusted is on.
+ * open card. A one-shot window expires; holdPickerGhosts() stays active until released.
+ * Programmatic test clicks stay untouched when ghostConfig.onlyTrusted is on.
  */
 export function swallowPickerGhosts(ms = 800): void {
   pickerGhostUntil = Math.max(pickerGhostUntil, Date.now() + ms);
-  if (!pickerGhostInstalled) {
-    pickerGhostInstalled = true;
-    for (const n of PICKER_GHOST_EVENTS) window.addEventListener(n, pickerGhostSwallow, true);
-  }
-  window.setTimeout(() => { if (Date.now() >= pickerGhostUntil) uninstallPickerGhost(); }, ms + 20);
+  installPickerGhost();
+  window.setTimeout(() => { if (!pickerGhostActive()) uninstallPickerGhost(); }, ms + 20);
+}
+/** Keep the picker ghost swallow active for the whole system-sheet, then a short grace. */
+export function holdPickerGhosts(graceMs = 800): () => void {
+  pickerGhostHolds++;
+  installPickerGhost();
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    pickerGhostUntil = Math.max(pickerGhostUntil, Date.now() + graceMs);
+    window.setTimeout(() => {
+      pickerGhostHolds = Math.max(0, pickerGhostHolds - 1);
+      if (!pickerGhostActive()) uninstallPickerGhost();
+    }, graceMs);
+  };
 }
 
 /**

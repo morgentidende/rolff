@@ -47,6 +47,10 @@ function assertEn(m: { subject: string; html: string; text: string }, subj: stri
 Deno.test("English: recovery, e-mail change, inactivity and export receipts", () => {
   assertEn(recoveryMail({ link, lang: "en" }), "Reset your Rolff password");
   assert(recoveryMail({ link, lang: "en" }).text.includes(link));
+  const recEn = recoveryMail({ link, lang: "en" });
+  assert(recEn.html.includes("The link works once and expires in 1 hour."));
+  assert(recEn.text.includes("expires in 1 hour"));
+  assert(!recEn.html.includes("expires shortly") && !recEn.text.includes("expires shortly"));
   assertEn(emailChangeMail({ link: "", current: true, newEmail: "n@x.test", lang: "en" }), "Your e-mail in Rolff is about to be changed");
   assert(!emailChangeMail({ link: "", current: true, newEmail: "<x>@y.dk", lang: "en" }).html.includes("<x>"));
   const confirm = emailChangeMail({ link, current: false, newEmail: "n@x.test", lang: "en" });
@@ -63,6 +67,8 @@ Deno.test("English: recovery, e-mail change, inactivity and export receipts", ()
   const pre = accountTranscriptMail({ conversations: 2, messages: 9, lang: "en" });
   assertEn(pre, "Your transcript of all your Rolff conversations");
   assert(pre.html.includes("2 conversations") && pre.html.includes("9 messages"));
+  assert(pre.html.includes("Open the attachment to read or save your conversations."));
+  assert(!pre.html.includes("HTML document") && !pre.text.includes("HTML document"));
   assert(!pre.html.includes("<script>") && !pre.text.includes("Hej,"));
 });
 
@@ -77,9 +83,15 @@ Deno.test("Danish remains the default and matches explicit da", () => {
   const r = recoveryMail({ link });
   assert(r.html.startsWith('<!doctype html><html lang="da">'));
   assertEquals(r.subject, "Nulstil din adgangskode til Rolff");
+  assert(r.html.includes("Linket virker én gang og udløber om 1 time."));
+  assert(r.text.includes("udløber om 1 time"));
+  assert(!r.html.includes("efter kort tid") && !r.text.includes("efter kort tid"));
   assert(inactivityMail({ link: "https://x" }).text.includes("14 dage"));
   assertEquals(exportMail(exportArgs).subject, "Din udskrift af samtalen fra Rolff");
   assertEquals(accountTranscriptMail({ conversations: 1, messages: 1 }).subject, "Din udskrift af alle dine samtaler i Rolff");
+  const preDa = accountTranscriptMail({ conversations: 1, messages: 1 });
+  assert(preDa.html.includes("Åbn vedhæftningen for at læse eller gemme dine samtaler."));
+  assert(!preDa.html.includes("HTML-dokument"));
 });
 
 Deno.test("garbage lang falls back to Danish", () => {
