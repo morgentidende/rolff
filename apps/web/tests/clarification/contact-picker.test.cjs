@@ -205,3 +205,108 @@ test('popstate while the system picker is open does not close the card or lose t
     assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
   } finally { await f.close(); }
 });
+
+function tapBackdrop(w, d) {
+  const overlay = d.querySelector('.overlay.anchored-overlay') || d.querySelector('.overlay');
+  assert.ok(overlay, 'invite overlay');
+  overlay.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
+  overlay.dispatchEvent(new w.Event('pointerup', { bubbles: true }));
+  overlay.click();
+}
+
+function fireSheetLifecycle(w, d) {
+  const vis = { value: 'hidden' };
+  Object.defineProperty(d, 'visibilityState', { configurable: true, get: () => vis.value });
+  d.dispatchEvent(new w.Event('visibilitychange'));
+  vis.value = 'visible';
+  d.dispatchEvent(new w.Event('visibilitychange'));
+  w.dispatchEvent(new w.Event('blur'));
+  w.dispatchEvent(new w.Event('focus'));
+  w.dispatchEvent(new w.Event('resize'));
+  w.history.back();
+}
+
+test('a leftover backdrop tap after the 800 ms window does not close the card before select() fills the field', async () => {
+  const f = await env(); const { d, w } = f; try {
+    w.QA.setContactEmailPicker(null);
+    w.QA.clearInviteEmailDrafts();
+    let resolveSelect;
+    const pending = new Promise((r) => { resolveSelect = r; });
+    Object.defineProperty(w.navigator, 'contacts', {
+      configurable: true,
+      value: {
+        getProperties: async () => ['name', 'email', 'tel'],
+        select: async () => pending,
+      },
+    });
+    await openFrontInvite(d);
+    assert.ok(d.querySelector('.sheet'));
+    const opened = click(btn(d, 'Vælg fra kontakter'));
+    await delay(20);
+    fireSheetLifecycle(w, d);
+    await delay(1000);
+    tapBackdrop(w, d);
+    await delay(40);
+    assert.ok(d.querySelector('.sheet'), 'invite card stays open after a leftover backdrop tap');
+    assert.ok(d.getElementById('ie'), 'field is still mounted');
+    d.getElementById('ie').form.requestSubmit();
+    await delay(30);
+    assert.equal(d.querySelector('#ie-err'), null, 'submit is still ignored while the picker is open');
+    assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
+    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com', 'k.sennels@example.invalid'] }]);
+    await opened;
+    await delay(40);
+    assert.ok(d.querySelector('.sheet'));
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.equal(d.querySelector('#ie-err'), null);
+    const diag = d.querySelector('.contact-diag');
+    assert.ok(diag, 'Fejlinfo is shown after a pick attempt');
+    assert.match(diag.textContent, /Fejlinfo/);
+    assert.match(diag.textContent, /ka\*\*\*@gmail\.com/);
+    assert.ok(!diag.textContent.includes('katrine.sof@gmail.com'), 'full email is masked');
+    assert.match(diag.textContent, /backdrop-close-blocked/);
+    assert.match(diag.textContent, /visibilitychange/);
+    assert.match(diag.textContent, /select\(\):/);
+    assert.match(diag.textContent, /getProperties\(\):/);
+  } finally { await f.close(); }
+});
+
+test('Fejlinfo shows the raw, masked picker result and the field value', async () => {
+  const f = await env(); const { d, w } = f; try {
+    w.QA.setContactEmailPicker({
+      supported: () => true,
+      pickEmails: async () => ['katrine.sof@gmail.com', 'k.sennels@example.invalid'],
+    });
+    await openFrontInvite(d);
+    await click(btn(d, 'Vælg fra kontakter')); await delay(40);
+    const diag = d.querySelector('[data-testid="contact-diag"]');
+    assert.ok(diag);
+    assert.match(diag.textContent, /Fejlinfo \(kun på denne enhed, sendes ikke\)/);
+    assert.match(diag.textContent, /field: ka\*\*\*@gmail\.com/);
+    assert.ok(!diag.textContent.includes('katrine.sof@gmail.com'));
+    assert.ok(!diag.textContent.includes('k.sennels@example.invalid'));
+  } finally { await f.close(); }
+});
+
+test('closing the card while select() is still pending keeps the address for a reopen', async () => {
+  const f = await env(); const { d, w } = f; try {
+    w.QA.setContactEmailPicker(null);
+    w.QA.clearInviteEmailDrafts();
+    let resolveSelect;
+    const pending = new Promise((r) => { resolveSelect = r; });
+    Object.defineProperty(w.navigator, 'contacts', {
+      configurable: true,
+      value: { select: async () => pending },
+    });
+    await openFrontInvite(d);
+    const opened = click(btn(d, 'Vælg fra kontakter'));
+    await delay(20);
+    d.querySelector('.sheet [aria-label="Luk"]').click(); await delay(40);
+    assert.ok(!d.getElementById('ie'), 'card can still be closed with X');
+    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com'] }]);
+    await opened;
+    await delay(40);
+    await openFrontInvite(d);
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com', 'draft is written even if the card unmounted mid-pick');
+  } finally { await f.close(); }
+});
