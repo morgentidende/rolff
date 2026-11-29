@@ -21,6 +21,14 @@ const subs = new Set<() => void>();
 let listening = false;
 const off: Array<() => void> = [];
 
+
+export function userActivationLabel(): string {
+  try {
+    const ua = (navigator as Navigator & { userActivation?: { isActive?: boolean; hasBeenActive?: boolean } }).userActivation;
+    if (!ua) return "n/a";
+    return `isActive=${!!ua.isActive} hasBeenActive=${!!ua.hasBeenActive}`;
+  } catch { return "n/a"; }
+}
 export function maskEmail(value: string): string {
   const m = value.trim().match(/^(.{1,2})([^@]*)(@.+)$/);
   if (!m) return value;
@@ -109,7 +117,7 @@ export function startContactPickDiag(): void {
     events: [],
     error: "",
   };
-  recordPickEvent("pick-start", `contacts=${cap.hasContacts} select=${cap.hasSelect}`);
+  recordPickEvent("pick-start", `contacts=${cap.hasContacts} select=${cap.hasSelect} ${userActivationLabel()}`);
   if (!listening && typeof window !== "undefined") {
     listening = true;
     listen(document, "visibilitychange", () => recordPickEvent("visibilitychange", document.visibilityState));
@@ -166,4 +174,16 @@ export function formatContactPickReport(r: ContactPickReport, lang: "da" | "en" 
     ...r.events.map((e) => `  +${e.t}ms ${e.ev}${e.detail ? ` ${e.detail}` : ""}`),
   ];
   return lines.filter((x, i) => x !== "" || i < 3).join("\n");
+}
+
+/** True when select() came back empty almost immediately after the page was hidden — the Chrome system-picker cancellation bug, not a normal user cancel. */
+export function isImmediateEmptyPick(maxMs = 2000): boolean {
+  const r = getContactPickReport();
+  if (!r) return false;
+  const resolved = [...r.events].reverse().find((e) => e.ev === "select-resolved");
+  if (!resolved || resolved.t > maxMs) return false;
+  if (r.emails.length > 0) return false;
+  const empty = r.raw === "[]" || r.raw === "" || r.error === "cancelled" || r.error === "empty_or_non_array" || (r.raw.startsWith("[") && !r.raw.includes("@"));
+  if (!empty) return false;
+  return r.events.some((e) => e.ev === "visibilitychange" && e.detail === "hidden" && e.t <= resolved.t);
 }

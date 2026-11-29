@@ -26,7 +26,7 @@
 import { plugin } from "./platform";
 import { holdBackDismiss } from "../backNavigation";
 import { holdPickerGhosts, swallowPickerGhosts } from "../modalLayer";
-import { noteContactPickProperties, noteContactPickRaw, startContactPickDiag } from "../contactPickDiag";
+import { noteContactPickProperties, noteContactPickRaw, recordPickEvent, startContactPickDiag, userActivationLabel } from "../contactPickDiag";
 
 export type ContactEmailPicker = {
   /** True when a system or native picker can be shown right now. */
@@ -95,6 +95,25 @@ export function usableEmails(raw: unknown): string[] {
   return uniqueEmails(raw).filter(isUsableEmail);
 }
 
+/** Emails from a vCard / .vcf file the user picked. Not uploaded. */
+export function emailsFromVCard(text: string): string[] {
+  const unfolded = String(text || "").replace(/\r\n/g, "\n").replace(/\n[ \t]/g, "");
+  const acc: string[] = [];
+  const seen = new Set<string>();
+  for (const line of unfolded.split("\n")) {
+    const m = line.match(/^(?:item\d+\.)?EMAIL(?:;[^:]*)?:(.*)$/i);
+    if (!m) continue;
+    for (const email of uniqueEmails(m[1].replace(/\\,/g, ",").replace(/\\n/g, " "))) {
+      const key = email.toLocaleLowerCase();
+      if (seen.has(key) || !isUsableEmail(email)) continue;
+      seen.add(key);
+      acc.push(email);
+    }
+  }
+  return acc;
+}
+
+
 export type InviteDraftKey = "front" | "member";
 
 let submitQuietUntil = 0;
@@ -162,11 +181,16 @@ function webPicker(): ContactEmailPicker {
         // Request name as well: some Android Chrome builds returned an empty
         // email list when only "email" was asked for, even after the user
         // shared a Mailadresse on the "Del en kontakt" sheet.
-        try {
-          const props = await contacts()!.getProperties?.();
-          if (props !== undefined) noteContactPickProperties(props);
-        } catch (e) { noteContactPickProperties({ error: String(e) }); }
-        const picked = await contacts()!.select!(["name", "email"], { multiple: false });
+        // Call select() first, still in the click's user-activation window.
+        // Awaiting getProperties() first is unnecessary (and would be risky if a
+        // future Chrome build treated that delay as a lost gesture). The system
+        // picker on current Chrome can still resolve [] immediately when the
+        // tab is hidden by the picker itself (Chromium 577199632); that is a
+        // browser bug, not something getProperties() can fix.
+        recordPickEvent("select-call", userActivationLabel());
+        const pickedP = contacts()!.select!(["name", "email"], { multiple: false });
+        void contacts()!.getProperties?.()?.then((props: unknown) => noteContactPickProperties(props), (e: unknown) => noteContactPickProperties({ error: String(e) }));
+        const picked = await pickedP;
         if (!Array.isArray(picked) || picked.length === 0) {
           noteContactPickRaw(picked, [], picked && Array.isArray(picked) ? "" : "empty_or_non_array");
           return [];

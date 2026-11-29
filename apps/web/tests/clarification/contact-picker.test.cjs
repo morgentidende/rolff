@@ -21,9 +21,11 @@ test('without a picker the contacts button is hidden on both invite cards', asyn
   const f = await env(); const { d, w } = f; try {
     await openFrontInvite(d);
     assert.equal(btn(d, 'Vælg fra kontakter'), undefined);
+    assert.ok(btn(d, 'Vælg visitkort (.vcf)'), 'vcf fallback is always available');
     d.querySelector('.sheet [aria-label="Luk"]').click(); await delay(40);
     await openChatInvite(d, w);
     assert.equal(btn(d, 'Vælg fra kontakter'), undefined);
+    assert.ok(btn(d, 'Vælg visitkort (.vcf)'));
     assert.ok(d.getElementById('me'), 'in-conversation email field still there');
   } finally { await f.close(); }
 });
@@ -308,5 +310,73 @@ test('closing the card while select() is still pending keeps the address for a r
     await delay(40);
     await openFrontInvite(d);
     assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com', 'draft is written even if the card unmounted mid-pick');
+  } finally { await f.close(); }
+});
+
+
+const SAMPLE_VCF = [
+  'BEGIN:VCARD',
+  'VERSION:3.0',
+  'N:Sennels;Katrine Sofie;;;',
+  'FN:Katrine Sofie Sennels',
+  'EMAIL;TYPE=INTERNET:katrine.sof@gmail.com',
+  'item1.EMAIL;TYPE=WORK:k.sennels@example.invalid',
+  'TEL;TYPE=CELL:+4500000000',
+  'PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAAAQABAAD',
+  'END:VCARD',
+].join('\n');
+
+test('emailsFromVCard reads EMAIL lines and ignores photo data', async () => {
+  const f = await env(); const { w } = f; try {
+    const emails = w.QA.emailsFromVCard(SAMPLE_VCF);
+    assert.equal(JSON.stringify(emails), JSON.stringify(['katrine.sof@gmail.com', 'k.sennels@example.invalid']));
+    assert.equal(JSON.stringify(w.QA.emailsFromVCard('')), JSON.stringify([]));
+    assert.equal(JSON.stringify(w.QA.emailsFromVCard('BEGIN:VCARD\nFN:No Mail\nEND:VCARD')), JSON.stringify([]));
+    const folded = 'BEGIN:VCARD\nEMAIL;TYPE=INTERNET\r\n :folded@example.invalid\r\nEND:VCARD';
+    assert.equal(JSON.stringify(w.QA.emailsFromVCard(folded)), JSON.stringify(['folded@example.invalid']));
+  } finally { await f.close(); }
+});
+
+test('choosing a .vcf visitkort fills the first email and is not sent', async () => {
+  const f = await env(); const { d, w } = f; try {
+    await openFrontInvite(d);
+    const input = d.querySelector('input[type="file"][accept*="vcf"]');
+    assert.ok(input, 'hidden vcf input');
+    const file = new w.File([SAMPLE_VCF], 'katrine.vcf', { type: 'text/vcard' });
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    input.dispatchEvent(new w.Event('change', { bubbles: true }));
+    await delay(80);
+    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.match(d.querySelector('.contact-emails').textContent, /Kontakten har flere e-mails/);
+    assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
+  } finally { await f.close(); }
+});
+
+test('an immediate empty select() after the page is hidden explains the fallback', async () => {
+  const f = await env(); const { d, w } = f; try {
+    w.QA.setContactEmailPicker(null);
+    w.QA.clearInviteEmailDrafts();
+    let resolveSelect;
+    const pending = new Promise((r) => { resolveSelect = r; });
+    Object.defineProperty(w.navigator, 'contacts', {
+      configurable: true,
+      value: { getProperties: async () => ['name', 'email'], select: async () => pending },
+    });
+    await openFrontInvite(d);
+    const opened = click(btn(d, 'Vælg fra kontakter'));
+    await delay(20);
+    Object.defineProperty(d, 'visibilityState', { configurable: true, get: () => 'hidden' });
+    d.dispatchEvent(new w.Event('visibilitychange'));
+    await delay(20);
+    resolveSelect([]);
+    await opened;
+    await delay(40);
+    assert.ok(d.querySelector('.sheet'), 'card stays open');
+    assert.equal(d.getElementById('ie').value, '');
+    assert.match(d.querySelector('.contact-empty-hint').textContent, /Kontaktlisten lukkede, før der blev valgt nogen/);
+    assert.ok(btn(d, 'Vælg visitkort (.vcf)'));
+    const diag = d.querySelector('[data-testid="contact-diag"]');
+    assert.ok(diag);
+    assert.match(diag.textContent, /select\(\): \[\]/);
   } finally { await f.close(); }
 });
