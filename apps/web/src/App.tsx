@@ -27,6 +27,8 @@ import { onDeepLink } from "./native/deepLinks";
 import { isNative } from "./native/platform";
 import { afterSettle } from "./viewportSettle";
 import { useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { isContactPickInFlight } from "./native/contactPicker";
+import { recordPickEvent } from "./contactPickDiag";
 import { playPage, preparePage, whenPageSettled, type PendingPage } from "./pageTransition";
 import { fetchCard, peekCard, prefetchCard, setCardCacheOwner } from "./cardCache";
 import { CardSkeleton } from "./CardSkeleton";
@@ -300,7 +302,11 @@ function SheetView({ title, close, lang, children, anchor }: { title: string; cl
   const ref = useRef<HTMLDivElement>(null), layer = useRef<HTMLDivElement>(null);
   useBackLayer(true,close);
   useModalLayer(true, layer);
-  const backdrop = useBackdropDismiss(close);
+  const backdrop = useBackdropDismiss(close, () => {
+    if (!isContactPickInFlight()) return false;
+    recordPickEvent("backdrop-close-blocked");
+    return true;
+  });
   // Inside a conversation every card hangs directly under the chat header (see useUnderChatHeader).
   const underHeader = useUnderChatHeader();
   const top = underHeader !== null;
