@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 import { afterSettle } from "./viewportSettle";
-import { recordPickEvent } from "./contactPickDiag";
 
 /**
  * Shared behaviour for every modal surface (sheets, confirm/mute dialogs, native <dialog>s,
@@ -188,7 +187,6 @@ function pickerGhostSwallow(e: Event) {
   if (!pickerGhostActive()) { uninstallPickerGhost(); return; }
   if (ghostConfig.onlyTrusted && !e.isTrusted) return;
   e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault();
-  recordPickEvent("picker-ghost-swallowed", e.type);
 }
 function uninstallPickerGhost() {
   if (!pickerGhostInstalled) return; pickerGhostInstalled = false;

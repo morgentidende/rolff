@@ -26,7 +26,6 @@
 import { plugin } from "./platform";
 import { holdBackDismiss } from "../backNavigation";
 import { holdPickerGhosts, swallowPickerGhosts } from "../modalLayer";
-import { noteContactPickProperties, noteContactPickRaw, recordPickEvent, startContactPickDiag, userActivationLabel } from "../contactPickDiag";
 
 export type ContactEmailPicker = {
   /** True when a system or native picker can be shown right now. */
@@ -137,10 +136,41 @@ export function isContactPickInFlight(): boolean {
   return pickHolds > 0 || Date.now() < submitQuietUntil;
 }
 
+let pickWatchStarted = 0;
+let hiddenDuringPick = false;
+let lastEmptyElapsed = -1;
+let visAttached = false;
+
+function onPickVisibility(): void {
+  try { if (document.visibilityState === "hidden") hiddenDuringPick = true; } catch { /* jsdom / private mode */ }
+}
+
+/** Watch for the Chrome bug where select() returns [] as soon as the system picker hides the tab. */
+function startImmediateEmptyWatch(): void {
+  pickWatchStarted = Date.now();
+  hiddenDuringPick = false;
+  lastEmptyElapsed = -1;
+  onPickVisibility();
+  if (!visAttached && typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onPickVisibility);
+    visAttached = true;
+  }
+}
+
+function noteSelectOutcome(empty: boolean): void {
+  if (!empty || !pickWatchStarted) { lastEmptyElapsed = -1; return; }
+  lastEmptyElapsed = Date.now() - pickWatchStarted;
+}
+
+/** True when select() came back empty almost immediately after the page was hidden — the Chrome system-picker cancellation bug, not a normal user cancel. */
+export function isImmediateEmptyPick(maxMs = 2000): boolean {
+  return lastEmptyElapsed >= 0 && lastEmptyElapsed <= maxMs && hiddenDuringPick;
+}
+
 export function beginContactPick(draftKey?: InviteDraftKey): () => void {
   pickHolds++;
   if (draftKey) activeDraftKey = draftKey;
-  if (pickHolds === 1) startContactPickDiag();
+  if (pickHolds === 1) startImmediateEmptyWatch();
   const releaseGhost = holdPickerGhosts(800);
   const releaseBack = holdBackDismiss();
   let released = false;
@@ -187,22 +217,18 @@ function webPicker(): ContactEmailPicker {
         // picker on current Chrome can still resolve [] immediately when the
         // tab is hidden by the picker itself (Chromium 577199632); that is a
         // browser bug, not something getProperties() can fix.
-        recordPickEvent("select-call", userActivationLabel());
-        const pickedP = contacts()!.select!(["name", "email"], { multiple: false });
-        void contacts()!.getProperties?.()?.then((props: unknown) => noteContactPickProperties(props), (e: unknown) => noteContactPickProperties({ error: String(e) }));
-        const picked = await pickedP;
+        const picked = await contacts()!.select!(["name", "email"], { multiple: false });
         if (!Array.isArray(picked) || picked.length === 0) {
-          noteContactPickRaw(picked, [], picked && Array.isArray(picked) ? "" : "empty_or_non_array");
+          noteSelectOutcome(true);
           return [];
         }
         const emails = usableEmails(picked);
-        noteContactPickRaw(picked, emails, emails.length === 0 ? "no_email" : "");
-        if (emails.length === 0) throw new Error("no_email");
+        if (emails.length === 0) { noteSelectOutcome(false); throw new Error("no_email"); }
+        noteSelectOutcome(false);
         rememberPicked(emails);
         return emails;
       } catch (e) {
-        if (isCancel(e)) { noteContactPickRaw({ cancelled: true, name: (e as { name?: string })?.name }, [], "cancelled"); return []; }
-        if (!(e instanceof Error && e.message === "no_email")) noteContactPickRaw({ error: String(e) }, [], String(e));
+        if (isCancel(e)) { noteSelectOutcome(true); return []; }
         throw e;
       } finally {
         release();
@@ -223,19 +249,19 @@ function nativePicker(): ContactEmailPicker | null {
       const release = guardPickerSheet();
       try {
         const raw = await pick.call(p);
-        if (raw == null) { noteContactPickRaw(raw, [], "empty"); return []; }
+        if (raw == null) { noteSelectOutcome(true); return []; }
         const emails = usableEmails(raw);
         const emptyObject = raw && typeof raw === "object" && !Array.isArray(raw) && Object.keys(raw as object).length === 0;
         const emptyArray = Array.isArray(raw) && raw.length === 0;
         if (emails.length === 0 && !emptyObject && !emptyArray && raw !== "") {
-          noteContactPickRaw(raw, emails, "no_email");
+          noteSelectOutcome(false);
           throw new Error("no_email");
         }
-        noteContactPickRaw(raw, emails, emails.length === 0 ? "empty" : "");
+        noteSelectOutcome(emails.length === 0);
         rememberPicked(emails);
         return emails;
       } catch (e) {
-        if (isCancel(e)) return [];
+        if (isCancel(e)) { noteSelectOutcome(true); return []; }
         throw e;
       } finally {
         release();

@@ -261,32 +261,8 @@ test('a leftover backdrop tap after the 800 ms window does not close the card be
     assert.ok(d.querySelector('.sheet'));
     assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
     assert.equal(d.querySelector('#ie-err'), null);
-    const diag = d.querySelector('.contact-diag');
-    assert.ok(diag, 'Fejlinfo is shown after a pick attempt');
-    assert.match(diag.textContent, /Fejlinfo/);
-    assert.match(diag.textContent, /ka\*\*\*@gmail\.com/);
-    assert.ok(!diag.textContent.includes('katrine.sof@gmail.com'), 'full email is masked');
-    assert.match(diag.textContent, /backdrop-close-blocked/);
-    assert.match(diag.textContent, /visibilitychange/);
-    assert.match(diag.textContent, /select\(\):/);
-    assert.match(diag.textContent, /getProperties\(\):/);
-  } finally { await f.close(); }
-});
-
-test('Fejlinfo shows the raw, masked picker result and the field value', async () => {
-  const f = await env(); const { d, w } = f; try {
-    w.QA.setContactEmailPicker({
-      supported: () => true,
-      pickEmails: async () => ['katrine.sof@gmail.com', 'k.sennels@example.invalid'],
-    });
-    await openFrontInvite(d);
-    await click(btn(d, 'Vælg fra kontakter')); await delay(40);
-    const diag = d.querySelector('[data-testid="contact-diag"]');
-    assert.ok(diag);
-    assert.match(diag.textContent, /Fejlinfo \(kun på denne enhed, sendes ikke\)/);
-    assert.match(diag.textContent, /field: ka\*\*\*@gmail\.com/);
-    assert.ok(!diag.textContent.includes('katrine.sof@gmail.com'));
-    assert.ok(!diag.textContent.includes('k.sennels@example.invalid'));
+    assert.equal(d.querySelector('.contact-diag'), null, 'Fejlinfo is not shown');
+    assert.ok(!/Fejlinfo/.test(d.body.textContent));
   } finally { await f.close(); }
 });
 
@@ -375,8 +351,7 @@ test('an immediate empty select() after the page is hidden explains the fallback
     assert.equal(d.getElementById('ie').value, '');
     assert.match(d.querySelector('.contact-empty-hint').textContent, /Kontaktlisten lukkede, før der blev valgt nogen/);
     assert.ok(btn(d, 'Vælg visitkort (.vcf)'));
-    const diag = d.querySelector('[data-testid="contact-diag"]');
-    assert.ok(diag);
-    assert.match(diag.textContent, /select\(\): \[\]/);
+    assert.equal(d.querySelector('.contact-diag, [data-testid="contact-diag"]'), null, 'Fejlinfo is not shown');
+    assert.ok(!/Fejlinfo/.test(d.body.textContent));
   } finally { await f.close(); }
 });

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "./i18n";
-import { beginContactPick, emailsFromVCard, getContactEmailPicker, getInviteEmailDraft, setInviteEmailDraft, subscribeInviteEmailDraft, type InviteDraftKey } from "./native/contactPicker";
-import { formatContactPickReport, getContactPickReport, isImmediateEmptyPick, noteContactPickField, noteContactPickRaw, noteContactPickUnmount, recordPickEvent, seedContactPickCapabilities, showContactPickDebug, subscribeContactPickReport, type ContactPickReport } from "./contactPickDiag";
+import { beginContactPick, emailsFromVCard, getContactEmailPicker, getInviteEmailDraft, isImmediateEmptyPick, setInviteEmailDraft, subscribeInviteEmailDraft, type InviteDraftKey } from "./native/contactPicker";
 
 /** Button by the invite email field, plus a chooser if the contact has several emails. The .vcf fallback is always shown. */
 export function useInviteContactPick(lang: Lang, onPick: (email: string) => void, draftKey: InviteDraftKey): { button: ReactNode; panel: ReactNode } {
@@ -10,7 +9,6 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
   const [choices, setChoices] = useState<string[]>([]);
   const [err, setErr] = useState("");
   const [hint, setHint] = useState("");
-  const [diag, setDiag] = useState<ContactPickReport | null>(() => getContactPickReport());
   const alive = useRef(true);
   const fileRef = useRef<HTMLInputElement>(null);
   const supported = picker.supported();
@@ -22,13 +20,8 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
     // onPick is recreated each render; subscribe once per card.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draftKey]);
-  useEffect(() => {
-    if (showContactPickDebug() && !getContactPickReport()) seedContactPickCapabilities();
-    const off = subscribeContactPickReport(() => { if (alive.current) setDiag(getContactPickReport()); });
-    setDiag(getContactPickReport());
-    return () => { alive.current = false; off(); noteContactPickUnmount(); };
-  }, []);
-  const apply = (email: string) => { setInviteEmailDraft(draftKey, email); noteContactPickField(email); if (alive.current) onPick(email); };
+  useEffect(() => () => { alive.current = false; }, []);
+  const apply = (email: string) => { setInviteEmailDraft(draftKey, email); if (alive.current) onPick(email); };
   const emptyHint = da
     ? "Kontaktlisten lukkede, før der blev valgt nogen. Skriv e-mailen, eller vælg et visitkort (.vcf) fra Kontakter."
     : "The contact list closed before anyone was chosen. Type the email, or choose a contact card (.vcf).";
@@ -39,10 +32,7 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
     const stop = beginContactPick(draftKey);
     try {
       const emails = await picker.pickEmails();
-      const current = getContactPickReport();
-      if (current && !current.raw) noteContactPickRaw(emails, emails);
       if (emails.length === 0) {
-        noteContactPickField(getInviteEmailDraft(draftKey));
         if (alive.current && isImmediateEmptyPick()) setHint(emptyHint);
         return;
       }
@@ -56,7 +46,6 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
       if (alive.current) setErr(noEmail
         ? (da ? "Kontakten har ingen e-mail. Skriv den selv, eller vælg et visitkort (.vcf)." : "This contact has no email. Type it, or choose a contact card (.vcf).")
         : (da ? "Kontakten kunne ikke åbnes. Skriv e-mailen, eller vælg et visitkort (.vcf)." : "Could not open contacts. Type the email, or choose a contact card (.vcf)."));
-      noteContactPickField(getInviteEmailDraft(draftKey));
     } finally {
       stop();
     }
@@ -65,7 +54,6 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
     if (!file) return;
     setErr("");
     setHint("");
-    recordPickEvent("vcf-file", file.name.replace(/[^\w.\-]+/g, "_"));
     try {
       const text = typeof file.text === "function"
         ? await file.text()
@@ -76,7 +64,6 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
             r.readAsText(file);
           });
       const emails = emailsFromVCard(text);
-      noteContactPickRaw({ vcf: true, name: file.name }, emails, emails.length === 0 ? "vcf_no_email" : "");
       if (emails.length === 0) {
         if (alive.current) setErr(da ? "Visitkortet har ingen e-mail. Skriv den selv." : "This contact card has no email. Type it instead.");
         return;
@@ -92,7 +79,6 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
   const button = supported
     ? <button type="button" className="textbtn strong contact-pick" onClick={() => void run()}>{da ? "Vælg fra kontakter" : "Choose from contacts"}</button>
     : null;
-  const showDiag = diag && (diag.startedAt || showContactPickDebug());
   const panel = (
     <>
       <div className="contact-vcf-row">
@@ -109,9 +95,6 @@ export function useInviteContactPick(lang: Lang, onPick: (email: string) => void
       )}
       {err && <p className="err" role="alert">{err}</p>}
       {hint && !err && <p className="meta contact-empty-hint" role="status">{hint}</p>}
-      {showDiag && (
-        <pre className="contact-diag" data-testid="contact-diag">{formatContactPickReport(diag, da ? "da" : "en")}</pre>
-      )}
     </>
   );
   return { button, panel };
