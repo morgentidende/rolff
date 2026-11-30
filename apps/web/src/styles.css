@@ -25,7 +25,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .invite-email-head .contact-pick{flex:none;white-space:nowrap;min-height:44px;padding:6px 4px}
 .contact-emails{display:flex;flex-direction:column;gap:6px;margin:8px 0 4px}
 .contact-emails .meta{margin:0}
-.contact-diag{margin:10px 0 0;padding:8px 10px;max-height:28vh;overflow:auto;font:11px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted);background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid var(--border);border-radius:8px;white-space:pre-wrap;word-break:break-word}
+.contact-vcf-row{margin:4px 0 2px}.contact-vcf-row .contact-vcf{min-height:44px;padding:6px 0;font-size:14px}.contact-empty-hint{margin:8px 0 4px}
 .contact-email-opt{width:100%;justify-content:flex-start;text-align:left}
 input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])):focus,select:focus,textarea:focus{border-color:var(--field-focus);outline:2px solid var(--field-focus);outline-offset:1px}
 /* Chrome/Safari paint a light yellow/white :-webkit-autofill background that overrides the field colour, including in dark theme. An inset box-shadow and a very long background-color transition keep the app's field tokens; the focus ring stays on outline and border (not box-shadow). .is-autofilled is a QA hook that shares this exact paint. */
