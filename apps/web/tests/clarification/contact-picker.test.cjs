@@ -21,11 +21,11 @@ test('without a picker the contacts button is hidden on both invite cards', asyn
   const f = await env(); const { d, w } = f; try {
     await openFrontInvite(d);
     assert.equal(btn(d, 'Vælg fra kontakter'), undefined);
-    assert.ok(btn(d, 'Vælg visitkort (.vcf)'), 'vcf fallback is always available');
+    assert.equal(btn(d, 'Vælg visitkort (.vcf)'), undefined);
     d.querySelector('.sheet [aria-label="Luk"]').click(); await delay(40);
     await openChatInvite(d, w);
     assert.equal(btn(d, 'Vælg fra kontakter'), undefined);
-    assert.ok(btn(d, 'Vælg visitkort (.vcf)'));
+    assert.equal(btn(d, 'Vælg visitkort (.vcf)'), undefined);
     assert.ok(d.getElementById('me'), 'in-conversation email field still there');
   } finally { await f.close(); }
 });
@@ -290,45 +290,7 @@ test('closing the card while select() is still pending keeps the address for a r
 });
 
 
-const SAMPLE_VCF = [
-  'BEGIN:VCARD',
-  'VERSION:3.0',
-  'N:Sennels;Katrine Sofie;;;',
-  'FN:Katrine Sofie Sennels',
-  'EMAIL;TYPE=INTERNET:katrine.sof@gmail.com',
-  'item1.EMAIL;TYPE=WORK:k.sennels@example.invalid',
-  'TEL;TYPE=CELL:+4500000000',
-  'PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQSkZJRgABAQAAAQABAAD',
-  'END:VCARD',
-].join('\n');
-
-test('emailsFromVCard reads EMAIL lines and ignores photo data', async () => {
-  const f = await env(); const { w } = f; try {
-    const emails = w.QA.emailsFromVCard(SAMPLE_VCF);
-    assert.equal(JSON.stringify(emails), JSON.stringify(['katrine.sof@gmail.com', 'k.sennels@example.invalid']));
-    assert.equal(JSON.stringify(w.QA.emailsFromVCard('')), JSON.stringify([]));
-    assert.equal(JSON.stringify(w.QA.emailsFromVCard('BEGIN:VCARD\nFN:No Mail\nEND:VCARD')), JSON.stringify([]));
-    const folded = 'BEGIN:VCARD\nEMAIL;TYPE=INTERNET\r\n :folded@example.invalid\r\nEND:VCARD';
-    assert.equal(JSON.stringify(w.QA.emailsFromVCard(folded)), JSON.stringify(['folded@example.invalid']));
-  } finally { await f.close(); }
-});
-
-test('choosing a .vcf visitkort fills the first email and is not sent', async () => {
-  const f = await env(); const { d, w } = f; try {
-    await openFrontInvite(d);
-    const input = d.querySelector('input[type="file"][accept*="vcf"]');
-    assert.ok(input, 'hidden vcf input');
-    const file = new w.File([SAMPLE_VCF], 'katrine.vcf', { type: 'text/vcard' });
-    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
-    input.dispatchEvent(new w.Event('change', { bubbles: true }));
-    await delay(80);
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
-    assert.match(d.querySelector('.contact-emails').textContent, /Kontakten har flere e-mails/);
-    assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
-  } finally { await f.close(); }
-});
-
-test('an immediate empty select() after the page is hidden explains the fallback', async () => {
+test('an immediate empty select() after the page is hidden shows a short hint', async () => {
   const f = await env(); const { d, w } = f; try {
     w.QA.setContactEmailPicker(null);
     w.QA.clearInviteEmailDrafts();
@@ -349,9 +311,9 @@ test('an immediate empty select() after the page is hidden explains the fallback
     await delay(40);
     assert.ok(d.querySelector('.sheet'), 'card stays open');
     assert.equal(d.getElementById('ie').value, '');
-    assert.match(d.querySelector('.contact-empty-hint').textContent, /Kontaktlisten lukkede, før der blev valgt nogen/);
-    assert.ok(btn(d, 'Vælg visitkort (.vcf)'));
-    assert.equal(d.querySelector('.contact-diag, [data-testid="contact-diag"]'), null, 'Fejlinfo is not shown');
-    assert.ok(!/Fejlinfo/.test(d.body.textContent));
+    assert.equal(d.querySelector('.contact-empty-hint').textContent.trim(), 'Kontaktlisten lukkede. Skriv mailen i stedet.');
+    assert.equal(btn(d, 'Vælg visitkort (.vcf)'), undefined);
+    assert.equal(d.querySelector('.contact-diag, [data-testid="contact-diag"], input[accept*="vcf"]'), null);
+    assert.ok(!/Fejlinfo|visitkort|\.vcf/i.test(d.body.textContent));
   } finally { await f.close(); }
 });
