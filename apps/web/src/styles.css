@@ -311,6 +311,12 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 .bullet-list li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .bullet-list.check li::before{width:12px;height:12px;border-radius:0;top:.35em;background-color:var(--accent);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat}
 
+/* Live password checklist: unmet stays a muted dot; met uses the shared teal check. */
+.bullet-list.check li.met{color:var(--text)}
+.bullet-list.check li.unmet{color:var(--muted)}
+.bullet-list.check li.unmet::before{width:7px;height:7px;border-radius:50%;top:.55em;background-color:var(--muted);-webkit-mask:none;mask:none}
+.bullet-list.pw-rules{margin:8px 0 12px}
+
 .privacy form{margin:0}
 .danger-card{border:1.5px solid #c0392b;border-radius:14px;padding:12px 14px 14px;background:color-mix(in srgb,#c0392b 5%,var(--card))}
 [data-theme=dark] .danger-card{border-color:#ff8a80;background:color-mix(in srgb,#ff8a80 6%,var(--card))}
