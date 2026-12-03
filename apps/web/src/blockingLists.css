@@ -24,9 +24,9 @@
 .blocking-add-row button{flex:none;width:5.6em;min-width:5.6em;white-space:nowrap;padding:0 12px}
 /* Add stays full primary colour even when the form is incomplete; a tap explains what is missing. */
 .blocking-add-row button[aria-disabled=true]{opacity:1;background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
-.blocking-ack{align-items:flex-start;gap:8px;margin:6px 0 0;font-size:var(--type-body-size);line-height:var(--type-body-leading);color:var(--text);padding:2px 0;min-height:44px}
-.blocking-ack input.check{margin-top:1px}
-.blocking-ack span,.check-row.blocking-ack span{color:var(--text);font-size:var(--type-body-size);line-height:var(--type-body-leading)}
+.check-row.blocking-ack{align-items:flex-start;gap:8px;margin:6px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted);padding:2px 0;min-height:44px}
+.check-row.blocking-ack input.check{margin-top:1px}
+.check-row.blocking-ack span{color:var(--muted);font-size:var(--type-helper-size);line-height:var(--type-helper-leading)}
 /* Keep the short hint under the checkbox; only a subtle outline on the box itself, no filled red row. */
 .blocking-lists .blocking-ack.needs-attention,
 [data-theme=dark] .blocking-lists .blocking-ack.needs-attention{background:transparent;box-shadow:none}
