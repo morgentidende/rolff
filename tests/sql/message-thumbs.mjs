@@ -73,6 +73,8 @@ export async function testMessageThumbs({ db, as, svc, hash, t, assert, rejects 
   });
 
   await t('👍: blokeret samtale forhindrer at sætte, men eget 👍 kan fjernes', async () => {
+    // The previous test added a reader, which makes this a group. Blocks are 1:1 only.
+    await db.query(`update memberships set left_at = now() where conversation_id=$1 and user_id=$2 and left_at is null`, [conv, R]);
     await as(A, `select unblock_conversation($1)`, [conv]);
     // Known state: only B has a 👍.
     const stateA = (await as(A, `select * from get_messages_v3($1)`, [conv])).find(m => m.id === mid);

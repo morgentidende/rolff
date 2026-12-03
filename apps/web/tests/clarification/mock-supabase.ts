@@ -36,7 +36,13 @@ async function getSession() {
         return await new Promise<any>(r => pendingInitial.push(r));
     return { data: { session } };
 }
-const conv = () => ({ id: cid, role: 'parent', members: 2, others: [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null }], color: 'teal' });
+const memberCount = () => { const n = Number((globalThis as any).__QA_MEMBERS); return Number.isFinite(n) && n >= 1 ? n : 2; };
+const convOthers = () => {
+    const list: any[] = [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null }];
+    if (memberCount() >= 3) list.push({ user_id: '30000000-0000-4000-8000-000000000002', email: 'anden@example.invalid', alias: null });
+    return list;
+};
+const conv = () => ({ id: cid, role: 'parent', members: memberCount(), others: convOthers(), color: 'teal' });
 function query() {
     const p: any = Promise.resolve({ data: [], error: null });
     for (const k of ['select', 'eq', 'order', 'maybeSingle', 'delete', 'update', 'insert'])

@@ -50,3 +50,18 @@ Deno.test("blocked icon matches the muted-bell style and sits with it when both 
   assert(css.includes(".convflags{"), "icons share a compact group");
   assert(css.includes(".notice.conv-blocked .conv-blocked-actions{display:flex;justify-content:flex-end}"), "primary button is right-aligned");
 });
+
+Deno.test("Blokér samtale is only offered in a two-party conversation, and invites into a blocked one are refused", async () => {
+  const app = await Deno.readTextFile("apps/web/src/App.tsx");
+  assert(app.includes("conv.members === 2"), "Blokér is gated on exactly two members");
+  assert(app.includes("I en samtale med flere parter kan du ikke blokere hele samtalen."), "FAQ explains the group rule, da");
+  assert(app.includes("In a conversation with more than two parties you cannot block the whole conversation."), "FAQ explains the group rule, en");
+  const sql = await Deno.readTextFile("supabase/migrations/20261203100000_block_only_direct_conversations.sql");
+  assert(sql.includes("_raise_if_not_direct_conversation"), "block requires a direct conversation");
+  assert(sql.includes("raise exception 'not_direct'"), "group block error");
+  assert(sql.includes("invitations_not_while_blocked"), "invites into a blocked conversation are refused");
+  assert(sql.includes("memberships_not_while_blocked"), "accept/join while blocked is refused");
+  const invite = await Deno.readTextFile("supabase/functions/invite-email/index.ts");
+  assert(invite.includes('? "own_block"'), "invite-email maps the blocker's error");
+  assert(app.includes("Du har blokeret samtalen. Afblokér for at invitere."), "blocker invite error, da");
+});

@@ -31,7 +31,13 @@ const cancelledInvites = new Set<string>();
 const pendingConv = () => ({ id: cid, role: 'parent', members: 1, others: [], color: 'teal',
     pending_invitee: (globalThis as any).__QA_PENDING === 'nomail' ? null : 'afventer@example.invalid',
     pending_invitation_id: inv, pending_alias: pendingAliases.get(inv) ?? null });
-const conv = () => (globalThis as any).__QA_PENDING ? pendingConv() : ({ id: cid, role: 'parent', members: 2, others: [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null }], color: 'teal' });
+const memberCount = () => { const n = Number((globalThis as any).__QA_MEMBERS); return Number.isFinite(n) && n >= 1 ? n : 2; };
+const convOthers = () => {
+    const list: any[] = [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null }];
+    if (memberCount() >= 3) list.push({ user_id: '30000000-0000-4000-8000-000000000002', email: 'anden@example.invalid', alias: null });
+    return list;
+};
+const conv = () => (globalThis as any).__QA_PENDING ? pendingConv() : ({ id: cid, role: 'parent', members: memberCount(), others: convOthers(), color: 'teal' });
 function query() {
     const p: any = Promise.resolve({ data: [], error: null });
     for (const k of ['select', 'eq', 'order', 'maybeSingle', 'delete', 'update', 'insert'])
@@ -133,7 +139,14 @@ function rpc(name: string, args: any) {
         }
         const i = blocks.findIndex((b: any) => (b.conversation_id || b) === args.conv);
         if (name === 'unblock_conversation' && i >= 0) blocks.splice(i, 1);
-        if (name === 'block_conversation' && i < 0) blocks.push({ conversation_id: args.conv, user_id: uid });
+        if (name === 'block_conversation') {
+            if (memberCount() !== 2) {
+                const failed: any = Promise.resolve({ data: null, error: { message: 'not_direct' } });
+                failed.setHeader = () => failed;
+                return failed;
+            }
+            if (i < 0) blocks.push({ conversation_id: args.conv, user_id: uid });
+        }
         data = null;
     }
     if (name === 'list_pending_invitations')
