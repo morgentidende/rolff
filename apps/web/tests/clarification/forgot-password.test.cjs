@@ -72,10 +72,10 @@ test('Konto has the forgot link under current password and pre-fills the account
 
 test('Konto email line uses the same font-size as field labels', () => {
     const css = fs.readFileSync(path.join(__dirname, '../../src/styles.css'), 'utf8');
-    const label = css.match(/^label\{[^}]*font-size:(\d+)px/m);
-    const email = css.match(/\.account-email\{[^}]*font-size:(\d+)px/);
+    const label = css.match(/^label\{[^}]*font-size:([^;]+)/m);
+    const email = css.match(/\.account-email\{[^}]*font-size:([^;]+)/);
     assert.ok(label && email, 'rules present');
-    assert.equal(label[1], '14');
+    assert.equal(label[1], 'var(--type-label-size)');
     assert.equal(email[1], label[1]);
 });
 

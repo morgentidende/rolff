@@ -63,7 +63,7 @@ label{display:block;margin:10px 0 4px;color:var(--muted);font-size:var(--type-la
 .msg.hit.tailed::before{filter:drop-shadow(0 0 1px var(--accent))}
 .meta{font-size:var(--type-meta-size);line-height:var(--type-meta-leading);color:var(--muted)}mark{background:var(--warn-b);color:#000;border-radius:3px}
 /* Konto: "Din e-mail" is the same size as field labels, not the smaller .meta. */
-.account-email{display:block;margin:6px 0 8px;color:var(--muted);font-size:var(--type-helper-size);line-height:var(--type-helper-leading)}
+.account-email{display:block;margin:6px 0 8px;color:var(--muted);font-size:var(--type-label-size);font-weight:var(--type-label-weight);line-height:var(--type-label-leading)}
 .account-email strong{color:var(--text);font-weight:650}
 /* Live match/mismatch under new-password + repeat pairs (text + mark, not colour only). Independent of the eye toggle. */
 .pw-pair{margin:6px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);font-weight:600;display:flex;align-items:center;gap:6px}
