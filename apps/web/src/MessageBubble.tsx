@@ -18,6 +18,7 @@ const icons = {
 
 export type Message = { id: string; sender_id: string | null; sender_name: string | null; sender_email?: string | null; body: string; created_at: string; mine: boolean; att_mime?: string | null; att_name?: string | null; att_alt?: string | null; att_pages?: number | null; reply_to_id?: string | null; reply_body?: string | null; has_reply?: boolean; deliver_after?: string | null; held?: boolean; thumb_count?: number; i_thumbed?: boolean };
 import { messageTime } from "./messageTime";
+import { onCardScroll } from "./cardScroll";
 export function ReplyPreview({ body, unavailable = false, lang }: { body?: string | null; unavailable?: boolean; lang: string }) {
   return <blockquote className="reply-quote">{unavailable ? (lang === "da" ? "Den oprindelige besked er ikke tilgængelig." : "The original message is unavailable.") : [...(body ?? "")].slice(0, 200).join("") + ([...(body ?? "")].length > 200 ? "…" : "")}</blockquote>;
 }
@@ -187,6 +188,7 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
         aria-label={panel === "info" ? (da ? "Information" : "Information") : (da ? "Beskedhandlinger" : "Message actions")}
         onContextMenu={e => e.preventDefault()}
         style={pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { top: 0, left: 0, visibility: "hidden" }}>
+        <div className="card-scroll" onScroll={onCardScroll}>
         {panel === "actions" ? <>
           {pending && onEdit && !m.att_mime && <button type="button" role="menuitem" onClick={guarded(() => { close(); onEdit(m); })}><ActionIcon d={icons.edit} /><span>{da ? "Ret" : "Edit"}</span></button>}
           {held && onResume && <button type="button" role="menuitem" onClick={guarded(() => { close(); onResume(m); })}><ActionIcon d={icons.resume} /><span>{da ? "Genoptag" : "Resume"}</span></button>}
@@ -205,6 +207,7 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
           <dt>{da ? "Tidspunkt" : "Time"}</dt><dd>{messageTime(m.created_at, lang)}</dd></dl>
           <button type="button" className="message-info-close" onClick={close}>{da ? "Luk" : "Close"}</button>
         </>}
+        </div>
       </div>
     </div>, document.body)}
   </>;

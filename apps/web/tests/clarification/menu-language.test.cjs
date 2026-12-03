@@ -56,7 +56,7 @@ test('language: switching applies at once (menu, html lang, storage) and invitat
     assert.equal(d.querySelector('.sheet h2').textContent, 'App language', 'open sheet re-renders in English without reload');
     await closeSheet(d);
     await click(label(d, 'Menu')); const labels = items(d).map(i => i.textContent.trim()); await click(label(d, 'Menu'));
-    assert.deepEqual(labels, ['Invite to Rolff', 'Notifications', 'Account (email and password)', 'Plan', 'Privacy and deletion', 'App language', 'FAQ', 'Contact', 'Privacy policy', 'Log out'], labels.join(', '));
+    assert.deepEqual(labels, ['Invite to Rolff', 'Notifications', 'Lock Rolff', 'Account (email and password)', 'Plan', 'Privacy and deletion', 'App language', 'FAQ', 'Contact', 'Privacy policy', 'Log out'], labels.join(', '));
     assert.equal(await inviteLang('Invite to Rolff', /Send|Invite/), 'en');
   } finally { await f.close(); }
 });

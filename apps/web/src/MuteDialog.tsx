@@ -4,6 +4,7 @@ import { CardHeader } from "./CardHeader";
 import { cardOverlayProps, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
 import { MUTE_DURATIONS, type MuteDuration } from "./muteModel";
 import type { Lang } from "./i18n";
+import { onCardScroll } from "./cardScroll";
 
 /** WhatsApp-style mute dialog: 8 timer / 1 uge / Altid, X to close, OK to save. Close is the top-right X only. */
 export function MuteDialog({ lang, done }: { lang: Lang; done: (d: MuteDuration | null) => void }) {
@@ -34,6 +35,7 @@ export function MuteDialog({ lang, done }: { lang: Lang; done: (d: MuteDuration 
     <div {...cardOverlayProps(underHeader, "confirm")} ref={layer} {...backdrop}>
       <div className="confirm-card mute-card" role="dialog" aria-modal="true" aria-labelledby="mute-title" ref={box} onKeyDown={trap}>
         <CardHeader title={da ? "Slå notifikationer fra" : "Mute notifications"} titleId="mute-title" lang={lang} onClose={() => done(null)} />
+        <div className="card-scroll" onScroll={onCardScroll}>
         <div className="mute-options" role="radiogroup" aria-label={da ? "Hvor længe?" : "For how long?"}>
           {MUTE_DURATIONS.map((o, i) => <label key={o.id} className="mute-option">
             <input ref={i === 0 ? firstRef : undefined} type="radio" name="mute-duration" value={o.id} checked={pick === o.id} onChange={() => setPick(o.id)} />
@@ -42,6 +44,7 @@ export function MuteDialog({ lang, done }: { lang: Lang; done: (d: MuteDuration 
         </div>
         <div className="confirm-actions mute-actions">
           <button type="button" onClick={() => done(pick)}>OK</button>
+        </div>
         </div>
       </div>
     </div>

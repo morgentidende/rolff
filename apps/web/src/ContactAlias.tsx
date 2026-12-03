@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useBackLayer } from "./backNavigation";
 import { CardHeader } from "./CardHeader";
 import type { Lang } from "./i18n";
-import { chatDialogStyle, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { chatDialogStyle, focusAfterCardOpen, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { onCardScroll } from "./cardScroll";
 
 /** `pending`: the person has not accepted yet; user_id is then the INVITATION id and the nickname follows them on acceptance. */
 export type AliasContact = { user_id: string; email: string; alias: string | null; pending?: boolean };
@@ -49,8 +50,12 @@ export function ContactAliasDialog({ lang, contacts, save, saved, close }: {
   useEffect(() => {
     mounted.current = true;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const d = dialog.current; d?.showModal(); input.current?.focus();
-    return () => { mounted.current = false; d?.close(); if (before?.isConnected) before.focus({ preventScroll: true }); };
+    const d = dialog.current; d?.showModal();
+    // Do not focus the field in the same tick as showModal(): on Android Chrome that opens the
+    // keyboard during the fade/scale and the card hops up. Wait until the animation has finished.
+    const live = { cancelled: false };
+    focusAfterCardOpen(input.current, live);
+    return () => { live.cancelled = true; mounted.current = false; d?.close(); if (before?.isConnected) before.focus({ preventScroll: true }); };
   }, []);
   const dismiss = () => { if (!inflight.current) close(); };
   const submit = async (alias: string) => {
@@ -62,9 +67,9 @@ export function ContactAliasDialog({ lang, contacts, save, saved, close }: {
   };
   const selected = contacts.find(c => c.user_id === id);
   return <dialog ref={dialog} className="contact-alias-dialog" aria-labelledby="contact-alias-title" style={chatDialogStyle(underHeader)}
-    onScroll={e => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}
     onCancel={e => { e.preventDefault(); dismiss(); }} {...backdrop}>
     <CardHeader title={da ? "Kontaktens kaldenavn" : "Contact nickname"} titleId="contact-alias-title" lang={lang} onClose={dismiss} closeDisabled={busy} />
+    <div className="card-scroll" onScroll={onCardScroll}>
     {!contacts.length ? null : <>
       {contacts.length > 1 && <label>{da ? "Vælg person" : "Choose person"}<select value={id} disabled={busy} onChange={e => { const c = contacts.find(c => c.user_id === e.target.value); setId(c?.user_id ?? ""); setValue(c?.alias ?? ""); setErr(""); }}><option value="">{da ? "Vælg person…" : "Choose person…"}</option>{contacts.map(c => <option key={c.user_id} value={c.user_id}>{c.alias || c.email}</option>)}</select></label>}
       {selected && <form onSubmit={e => { e.preventDefault(); void submit(value); }}>
@@ -73,9 +78,10 @@ export function ContactAliasDialog({ lang, contacts, save, saved, close }: {
         <input ref={input} id="contact-alias-input" name="contact-nickname" type="text" inputMode="text" autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" data-lpignore="true" data-1p-ignore="true" data-form-type="other" maxLength={40} value={value} placeholder={da ? "Skriv et kaldenavn" : "Enter a nickname"} aria-describedby={selected.email ? "contact-alias-original" : undefined} disabled={busy} onChange={e => { setValue(e.target.value); setErr(""); }} />
         {selected.email && <p className="meta" id="contact-alias-original">{da ? "Oprindeligt navn: " : "Original name: "}<span className="alias-original">{selected.email}</span></p>}
         {selected.alias && <button type="button" className="text-link alias-reset" disabled={busy} onClick={() => void submit("")}>{da ? "Nulstil kaldenavn" : "Reset nickname"}</button>}
-        <div className="dialog-actions"><button type="submit" disabled={busy}>{busy ? (da ? "Gemmer…" : "Saving…") : (da ? "Gem" : "Save")}</button></div>
+        <div className="row end"><button type="submit" disabled={busy}>{busy ? (da ? "Gemmer…" : "Saving…") : (da ? "Gem" : "Save")}</button></div>
       </form>}
     </>}
     {err && <p className="err" role="alert">{err}</p>}
+    </div>
   </dialog>;
 }

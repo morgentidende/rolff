@@ -21,8 +21,9 @@ test('Kaldenavn: no autofill of own emails, neutral placeholder, Gem plus ✕ cl
     assert.equal(input.getAttribute('placeholder'), 'Skriv et kaldenavn');
     assert.ok(!/@/.test(input.getAttribute('placeholder')), 'placeholder never shows an email');
     assert.match(d.getElementById('contact-alias-original').textContent, /kontakt@example\.invalid/, 'original name shown as help text instead');
-    const actions = dlg.querySelector('.dialog-actions'); assert.ok(actions);
+    const actions = dlg.querySelector('.row.end'); assert.ok(actions, 'Gem is right-aligned, not full-width');
     assert.deepEqual([...actions.querySelectorAll('button')].map(b => b.textContent), ['Gem']);
+    assert.ok(!dlg.querySelector('.dialog-actions'), 'no full-width action row');
     assert.ok(dlg.querySelector('.sheethead button[aria-label="Luk"]'), '✕ close in the header');
     assert.ok(![...dlg.querySelectorAll('button')].some(b => /^(Annuller|Cancel)$/.test(b.textContent.trim())), 'no Annuller next to ✕');
     assert.ok(![...dlg.querySelectorAll('button')].some(b => b.textContent === 'Nulstil kaldenavn'), 'no reset without an alias');

@@ -39,7 +39,7 @@ test('conversation ⋮ menu hides Blokér samtale when there are more than two p
 test('front-page ⋮ is grouped: invite | settings | help | log out', async () => {
   const f = await env(); const { d } = f; try {
     const labels = (await menu(d)).map(b => b.textContent);
-    assert.deepEqual(labels, ['Invitér til Rolff', 'Notifikationer', 'Konto (e-mail og adgangskode)', 'Abonnement', 'Privatliv og sletning', 'App-sprog', 'FAQ', 'Kontakt', 'Privatlivspolitik', 'Log ud']);
+    assert.deepEqual(labels, ['Invitér til Rolff', 'Notifikationer', 'Lås Rolff', 'Konto (e-mail og adgangskode)', 'Abonnement', 'Privatliv og sletning', 'App-sprog', 'FAQ', 'Kontakt', 'Privatlivspolitik', 'Log ud']);
     const seps = [...d.querySelectorAll('.menu [role=separator]')];
     assert.equal(seps.length, 3);
     assert.equal(seps[0].nextElementSibling.textContent, 'Notifikationer');
@@ -150,7 +150,11 @@ test('Rapportér: fixed textarea + counter, contained list newest first with nic
     assert.equal(sheet.querySelector('h2').textContent, 'Rapportér');
     const ta = d.getElementById('rb'); assert.ok(ta.classList.contains('fixed-text')); assert.equal(ta.maxLength, 2000);
     assert.equal(d.getElementById('rb-count').textContent, '0/2000');
-    const btn = button(d, 'Se forhåndsvisning'); assert.equal(btn.getAttribute('aria-disabled'), 'true', 'not ready yet, but still tappable'); assert.ok(!btn.disabled); assert.ok(btn.closest('.sheet-actions'));
+    const btn = button(d, 'Se forhåndsvisning'); assert.equal(btn.getAttribute('aria-disabled'), 'true', 'not ready yet, but still tappable'); assert.ok(!btn.disabled); assert.ok(btn.closest('.sheet-actions.end'), 'preview button is right-aligned, not full width');
+    assert.match(d.querySelector('.notice.compact').textContent, /Ingen døgnvagt\. Er nogen i akut fare, så ring 112\./);
+    const hint = d.getElementById('report-hint');
+    assert.ok(hint, 'helper sits above the button');
+    assert.equal(hint.compareDocumentPosition(btn) & 4, 4, 'hint precedes the preview button');
     await click(btn); assert.equal(d.querySelector('.sheet h2').textContent, 'Rapportér', 'stays on the form'); assert.equal(d.getElementById('report-hint').getAttribute('role'), 'alert', 'tap explains what is missing'); assert.equal(d.activeElement, d.getElementById('rb'), 'focus moves to the description'); assert.match(d.getElementById('rb').getAttribute('aria-describedby'), /report-hint/);
     assert.match(d.querySelector('.rm-head').textContent, /Valgt 0 af højst 20/);
     assert.match(d.querySelector('.rm-sub').textContent, /Nyeste øverst/);
