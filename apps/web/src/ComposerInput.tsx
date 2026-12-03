@@ -62,10 +62,10 @@ export function ComposerInput({ lang, text, onText, textareaRef, plan, cap, busy
   const countSec = counting ? Math.max(1, Math.ceil(remainMs / 1000)) : 0;
   const ringFrac = counting ? Math.max(0, Math.min(1, remainMs / 30000)) : 0;
   const da = lang === "da"; const count = messageCharCount(text);
-  const accept = pickerAccept(recipientBlocks); const showPaperclip = accept !== null; const showCamera = !recipientBlocks.photos;
+  const accept = pickerAccept(recipientBlocks); const showPaperclip = accept !== null;
   const attachHint = recipientAttachHint(lang, recipientBlocks);
   const paperclipLabel = !showPaperclip ? "" : recipientBlocks.photos ? (da ? "Vedhæft fil (PDF)" : "Attach file (PDF)") : recipientBlocks.files ? (da ? "Vedhæft billede" : "Attach photo") : (da ? "Vedhæft fil" : "Attach file");
-  const picker = useRef<HTMLInputElement>(null); const camera = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   const dialog = useRef<HTMLDialogElement>(null); const [upgrade, setUpgrade] = useState(false); const [note, setNote] = useState("");
   useBackLayer(upgrade,()=>setUpgrade(false));
   useModalLayer(upgrade, dialog, { native: true });
@@ -81,25 +81,24 @@ export function ComposerInput({ lang, text, onText, textareaRef, plan, cap, busy
   useEffect(() => { if (upgrade && !dialog.current?.open) dialog.current?.showModal(); else if (!upgrade && dialog.current?.open) dialog.current.close(); }, [upgrade]);
   // Permission state is read ahead of time (never prompts), so a tap can open the
   // picker synchronously – the picker must open inside the user's own tap.
-  const [perm, setPerm] = useState<Record<"camera" | "files", PermissionState>>({ camera: "prompt", files: "prompt" });
+  const [perm, setPerm] = useState<Record<"files", PermissionState>>({ files: "prompt" });
   const [ask, setAsk] = useState<{ kind: PermissionKind; mode: PermissionDialogMode } | null>(null);
   useEffect(() => {
     if (plan !== "text_attachments") return; let live = true;
-    const read = () => void Promise.all([queryPermission("camera"), queryPermission("files")]).then(([camera, files]) => { if (live) setPerm({ camera, files }); }).catch(() => {});
+    const read = () => void queryPermission("files").then((files) => { if (live) setPerm({ files }); }).catch(() => {});
     read(); window.addEventListener("focus", read); document.addEventListener("visibilitychange", read);
     return () => { live = false; window.removeEventListener("focus", read); document.removeEventListener("visibilitychange", read); };
   }, [plan]);
-  const choose = (kind: "file" | "camera") => {
+  const chooseFile = () => {
     if (busy) return; setNote("");
     if (plan !== "text_attachments") { setUpgrade(true); return; }
-    const k: "camera" | "files" = kind === "camera" ? "camera" : "files";
-    const step = nextStep(k, perm[k], wasExplained(k), runtime());
-    if (step === "open") openInput(kind); else setAsk({ kind: k, mode: step });
+    const step = nextStep("files", perm.files, wasExplained("files"), runtime());
+    if (step === "open") openInput(); else setAsk({ kind: "files", mode: step });
   };
-  const openInput = (kind: "file" | "camera") => {
-    const input = kind === "camera" ? camera.current : picker.current;
+  const openInput = () => {
+    const input = picker.current;
     if (!input) return; input.value = "";
-    try { input.click(); } catch { setNote(da ? "Kunne ikke åbne vælgeren. Prøv igen, eller vælg et billede via papirclipsen." : "Could not open the picker. Try again or choose a photo with the paperclip."); }
+    try { input.click(); } catch { setNote(da ? "Kunne ikke åbne vælgeren. Prøv igen." : "Could not open the picker. Try again."); }
   };
   const selected = (input: HTMLInputElement) => {
     const next = input.files?.[0]; if (!next) return;
@@ -116,9 +115,9 @@ export function ComposerInput({ lang, text, onText, textareaRef, plan, cap, busy
     if (blocked) { onFile(null); setNote(blocked === "photos" ? (da ? "Modtageren tager ikke imod fotos i denne samtale." : "The recipient does not accept photos in this conversation.") : (da ? "Modtageren tager ikke imod filer i denne samtale." : "The recipient does not accept files in this conversation.")); }
   }, [file, recipientBlocks.photos, recipientBlocks.files, da, onFile]);
   useEffect(() => {
-    const canceled = () => setNote(da ? "Ingen fil valgt. Hvis kameraet ikke åbner, kan du vælge et billede via papirclipsen." : "No file selected. If the camera does not open, choose a photo with the paperclip.");
-    const inputs = [picker.current, camera.current]; inputs.forEach(el => el?.addEventListener("cancel", canceled));
-    return () => inputs.forEach(el => el?.removeEventListener("cancel", canceled));
+    const canceled = () => setNote(da ? "Ingen fil valgt." : "No file selected.");
+    const el = picker.current; el?.addEventListener("cancel", canceled);
+    return () => el?.removeEventListener("cancel", canceled);
   }, [da]);
   return <>
     <div className="composer-input-row">
@@ -126,25 +125,22 @@ export function ComposerInput({ lang, text, onText, textareaRef, plan, cap, busy
       {statusSlot}
       {!busy && leading}
       <div className="composer-entry-row" hidden={busy || undefined} aria-hidden={busy || undefined}>
-      {showPaperclip && <button type="button" className="composer-icon" disabled={busy || plan === null} aria-label={paperclipLabel} title={paperclipLabel} onClick={() => choose("file")}><Glyph><path d="m21 11-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l9-9a3.5 3.5 0 0 1 5 5l-9 9a1.8 1.8 0 0 1-2.5-2.5l8.3-8.3" /></Glyph></button>}
+      {showPaperclip && <button type="button" className="composer-icon" disabled={busy || plan === null} aria-label={paperclipLabel} title={paperclipLabel} onClick={chooseFile}><Glyph><path d="m21 11-8.2 8.2a5.3 5.3 0 0 1-7.5-7.5l9-9a3.5 3.5 0 0 1 5 5l-9 9a1.8 1.8 0 0 1-2.5-2.5l8.3-8.3" /></Glyph></button>}
       <textarea className="message-input" ref={textareaRef} rows={1} value={text} disabled={busy} aria-label={da ? "Skriv en besked" : "Write a message"} aria-describedby="composer-count" aria-invalid={(count > cap && !retry) || undefined} placeholder={da ? "Skriv en besked" : "Write a message"} onChange={e => onText(e.target.value)} />
-      {showCamera && <button type="button" className="composer-icon" disabled={busy || plan === null} aria-label={da ? "Tag billede" : "Take photo"} title={da ? "Tag billede" : "Take photo"} onClick={() => choose("camera")}><Glyph><path d="M4 6h4l2-3h4l2 3h4a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" /><circle cx="12" cy="13" r="4" /></Glyph></button>}
       </div>
       </div>
       <button type="button" className={`composer-send${counting ? " is-countdown" : ""}`} aria-busy={busy || undefined} aria-label={busy ? (da ? "Sender" : "Sending") : counting ? (da ? `Send nu (${countSec} s)` : `Send now (${countSec} s)`) : file ? (da ? "Send vedhæftning" : "Send attachment") : (da ? "Send besked" : "Send message")} title={counting ? (da ? `Send nu (${countSec} s)` : `Send now (${countSec} s)`) : (da ? "Send" : "Send")} disabled={busy || (!counting && (!canSend || (count > cap && !retry) || plan === null))} onClick={counting ? onSendNow : onSend}>{busy ? <span className="send-spinner" aria-hidden="true" /> : counting ? <SendCountdown sec={countSec} frac={ringFrac} /> : <Glyph><path d="m22 2-7 20-4-9-9-4Z" /><path d="m22 2-11 11" /></Glyph>}</button>
     </div>
     {showPaperclip && <input type="file" ref={picker} accept={accept ?? FILE_ACCEPT} hidden disabled={busy} onChange={e => selected(e.currentTarget)} />}
-    {showCamera && <input type="file" ref={camera} accept="image/*" capture="environment" hidden disabled={busy} onChange={e => selected(e.currentTarget)} />}
     <div id="composer-count" className={`composer-count meta${count > cap ? " over-limit" : ""}${count >= Math.ceil(cap * COUNT_SHOW_AT) ? "" : " is-quiet"}`} role="status">{count}/{cap}{count > cap ? (retry ? (da ? " – prøv den tidligere afsendelse igen" : " – retry the previous send") : (da ? " – forkort beskeden for at sende" : " – shorten your message to send")) : ""}</div>
     {note && <p className="meta" role="status">{note}</p>}
     {attachHint && <p className="meta" role="status">{attachHint}</p>}
     {ask && <PermissionDialog kind={ask.kind} mode={ask.mode} lang={lang} onClose={() => setAsk(null)}
-      onAllow={() => { markExplained(ask.kind); openInput(ask.kind === "camera" ? "camera" : "file"); }}
-      alternative={ask.kind === "camera" && showPaperclip && !recipientBlocks.photos ? { label: da ? "Vælg billede i stedet" : "Choose a photo instead", run: () => choose("file") } : undefined} />}
+      onAllow={() => { markExplained(ask.kind); openInput(); }} />}
     <dialog className="composer-upgrade" ref={dialog} aria-labelledby="upgrade-title" onCancel={e => { e.preventDefault(); setUpgrade(false); }} {...upgradeBackdrop}>
       {upgrade && <>
         <CardHeader title={da ? "Vil du dele billeder og filer?" : "Would you like to share photos and files?"} titleId="upgrade-title" lang={lang} onClose={() => setUpgrade(false)} />
-        <p>{da ? "Med Premium (79 kr./md.) kan du bruge kameraet, sende vedhæftninger og skrive op til 480 tegn pr. besked." : "With Premium (79 DKK/month) you can use the camera, send attachments and write up to 480 characters per message."}</p>
+        <p>{da ? "Med Premium (79 kr./md.) kan du sende vedhæftninger og skrive op til 480 tegn pr. besked." : "With Premium (79 DKK/month) you can send attachments and write up to 480 characters per message."}</p>
         <div className="row end"><button type="button" onClick={() => { setUpgrade(false); openPlans(); }}>{da ? "Se Premium-planen" : "See the Premium plan"}</button></div>
       </>}
     </dialog>

@@ -1,5 +1,5 @@
 // User-facing tone copy: no "ordre"/"dikterer"/"pressende" wording; moderation rule itself is unchanged elsewhere.
-const files = ["apps/web/src/i18n.ts", "apps/web/src/App.tsx", "apps/web/public/privatliv.html", "apps/web/src/BlockedNotice.tsx"];
+const files = ["apps/web/src/i18n.ts", "apps/web/src/App.tsx", "apps/web/public/privatliv.html", "apps/web/src/BlockedNotice.tsx", "apps/web/src/blockedCopy.ts"];
 const read = (f: string) => Deno.readTextFileSync(f);
 Deno.test("no ordre/dikter/pressende wording in user-facing copy", () => {
   for (const f of files) {
@@ -8,12 +8,12 @@ Deno.test("no ordre/dikter/pressende wording in user-facing copy", () => {
   }
 });
 Deno.test("new tone copy present (da + en)", () => {
-  const i18n = read(files[0]), app = read(files[1]), priv = read(files[2]);
+  const i18n = read(files[0]), app = read(files[1]), priv = read(files[2]), copy = read(files[4]);
   for (const [s, want] of [
     [i18n, "Beskeden blev ikke sendt, fordi tonen kan opfattes som sårende. Ret den og prøv igen."],
     [i18n, "The message was not sent because its tone may come across as hurtful. Edit it and try again."],
-    [app, 'controlling_demand: "teksten kan unødigt provokere til vrede"'],
-    [app, 'controlling_demand: "the text may needlessly provoke anger"'],
+    [copy, "kan unødigt provokere til vrede"],
+    [copy, "may provoke anger unnecessarily"],
     [app, "Før en besked sendes, vurderer en AI-tjeneste tonen. Bliver"],
     [app, "beskeder med emojis eller tekst-smileys som :-) og :("],
     [app, "messages with emojis or text emoticons such as :-) and :("],
