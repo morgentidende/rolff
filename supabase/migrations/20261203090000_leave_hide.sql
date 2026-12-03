@@ -269,3 +269,24 @@ begin
 end $$;
 revoke execute on function public.export_user_data(uuid) from public, anon, authenticated;
 grant execute on function public.export_user_data(uuid) to service_role;
+
+-- Cancelling a pending-only invitation must still hide the empty row from the inviter's list
+-- (there is no history to keep; nobody else was ever in the conversation).
+create or replace function public.cancel_pending_invitation(inv uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare me uuid := auth.uid(); i invitations;
+begin
+  if me is null then raise exception 'unauthenticated' using errcode='42501'; end if;
+  select * into i from invitations where id = inv for update;
+  if not found or i.accepted_at is not null or not public.is_active_member(i.conversation_id, me)
+    then raise exception 'not_found' using errcode='P0002'; end if;
+  if exists (select 1 from memberships o where o.conversation_id = i.conversation_id and o.left_at is null and o.user_id <> me)
+    then raise exception 'not_pending_only' using errcode='P0001'; end if;
+  update invitations x set revoked_at = now(), declined_at = now(), declined_by = me
+   where x.conversation_id = i.conversation_id and x.accepted_at is null and x.revoked_at is null;
+  update memberships
+     set left_at = coalesce(left_at, now()), hidden_at = coalesce(hidden_at, now())
+   where conversation_id = i.conversation_id and user_id = me and hidden_at is null;
+end $$;
+revoke execute on function public.cancel_pending_invitation(uuid) from public, anon, authenticated;
+grant execute on function public.cancel_pending_invitation(uuid) to authenticated;

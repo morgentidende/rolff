@@ -31,7 +31,7 @@ export async function testLeaveConversation({ db, as, svc, t, assert }) {
   });
 
   await t('Forlad uden skjul: nye beskeder efter left_at vises ikke for den, der gik; de andre kan stadig skrive', async () => {
-    const after = await put(pair, B, 'Besked efter A forlod', '1 minute', [A]); // A already left; deliver anyway to show the cap, not delivery
+    const after = await put(pair, B, 'Besked efter A forlod', '-1 minute', [A]); // created after left_at
     const aMsgs = await as(A, `select body from get_messages($1)`, [pair]);
     assert.deepEqual(aMsgs.map(r => r.body), ['Besked før A forlader']);
     const bList = await as(B, `select * from list_my_conversations_v2()`);
