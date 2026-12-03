@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBackLayer } from "./backNavigation";
 import { CardHeader } from "./CardHeader";
 import type { Lang } from "./i18n";
-import { chatDialogStyle, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { chatDialogStyle, focusAfterCardOpen, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
 
 /** `pending`: the person has not accepted yet; user_id is then the INVITATION id and the nickname follows them on acceptance. */
 export type AliasContact = { user_id: string; email: string; alias: string | null; pending?: boolean };
@@ -49,8 +49,12 @@ export function ContactAliasDialog({ lang, contacts, save, saved, close }: {
   useEffect(() => {
     mounted.current = true;
     const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const d = dialog.current; d?.showModal(); input.current?.focus();
-    return () => { mounted.current = false; d?.close(); if (before?.isConnected) before.focus({ preventScroll: true }); };
+    const d = dialog.current; d?.showModal();
+    // Do not focus the field in the same tick as showModal(): on Android Chrome that opens the
+    // keyboard during the fade/scale and the card hops up. Wait until the animation has finished.
+    const live = { cancelled: false };
+    focusAfterCardOpen(input.current, live);
+    return () => { live.cancelled = true; mounted.current = false; d?.close(); if (before?.isConnected) before.focus({ preventScroll: true }); };
   }, []);
   const dismiss = () => { if (!inflight.current) close(); };
   const submit = async (alias: string) => {
@@ -73,7 +77,7 @@ export function ContactAliasDialog({ lang, contacts, save, saved, close }: {
         <input ref={input} id="contact-alias-input" name="contact-nickname" type="text" inputMode="text" autoComplete="off" autoCorrect="off" autoCapitalize="words" spellCheck={false} enterKeyHint="done" data-lpignore="true" data-1p-ignore="true" data-form-type="other" maxLength={40} value={value} placeholder={da ? "Skriv et kaldenavn" : "Enter a nickname"} aria-describedby={selected.email ? "contact-alias-original" : undefined} disabled={busy} onChange={e => { setValue(e.target.value); setErr(""); }} />
         {selected.email && <p className="meta" id="contact-alias-original">{da ? "Oprindeligt navn: " : "Original name: "}<span className="alias-original">{selected.email}</span></p>}
         {selected.alias && <button type="button" className="text-link alias-reset" disabled={busy} onClick={() => void submit("")}>{da ? "Nulstil kaldenavn" : "Reset nickname"}</button>}
-        <div className="dialog-actions"><button type="submit" disabled={busy}>{busy ? (da ? "Gemmer…" : "Saving…") : (da ? "Gem" : "Save")}</button></div>
+        <div className="row end"><button type="submit" disabled={busy}>{busy ? (da ? "Gemmer…" : "Saving…") : (da ? "Gem" : "Save")}</button></div>
       </form>}
     </>}
     {err && <p className="err" role="alert">{err}</p>}
