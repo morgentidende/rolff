@@ -31,8 +31,8 @@ test('conversation ⋮ menu hides Blokér samtale when there are more than two p
     const items = (await menu(d)).map(b => b.textContent);
     assert.ok(!items.includes('Blokér samtale'));
     assert.ok(!items.includes('Afblokér samtale'));
-    assert.deepEqual(items, ['Kontaktens kaldenavn', 'Slå notifikationer fra', 'Forsinkede beskeder', 'Modtagetider', 'Beskedfrekvens', 'Blokeringer', 'Eksportér samtale', 'Rapportér']);
-    assert.equal(items.at(-1), 'Rapportér');
+    assert.deepEqual(items, ['Kontaktens kaldenavn', 'Slå notifikationer fra', 'Forsinkede beskeder', 'Modtagetider', 'Beskedfrekvens', 'Blokeringer', 'Eksportér samtale', 'Rapportér', 'Forlad samtalen']);
+    assert.equal(items.at(-1), 'Forlad samtalen');
   } finally { await f.close(); }
 });
 

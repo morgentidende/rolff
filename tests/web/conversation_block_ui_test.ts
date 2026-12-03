@@ -3,7 +3,7 @@
 function assert(cond: unknown, msg: string): asserts cond { if (!cond) throw new Error(msg); }
 
 Deno.test("block trigger and send paths refuse everyone, with a distinct error for the blocker", async () => {
-  const sql = await Deno.readTextFile("supabase/migrations/20261203090000_block_also_blocks_sender.sql");
+  const sql = await Deno.readTextFile("supabase/migrations/20261203090200_block_also_blocks_sender.sql");
   assert(sql.includes("_raise_if_conversation_blocked"), "shared SQL helper");
   assert(sql.includes("raise exception 'own_block'"), "blocker gets own_block");
   assert(sql.includes("raise exception 'cannot_deliver'"), "others still get cannot_deliver");
@@ -26,7 +26,7 @@ Deno.test("block trigger and send paths refuse everyone, with a distinct error f
 Deno.test("chat replaces the composer with a truthful notice, da and en", async () => {
   const app = await Deno.readTextFile("apps/web/src/App.tsx");
   assert(app.includes('className="notice conv-blocked"'), "blocked notice has its own layout");
-  assert(app.includes("{blocked ? ("), "composer is skipped when the user blocked");
+  assert(app.includes("{blocked && !left ? ("), "composer is skipped when the user blocked");
   assert(app.includes("Du har blokeret samtalen. Ingen kan skrive her."), "da wording");
   assert(app.includes("You blocked this conversation. No one can write here."), "en wording");
   assert(app.includes("Du har blokeret samtalen. Afblokér for at skrive."), "blocker send error, da");
@@ -38,8 +38,8 @@ Deno.test("chat replaces the composer with a truthful notice, da and en", async 
   assert(app.includes("BlockedConvIcon"), "front-page blocked icon is wired");
   assert(app.includes('aria-label={da ? "Blokeret" : "Blocked"}'), "icon has an accessible label");
   assert(app.includes('from("conversation_blocks")'), "list loads the user's own blocks");
-  assert(app.includes("canReply={conv.role !== \"reader\" && !sending && !blocked}"), "replies are off while blocked in the UI");
-  assert(app.includes("canReact={conv.role !== \"reader\" && !isPendingSend(m.deliver_after, tickNow) && !blocked}"), "thumbs are off while blocked in the UI");
+  assert(app.includes("canReply={!left && conv.role !== \"reader\" && !sending && !blocked}"), "replies are off while blocked in the UI");
+  assert(app.includes("canReact={!left && conv.role !== \"reader\" && !isPendingSend(m.deliver_after, tickNow) && !blocked}"), "thumbs are off while blocked in the UI");
 });
 
 Deno.test("blocked icon matches the muted-bell style and sits with it when both apply", async () => {
