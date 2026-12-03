@@ -804,9 +804,6 @@ dialog[open]::backdrop{animation:rolff-fade-in var(--card-in-ms) ease-out both}
 .faq-item{scroll-margin-top:64px}
 
 /* Long-press "Blokér ord eller emne" chooser: two equal destinations, not a primary/secondary pair. */
-.block-pick{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}
-.block-pick button{width:100%;min-height:48px;border-radius:10px;font-weight:600;justify-content:center}
-
 .convleft{margin-left:6px;font-size:12px;color:var(--muted);white-space:nowrap}
 .leave-card .leave-export{width:100%;margin:0 0 14px}
 .leave-card .check-row{align-items:flex-start}
