@@ -16,8 +16,8 @@ export type MessageReportDraft = {
 
 const copy = {
   da: {
-    title: "Send til Rolff-teamet",
-    send: "Send til Rolff",
+    title: "Rapportér til Rolff-teamet",
+    send: "Rapportér",
     sending: "Sender…",
     thanks: "Tak. Rolff-teamet kigger på det.",
     ok: "OK",
@@ -25,13 +25,14 @@ const copy = {
     received: "Modtaget besked",
     blocked: "Ikke sendt (blokeret)",
     comment: "Kommentar (valgfrit)",
-    commentHint: "Skriv gerne, hvorfor du mener, at filteret har taget fejl.",
+    commentHintReceived: "Skriv gerne, hvorfor du mener, at denne besked burde være blevet blokeret af Rolff.",
+    commentHintBlocked: "Skriv gerne, hvorfor du mener, at denne besked ikke burde være blevet blokeret af Rolff.",
     err: "Kunne ikke sende. Prøv igen senere.",
     limit: "Du kan højst sende 20 indberetninger pr. døgn.",
   },
   en: {
-    title: "Send to the Rolff team",
-    send: "Send to Rolff",
+    title: "Report to the Rolff team",
+    send: "Report",
     sending: "Sending…",
     thanks: "Thanks. The Rolff team will look at it.",
     ok: "OK",
@@ -39,7 +40,8 @@ const copy = {
     received: "Received message",
     blocked: "Not sent (blocked)",
     comment: "Comment (optional)",
-    commentHint: "You can say why you think the filter got it wrong.",
+    commentHintReceived: "Feel free to explain why you think this message should have been blocked by Rolff.",
+    commentHintBlocked: "Feel free to explain why you think this message should not have been blocked by Rolff.",
     err: "Could not send. Try again later.",
     limit: "You can send at most 20 reports per day.",
   },
@@ -112,7 +114,7 @@ export function MessageReportForm({
         <p className="msg-report-body">{draft.messageText || "–"}</p>
       </div>
       <label htmlFor="mrc">{t.comment}</label>
-      <p className="meta" id="mrc-hint">{t.commentHint}</p>
+      <p className="meta" id="mrc-hint">{draft.kind === "received" ? t.commentHintReceived : t.commentHintBlocked}</p>
       <textarea
         id="mrc"
         name="message-report-comment"
