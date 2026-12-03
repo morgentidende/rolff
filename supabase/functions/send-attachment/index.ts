@@ -1,4 +1,5 @@
 import { houseFallbackSuggestion, fixExclamations, houseCheck, HOUSE_EXPLANATION } from "../_shared/houseRules.ts";
+import { loadConversationBlockStatus } from "../_shared/conversationBlock.ts";
 import { checkTopics, validateFilterSnapshot } from "../_shared/topics.ts";
 // POST {conversation_id, idempotency_key, file_b64, file_name, caption?, alt?}
 // Same pipeline as send-message, for one image/PDF: auth (sender must have plan 'text_attachments')
@@ -91,9 +92,9 @@ async function handle(req: Request, slotCtx: Ctx): Promise<Response> {
   const modCtx = await replyModerationContext(admin, uid, conv, reply, ctx);
   if (modCtx === "invalid_reply") return json({ error: "invalid_reply" }, 400);
   if (modCtx === "error") return json({ status: "technical_error" }, 503);
-  const blk = await admin.from("conversation_blocks").select("user_id").eq("conversation_id", conv).neq("user_id", uid).limit(1);
-  if (blk.error) return json({ status: "technical_error" }, 503);
-  if ((blk.data ?? []).length) return json({ status: "cannot_deliver" }, 200);
+  const block = await loadConversationBlockStatus(admin, conv, uid);
+  if (block === "error") return json({ status: "technical_error" }, 503);
+  if (block) return json({ status: block }, 200);
   const flags = await admin.rpc("recipient_attachment_blocks", { conv, p_sender: uid });
   if (flags.error) return json({ status: "technical_error" }, 503);
   let typeBlock;
@@ -193,6 +194,7 @@ async function handle(req: Request, slotCtx: Ctx): Promise<Response> {
   if (c.error) { const limit = planLengthError(c.error.message, charCount(caption)); if (limit) return json(limit, 200); }
   if (c.error && /invalid_reply/.test(c.error.message)) return json({ error: "invalid_reply" }, 400);
   if (c.error && /idempotency_conflict/.test(c.error.message)) return json({ error: "idempotency_conflict" }, 409);
+  if (c.error && /own_block/.test(c.error.message)) return json({ status: "own_block" }, 200);
   if (c.error && /cannot_deliver/.test(c.error.message)) return json({ status: "cannot_deliver" }, 200);
   if (c.error && /blocked_photos/.test(c.error.message)) { await admin.rpc("record_attempt", { p_sender: uid, conv, p_decision: "block", p_reason: "blocked_photos" }); return json({ status: "blocked_photos" }, 200); }
   if (c.error && /blocked_files/.test(c.error.message)) { await admin.rpc("record_attempt", { p_sender: uid, conv, p_decision: "block", p_reason: "blocked_files" }); return json({ status: "blocked_files" }, 200); }

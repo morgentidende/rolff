@@ -25,8 +25,7 @@ test('a blocked conversation hides the composer and shows a notice with the text
     const box = notice(d);
     assert.ok(box, 'block notice is shown');
     assert.equal(box.getAttribute('role'), 'status');
-    assert.equal(box.querySelector('p').textContent, 'Du har blokeret samtalen. De andre kan ikke skrive her.');
-    assert.ok(!box.textContent.includes('Ingen kan skrive her'), 'wording stays truthful: the blocker can still send on the server');
+    assert.equal(box.querySelector('p').textContent, 'Du har blokeret samtalen. Ingen kan skrive her.');
     const actions = box.querySelector('.conv-blocked-actions');
     assert.ok(actions, 'actions row is separate from the text');
     assert.equal(actions.previousElementSibling.tagName, 'P');
@@ -114,7 +113,7 @@ test('no blocked icon when the conversation is not blocked; the icon appears aft
     await e.close();
 });
 
-test('English: You blocked this conversation. The others cannot write here. Unblock / Blocked', async () => {
+test('English: You blocked this conversation. No one can write here. Unblock / Blocked', async () => {
     const e = await env(false, false, (w) => { w.__QA_BLOCKS = [{ conversation_id: cid }]; });
     const { d } = e;
     await click(label(d, 'Menu')); await click(button(d, 'App-sprog'));
@@ -123,7 +122,7 @@ test('English: You blocked this conversation. The others cannot write here. Unbl
     const icon = d.querySelector('.convmuted[aria-label="Blocked"]');
     assert.ok(icon, 'list label is Blocked');
     await openChat(d);
-    assert.equal(notice(d).querySelector('p').textContent, 'You blocked this conversation. The others cannot write here.');
+    assert.equal(notice(d).querySelector('p').textContent, 'You blocked this conversation. No one can write here.');
     assert.ok(button(d, 'Unblock'));
     await e.close();
 });

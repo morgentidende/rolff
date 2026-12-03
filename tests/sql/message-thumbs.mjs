@@ -83,10 +83,17 @@ export async function testMessageThumbs({ db, as, svc, hash, t, assert, rejects 
     const removed = (await as(B, `select * from toggle_message_thumb($1)`, [mid]))[0];
     assert.equal(removed.i_thumbed, false);
     await rejects(as(B, `select * from toggle_message_thumb($1)`, [mid]), /cannot_deliver/);
-    // A can still add (the block is A's, same rule as sending).
+    // A (the blocker) also cannot add a 👍, but can still remove one they already had.
+    await rejects(as(A, `select * from toggle_message_thumb($1)`, [mid]), /own_block/);
+    await as(A, `select unblock_conversation($1)`, [conv]);
     const aAdd = (await as(A, `select * from toggle_message_thumb($1)`, [mid]))[0];
     assert.equal(aAdd.i_thumbed, true);
+    await as(A, `select block_conversation($1)`, [conv]);
+    const aRemoved = (await as(A, `select * from toggle_message_thumb($1)`, [mid]))[0];
+    assert.equal(aRemoved.i_thumbed, false, 'blocker can still remove an existing 👍');
     await as(A, `select unblock_conversation($1)`, [conv]);
+    const aRestore = (await as(A, `select * from toggle_message_thumb($1)`, [mid]))[0];
+    assert.equal(aRestore.i_thumbed, true);
   });
 
   await t('👍: ikke-frigivet besked er usynlig for modtageren; eksport tæller 👍', async () => {
