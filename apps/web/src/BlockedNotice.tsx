@@ -8,11 +8,11 @@ export type HouseKind = "profanity" | "exclamation" | "both";
 /** Server-sent kind of a house-rule block (swear words / exclamation marks); anything else -> undefined (= conflict-type block). */
 export function cleanHouse(raw: unknown): HouseKind | undefined { return raw === "profanity" || raw === "exclamation" || raw === "both" ? raw : undefined; }
 
-type Props = { lang: Lang; reason?: string; house?: HouseKind; explanation?: string; spans: string[]; blockedText: string; suggestion: string; onUse: () => void; onClose: () => void };
+type Props = { lang: Lang; reason?: string; house?: HouseKind; explanation?: string; spans: string[]; blockedText: string; suggestion: string; onUse: () => void; onClose: () => void; onReport?: () => void };
 
 /** "Ikke sendt" box: title + close, a short reason (shown in full; "Mere" only when a long explanation is clamped),
  *  the marked text, and a suggestion row with a "Brug forslag" button when Luna has a sendable rewrite. Otherwise the suggestion section is omitted. */
-export function BlockedNotice({ lang, reason, house, explanation: given, spans, blockedText, suggestion, onUse, onClose }: Props) {
+export function BlockedNotice({ lang, reason, house, explanation: given, spans, blockedText, suggestion, onUse, onClose, onReport }: Props) {
   const t = strings[lang], da = lang === "da";
   // Borderline tone ("uncertain"): the detailed explanation (words + role of the earlier conversation) when there is one;
   // otherwise a fixed short Rolff text that already asks for a rephrase (no extra retry line).
@@ -50,6 +50,7 @@ export function BlockedNotice({ lang, reason, house, explanation: given, spans, 
           <button type="button" className="blockbox-use" onClick={onUse}>{t.useSuggestion}</button>
         </div>
       ) : null}
+      {onReport && <button type="button" className="blockbox-report" onClick={onReport}>{da ? "Send til Rolff-teamet" : "Send to the Rolff team"}</button>}
     </div>
   );
 }

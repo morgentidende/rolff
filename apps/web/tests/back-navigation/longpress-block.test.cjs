@@ -90,7 +90,7 @@ test('Blokér ord eller emne is only on the other person\'s message, not on your
     try {
         await openChat(w, d, [otherMsg, mineMsg]);
         await openTheirsMenu(w, d);
-        assert.deepEqual(menuItems(d), ['Svar med 👍', 'Besvar', 'Kopiér', 'Blokér ord eller emne', 'Information']);
+        assert.deepEqual(menuItems(d), ['Svar med 👍', 'Besvar', 'Kopiér', 'Blokér ord eller emne', 'Send til Rolff-teamet', 'Information']);
         const overlay = d.querySelector('.message-overlay');
         overlay.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
         overlay.dispatchEvent(new w.Event('pointerup', { bubbles: true }));
@@ -206,7 +206,7 @@ test('English labels on the other person\'s menu and chooser', { timeout: 10000 
         await delay(20);
         await openChat(w, d, [otherMsg, mineMsg]);
         await openTheirsMenu(w, d);
-        assert.deepEqual(menuItems(d), ['Reply with 👍', 'Reply', 'Copy', 'Block word or topic', 'Information']);
+        assert.deepEqual(menuItems(d), ['Reply with 👍', 'Reply', 'Copy', 'Block word or topic', 'Send to the Rolff team', 'Information']);
         await click(menuButton(d, 'Block word or topic'));
         await delay(40);
         assert.match(d.querySelector('.sheet').textContent, /Block word or topic/);

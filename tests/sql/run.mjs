@@ -426,6 +426,57 @@ await t('Rapport: rate limit 3/døgn', async () => {
   await rejects(as(B, `select * from submit_report($1,'other','{}')`, [conv]), /rate_limited/);
 });
 
+await t('Filterrapport: B kan indberette A\'s modtagne besked; serveren tager teksten fra samtalen', async () => {
+  await svc(`update receive_settings set enabled=false where user_id=$1`, [B]);
+  const fromA = (await sendAs(A, 'En grov besked fra A', 'key-frep0001'))[0].message_id;
+  const id = (await as(B, `select submit_message_report($1,'received','too_harsh','For grov ift. tonen.',$2,'FORKERT TEKST') id`, [conv, fromA]))[0].id;
+  const row = (await as(B, `select * from message_reports where id=$1`, [id]))[0];
+  assert.equal(row.kind, 'received'); assert.equal(row.reason, 'too_harsh');
+  assert.equal(row.message_text, 'En grov besked fra A');
+  assert.equal(row.comment, 'For grov ift. tonen.');
+  assert.equal(row.message_id, fromA); assert.equal(row.status, 'new');
+  assert.equal(row.reporter_id, B); assert.equal(row.sender_id, A);
+});
+await t('Filterrapport: egen besked og fremmed id afvises som received', async () => {
+  const own = (await sendAs(B, 'Min egen besked', 'key-frep0002'))[0].message_id;
+  await rejects(as(B, `select submit_message_report($1,'received','too_harsh','',$2,null) id`, [conv, own]), /bad_messages/);
+  await rejects(as(B, `select submit_message_report($1,'received','too_harsh','','00000000-0000-0000-0000-000000000001',null) id`, [conv]), /bad_messages/);
+  await rejects(as(B, `select submit_message_report($1,'received','too_harsh','',null,null) id`, [conv]), /bad_input/);
+});
+await t('Filterrapport: blokeret forsøg gemmer den tekst, klienten sender', async () => {
+  const id = (await as(B, `select submit_message_report($1,'blocked','blocked_by_mistake','Det var roligt ment.',null,'FilterReportSnapshotB') id`, [conv]))[0].id;
+  const row = (await as(B, `select message_text, kind, reason, message_id, sender_id from message_reports where id=$1`, [id]))[0];
+  assert.equal(row.message_text, 'FilterReportSnapshotB');
+  assert.equal(row.kind, 'blocked'); assert.equal(row.reason, 'blocked_by_mistake');
+  assert.equal(row.message_id, null); assert.equal(row.sender_id, B);
+});
+await t('Filterrapport: forkert slags/årsag, tom tekst og for lang kommentar afvises', async () => {
+  await rejects(as(B, `select submit_message_report($1,'blocked','too_harsh','',null,'hej') id`, [conv]), /bad_input/);
+  await rejects(as(B, `select submit_message_report($1,'received','blocked_by_mistake','',null,null) id`, [conv]), /bad_input/);
+  await rejects(as(B, `select submit_message_report($1,'blocked','blocked_by_mistake','',null,'') id`, [conv]), /bad_input/);
+  await rejects(as(B, `select submit_message_report($1,'blocked','blocked_by_mistake','',gen_random_uuid(),'hej') id`, [conv]), /bad_input/);
+  await rejects(as(B, `select submit_message_report($1,'blocked','blocked_by_mistake',$2,null,'hej') id`, [conv, 'x'.repeat(501)]), /bad_input/);
+});
+await t('Filterrapport: ikke-medlem afvises; brugere ser kun egne rækker; direkte insert er blokeret', async () => {
+  await rejects(as(X, `select submit_message_report($1,'blocked','blocked_by_mistake','',null,'hej') id`, [conv]), /not_member/);
+  const nB = (await as(B, `select count(*)::int n from message_reports`))[0].n;
+  assert.ok(nB >= 1);
+  const nX = (await as(X, `select count(*)::int n from message_reports`))[0].n;
+  assert.equal(nX, 0);
+  const nA = (await as(A, `select count(*)::int n from message_reports`))[0].n;
+  assert.equal(nA, 0, 'A must not see B\'s reports');
+  await rejects(as(B, `insert into message_reports(reporter_id,conversation_id,kind,reason,message_text) values ($1,$2,'blocked','blocked_by_mistake','x')`, [B, conv]), /permission|denied|policy/);
+  await rejects(as(B, `select * from message_reports_admin`), /permission|denied/);
+});
+await t('Filterrapport: højst 20 pr. døgn', async () => {
+  const already = (await as(B, `select count(*)::int n from message_reports where created_at > now() - interval '24 hours'`))[0].n;
+  for (let i = already; i < 20; i++) {
+    await as(B, `select submit_message_report($1,'blocked','blocked_by_mistake','',null,$2) id`, [conv, 'Blok' + String(i)]);
+  }
+  await rejects(as(B, `select submit_message_report($1,'blocked','blocked_by_mistake','',null,'for mange') id`, [conv]), /rate_limited/);
+  await svc(`delete from message_reports where reporter_id=$1 and comment = '' and message_text like 'Blok%'`, [B]);
+});
+
 await t('Opbevaring: standard "indtil jeg sletter dem"; ugyldigt valg afvises', async () => {
   assert.equal((await as(A, `select * from get_my_privacy()`))[0].retention, 'unlimited');
   await rejects(as(A, `select set_my_data_prefs(true,'10y')`), /bad_input/);
@@ -454,7 +505,9 @@ await t('Eksport: kun egne data, ingen andres aliaser/ord/feedback; rate limit',
   const e = (await svc(`select export_user_data($1) e`, [B]))[0].e; const j = JSON.stringify(e);
   for (const leak of ['HemmeligtAlias', 'hemmeligtord', 'AFeedbackTekst']) assert.ok(!j.includes(leak), leak);
   assert.ok(e.account && e.memberships.length >= 1);
+  assert.ok((e.message_reports || []).some((r) => r.message_text === 'FilterReportSnapshotB'));
   const ea = JSON.stringify((await svc(`select export_user_data($1) e`, [A]))[0].e); assert.ok(ea.includes('HemmeligtAlias') && ea.includes('hemmeligtord'));
+  assert.ok(!ea.includes('FilterReportSnapshotB'), 'A must not get B\'s filter reports');
   await svc(`select export_user_data($1)`, [B]); await svc(`select export_user_data($1)`, [B]);
   await rejects(svc(`select export_user_data($1)`, [B]), /rate_limited/);
   await rejects(as(A, `select export_user_data($1)`, [A]), /permission|denied/);
