@@ -84,6 +84,14 @@ async function selectWord(w, d, word) {
     assert.equal(sel.toString(), word);
 }
 
+function assertListsSheet(d) {
+    const sheet = d.querySelector('.sheet');
+    assert.ok(sheet, 'Blokeringer sheet is shown');
+    assert.match(sheet.textContent, /Blokeringer|Blocking lists/);
+    assert.ok(!/Vælg, hvad du vil blokere|Choose what you want to block/.test(sheet.textContent), 'choice card text is gone');
+    assert.equal([...d.querySelectorAll('button')].some((b) => /^(Blokér ord|Block word|Blokér emne|Block topic)$/.test(b.textContent.trim())), false, 'choice buttons are gone');
+}
+
 test('Blokér ord eller emne is only on the other person\'s message, not on your own', { timeout: 10000 }, async () => {
     const fixture = await env(false);
     const { w, d } = fixture;
@@ -108,7 +116,7 @@ test('Blokér ord eller emne is only on the other person\'s message, not on your
     }
 });
 
-test('chooser opens Blokeringer on the word section with captured selection, and adds nothing until confirm', { timeout: 10000 }, async () => {
+test('Blokér ord eller emne opens Blokeringer directly with empty fields, and adds nothing until confirm', { timeout: 10000 }, async () => {
     const fixture = await env(false);
     const { w, d } = fixture;
     try {
@@ -117,80 +125,64 @@ test('chooser opens Blokeringer on the word section with captured selection, and
         await selectWord(w, d, 'afhentning');
         await openTheirsMenu(w, d);
         await click(menuButton(d, 'Blokér ord eller emne'));
-        await delay(40);
-        assert.ok(!d.querySelector('.message-panel'));
-        assert.match(d.querySelector('.sheet').textContent, /Blokér ord eller emne/);
-        assert.match(d.querySelector('.sheet').textContent, /Intet tilføjes, før du bekræfter det/);
-        assert.ok(button(d, 'Blokér ord'));
-        assert.ok(button(d, 'Blokér emne'));
-        await click(button(d, 'Blokér ord'));
         await waitLists(d);
-        const title = d.querySelector('#blocked-words-title');
-        assert.ok(title, 'Blokeringer word section is shown');
+        assert.ok(!d.querySelector('.message-panel'));
+        assertListsSheet(d);
+        assert.ok(d.querySelector('#blocked-words-title'), 'word section is shown');
+        assert.ok(d.querySelector('#blocked-topics-title'), 'topic section is shown');
         const field = d.getElementById('blocked-word');
         assert.ok(field);
-        assert.equal(field.value, 'afhentning');
-        assert.equal(d.getElementById('blocked-topic').value, '');
+        assert.equal(field.value, '', 'word field is not prefilled');
+        assert.equal(d.getElementById('blocked-topic').value, '', 'topic field is not prefilled');
         const ack = d.querySelector('#blocked-word').form.querySelector('.blocking-ack input');
         assert.equal(ack.checked, false);
         const words = [...d.querySelector('#blocked-words-title').closest('section').querySelectorAll('li span')].map((x) => x.textContent);
-        assert.ok(!words.includes('afhentning'), 'prefill is not auto-added');
+        assert.ok(!words.includes('afhentning'), 'selection is not auto-added');
         assert.equal(adds.length, 0, 'no add/remove RPC until the user confirms');
-        assert.equal(d.activeElement, field);
     } finally {
         await fixture.close();
     }
 });
 
-test('Blokér emne opens the topic section, and X / outside tap / Back close the chooser', { timeout: 10000 }, async () => {
+test('X / outside tap / Back close the Blokeringer sheet opened from the menu', { timeout: 10000 }, async () => {
     const fixture = await env(false);
     const { w, d } = fixture;
     try {
         mockBlockingFetch(w);
         await openChat(w, d, [otherMsg, mineMsg]);
+
         await openTheirsMenu(w, d);
         await click(menuButton(d, 'Blokér ord eller emne'));
-        await delay(40);
-        await click(button(d, 'Blokér emne'));
         await waitLists(d);
-        assert.ok(d.getElementById('blocked-topics-title'));
-        assert.equal(d.getElementById('blocked-topic').value, otherMsg.body, 'without a selection the message is prefilled');
-        assert.equal(d.activeElement, d.getElementById('blocked-topic'));
+        assertListsSheet(d);
         const closeLists = d.querySelector('.sheet [aria-label="Luk"]');
         await click(closeLists);
         await delay(30);
-        assert.ok(!d.querySelector('.sheet'));
+        assert.ok(!d.querySelector('.sheet'), 'X closes the sheet');
 
         await openTheirsMenu(w, d);
         await click(menuButton(d, 'Blokér ord eller emne'));
-        await delay(40);
-        await click(d.querySelector('.sheet [aria-label="Luk"]'));
-        await delay(30);
-        assert.ok(!d.querySelector('.sheet'), 'X closes the chooser');
-
-        await openTheirsMenu(w, d);
-        await click(menuButton(d, 'Blokér ord eller emne'));
-        await delay(40);
+        await waitLists(d);
         const overlay = d.querySelector('.overlay');
         assert.ok(overlay);
         overlay.dispatchEvent(new w.Event('pointerdown', { bubbles: true }));
         overlay.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
         await delay(40);
-        assert.ok(!d.querySelector('.sheet'), 'outside tap closes the chooser');
+        assert.ok(!d.querySelector('.sheet'), 'outside tap closes the sheet');
 
         await openTheirsMenu(w, d);
         await click(menuButton(d, 'Blokér ord eller emne'));
-        await delay(40);
-        assert.match(d.querySelector('.sheet').textContent, /Blokér ord eller emne/);
+        await waitLists(d);
+        assertListsSheet(d);
         await back(w);
         await delay(40);
-        assert.ok(!d.querySelector('.sheet'), 'Back closes the chooser');
+        assert.ok(!d.querySelector('.sheet'), 'Back closes the sheet');
     } finally {
         await fixture.close();
     }
 });
 
-test('English labels on the other person\'s menu and chooser', { timeout: 10000 }, async () => {
+test('English labels on the other person\'s menu and the Blokeringer sheet', { timeout: 10000 }, async () => {
     const fixture = await env(false);
     const { w, d } = fixture;
     try {
@@ -208,13 +200,15 @@ test('English labels on the other person\'s menu and chooser', { timeout: 10000 
         await openTheirsMenu(w, d);
         assert.deepEqual(menuItems(d), ['Reply with 👍', 'Reply', 'Copy', 'Block word or topic', 'Send to the Rolff team', 'Information']);
         await click(menuButton(d, 'Block word or topic'));
-        await delay(40);
-        assert.match(d.querySelector('.sheet').textContent, /Block word or topic/);
-        assert.match(d.querySelector('.sheet').textContent, /Nothing is added until you confirm it/);
-        await click(button(d, 'Block word'));
         await waitLists(d);
+        const sheet = d.querySelector('.sheet');
+        assert.ok(sheet);
+        assert.match(sheet.textContent, /Blocking lists/);
+        assert.ok(!/Block word or topic|Choose what you want to block/.test(sheet.textContent), 'choice card is skipped');
         assert.equal(d.getElementById('blocked-words-title').textContent, 'Blocked words');
-        assert.equal(d.getElementById('blocked-word').value, otherMsg.body);
+        assert.equal(d.getElementById('blocked-topics-title').textContent, 'Blocked topics');
+        assert.equal(d.getElementById('blocked-word').value, '');
+        assert.equal(d.getElementById('blocked-topic').value, '');
         assert.equal(d.querySelector('.sheet [aria-label="Close"], .sheet [aria-label="Luk"]').getAttribute('aria-label'), 'Close');
     } finally {
         await fixture.close();

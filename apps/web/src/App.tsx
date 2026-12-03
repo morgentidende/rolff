@@ -95,7 +95,7 @@ function readOpenPrivacy(): boolean {
   return true;
 }
 
-type Sheet = "notifications" | "members" | "privacy" | "words" | "blockPick" | null | "lang" | "times" | "faq" | "feedback" | "invite" | "export" | "addMember" | "report" | "filterReport" | "account" | "newpw" | "recover" | "plans";
+type Sheet = "notifications" | "members" | "privacy" | "words" | null | "lang" | "times" | "faq" | "feedback" | "invite" | "export" | "addMember" | "report" | "filterReport" | "account" | "newpw" | "recover" | "plans";
 export type MenuItem = { label: string; run: () => void; danger?: boolean; divider?: boolean; checked?: boolean };
 
 export function App() {
@@ -1129,8 +1129,6 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     back();
   };
   const [sheet, setSheet, resetSheet] = usePanelState<Sheet>(null);
-  const [blockIntent, setBlockIntent] = useState<{ focus: "words" | "topics"; prefill: string } | null>(null);
-  const blockPrefillRef = useRef("");
   const addPersonRef = useRef<HTMLButtonElement>(null);
   const [q, setQ] = useState<string | null>(null); const [cur, setCur] = useState(0);
   // Closing search (✕, Escape or Android back) returns focus to the search button.
@@ -1425,7 +1423,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
           { label: da ? "Forsinkede beskeder" : "Delayed messages", checked: delayedOn, run: () => { void (async () => { const next = !delayedOn; const { error } = await supabase.rpc("set_delayed_send", { conv: conv.id, p_enabled: next }); if (error) { showToast(da ? "Kunne ikke gemme indstillingen. Prøv igen." : "Could not save the setting. Try again.", { at: "top", ms: 3000 }); return; } setDelayedOn(next); showToast(next ? (da ? "Forsinkede beskeder er slået til" : "Delayed messages are on") : (da ? "Forsinkede beskeder er slået fra" : "Delayed messages are off"), { tone: "success", at: "top", ms: 2500 }); })(); } },
           { label: t.windows, run: () => setSheet("times") },
           { label: da ? "Beskedfrekvens" : "Message frequency", run: () => setSheet("members") },
-          { label: da ? "Blokeringer" : "Blocking lists", run: () => { setBlockIntent(null); setSheet("words"); } },
+          { label: da ? "Blokeringer" : "Blocking lists", run: () => { setSheet("words"); } },
           { label: da ? "Eksportér samtale" : "Export conversation", run: () => setSheet("export"), divider: true },
           { label: da ? "Rapportér" : "Report", run: () => setSheet("report"), divider: true },
           ...(blocked ? [{ label: da ? "Afblokér samtale" : "Unblock conversation", run: () => { void askBlock(false); } }]
@@ -1448,7 +1446,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
         {groupMessagesByDay(timelineMsgs).map((g) => <section className="day-group" key={g.key}>
           <div className="day-sep" role="separator" aria-label={dayLabel(g.msgs[0].created_at, lang)}><span>{dayLabel(g.msgs[0].created_at, lang)}</span></div>
-          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && isPendingSend(m.deliver_after, tickNow) && !m.att_mime && !blocked ? beginEdit : undefined} onDelete={m.mine && isPendingSend(m.deliver_after, tickNow) && !blocked ? askCancelDelayed : undefined} onBlock={!m.mine ? (prefill) => { setBlockIntent(null); setSheet("blockPick"); blockPrefillRef.current = prefill; } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
+          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && isPendingSend(m.deliver_after, tickNow) && !m.att_mime && !blocked ? beginEdit : undefined} onDelete={m.mine && isPendingSend(m.deliver_after, tickNow) && !blocked ? askCancelDelayed : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
         </section>)}
         {eventsBefore(events, timelineMsgs, timelineMsgs.length).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}
         <div ref={endRef} />
@@ -1472,14 +1470,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         </fieldset></div>) : <div className="notice" role="note">{t.readOnly}</div>}
       {sheet === "report" && <SheetView title={reportStep === "preview" ? (da ? "Rapportér · Tjek og send" : "Report · Check and send") : (da ? "Rapportér" : "Report")} close={() => { setSheet(null); setReportStep("edit"); }} lang={lang} anchor={menuButtonRef}><ReportForm lang={lang} conv={conv.id} msgs={msgs} who={(m) => m.mine ? (da ? "Dig" : "You") : replyWho(m)} onStep={setReportStep} done={() => { setSheet(null); setReportStep("edit"); }} /></SheetView>}
       {sheet === "filterReport" && filterReport && <SheetView title={messageReportTitle(lang)} close={closeFilterReport} lang={lang} anchor={menuButtonRef}><MessageReportForm lang={lang} draft={filterReport} done={closeFilterReport} /></SheetView>}
-      {sheet === "blockPick" && <SheetView title={da ? "Blokér ord eller emne" : "Block word or topic"} close={() => setSheet(null)} lang={lang}>
-        <p className="meta">{da ? "Vælg, hvad du vil blokere. Intet tilføjes, før du bekræfter det." : "Choose what you want to block. Nothing is added until you confirm it."}</p>
-        <div className="block-pick">
-          <button type="button" onClick={() => { const prefill = [...blockPrefillRef.current].slice(0, 120).join(""); resetSheet(); setBlockIntent({ focus: "words", prefill }); setSheet("words"); }}>{da ? "Blokér ord" : "Block word"}</button>
-          <button type="button" onClick={() => { const prefill = [...blockPrefillRef.current].slice(0, 240).join(""); resetSheet(); setBlockIntent({ focus: "topics", prefill }); setSheet("words"); }}>{da ? "Blokér emne" : "Block topic"}</button>
-        </div>
-      </SheetView>}
-      {sheet === "words" && <SheetView title={da ? "Blokeringer" : "Blocking lists"} close={() => { setSheet(null); setBlockIntent(null); }} lang={lang}><BlockingLists key={`${session.user.id}:${conv.id}:${blockIntent?.focus ?? ""}:${blockIntent?.prefill ?? ""}`} session={session} lang={lang} conv={conv.id} draftWord={blockIntent?.focus === "words" ? blockIntent.prefill : undefined} draftTopic={blockIntent?.focus === "topics" ? blockIntent.prefill : undefined} focus={blockIntent?.focus} /></SheetView>}
+      {sheet === "words" && <SheetView title={da ? "Blokeringer" : "Blocking lists"} close={() => setSheet(null)} lang={lang}><BlockingLists key={`${session.user.id}:${conv.id}`} session={session} lang={lang} conv={conv.id} /></SheetView>}
       {sheet === "members" && <SheetView title={da ? "Beskedfrekvens" : "Message frequency"} close={() => setSheet(null)} lang={lang}><Members lang={lang} conv={conv.id} isParent={conv.role === "parent"} openWords={() => setSheet("words")} /></SheetView>}
       {left && <div className="notice" role="status">{da ? "Du har forladt samtalen. Du kan læse det, der blev skrevet, mens du var med." : "You have left the conversation. You can read what was written while you were in it."}</div>}
       {leaveOpen && <LeaveCard lang={lang} group={(conv.others?.length ?? 0) > 1} hidden={sheet === "export"} busy={leaveBusy} onClose={() => { if (!leaveBusy) setLeaveOpen(false); }} onExport={() => setSheet("export")} onConfirm={(hide) => { void confirmLeave(hide); }} />}

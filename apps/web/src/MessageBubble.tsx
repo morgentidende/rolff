@@ -40,15 +40,7 @@ export function ReplyComposer({ who, body, unavailable = false, lang, onCancel }
   );
 }
 const clearSelection = () => { try { window.getSelection()?.removeAllRanges(); } catch { /* ignore */ } };
-/** Prefer a live text selection; otherwise the message body. Empty unless at least 2 characters. Never auto-adds. */
-function capturedPrefill(body: string): string {
-  let raw = "";
-  try { raw = window.getSelection()?.toString() ?? ""; } catch { /* ignore */ }
-  const compact = (raw || body || "").replace(/\s+/g, " ").trim();
-  if ([...compact].length < 2) return "";
-  return [...compact].slice(0, 240).join("");
-}
-export function MessageBubble({ m, lang, children, onReply, canReply = true, onThumb, canReact = true, hit = false, index, tailed = false, flash = false, pendingSec = null, onEdit, onDelete, onResume, onBlock, onReport }: { m: Message; lang: string; children?: React.ReactNode; onReply: (m: Message) => void; canReply?: boolean; onThumb?: (m: Message) => void; canReact?: boolean; hit?: boolean; index?: number; tailed?: boolean; flash?: boolean; pendingSec?: number | null; onEdit?: (m: Message) => void; onDelete?: (m: Message) => void; onResume?: (m: Message) => void; onBlock?: (prefill: string) => void; onReport?: (m: Message) => void }) {
+export function MessageBubble({ m, lang, children, onReply, canReply = true, onThumb, canReact = true, hit = false, index, tailed = false, flash = false, pendingSec = null, onEdit, onDelete, onResume, onBlock, onReport }: { m: Message; lang: string; children?: React.ReactNode; onReply: (m: Message) => void; canReply?: boolean; onThumb?: (m: Message) => void; canReact?: boolean; hit?: boolean; index?: number; tailed?: boolean; flash?: boolean; pendingSec?: number | null; onEdit?: (m: Message) => void; onDelete?: (m: Message) => void; onResume?: (m: Message) => void; onBlock?: () => void; onReport?: (m: Message) => void }) {
   // held = the sender tapped Ret: the server keeps the message back (no countdown) until it is saved, resumed or deleted.
   const held = m.mine && !!m.held;
   const pending = m.mine && (held || (pendingSec != null && pendingSec > 0));
@@ -82,9 +74,7 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
   const start = useRef<{ x: number; y: number } | null>(null);
   const cancel = () => { if (timer.current) clearTimeout(timer.current); timer.current = null; start.current = null; };
   const close = () => { setArmed(false); setPanel(null); bubble.current?.focus({ preventScroll: true }); };
-  const blockPrefill = useRef("");
   const openActions = (fromHold: boolean) => {
-    blockPrefill.current = capturedPrefill(m.body);
     cancel();
     clearSelection();
     if (fromHold) setArmed(true);
@@ -205,7 +195,7 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
           {!pending && <div className="message-menu-sep" role="separator" />}
           <button type="button" role="menuitem" disabled={!canReply || pending} onClick={guarded(() => { close(); onReply(m); })}><ActionIcon d={icons.reply} /><span>{da ? "Besvar" : "Reply"}</span></button>
           <button type="button" role="menuitem" onClick={guarded(copy)}><ActionIcon d={icons.copy} /><span>{da ? "Kopiér" : "Copy"}</span></button>
-          {!pending && !m.mine && onBlock && <button type="button" role="menuitem" onClick={guarded(() => { const prefill = blockPrefill.current; close(); onBlock(prefill); })}><ActionIcon d={icons.block} /><span>{da ? "Blokér ord eller emne" : "Block word or topic"}</span></button>}
+          {!pending && !m.mine && onBlock && <button type="button" role="menuitem" onClick={guarded(() => { close(); onBlock(); })}><ActionIcon d={icons.block} /><span>{da ? "Blokér ord eller emne" : "Block word or topic"}</span></button>}
           {!pending && !m.mine && onReport && <button type="button" role="menuitem" onClick={guarded(() => { close(); onReport(m); })}><ActionIcon d={icons.report} /><span>{da ? "Send til Rolff-teamet" : "Send to the Rolff team"}</span></button>}
           <button type="button" role="menuitem" onClick={guarded(() => setPanel("info"))}><ActionIcon d={icons.info} /><span>Information</span></button>
         </> : <>
