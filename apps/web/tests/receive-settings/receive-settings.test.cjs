@@ -1,6 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { env, delay, button, label, click, openConversation, openTimes } = require('./support.cjs');
+const { env, delay, button, label, click, openConversation, openTimes, webRoot } = require('./support.cjs');
+const label0 = label;
 
 test('front-page menu no longer has Modtagetider; conversation menu does', { timeout: 10000 }, async () => {
   const fixture = await env(false);
@@ -25,14 +26,21 @@ test('enabling modtagetider prefills Mon-Sun 18-19 as seven fixed day rows', { t
   try {
     await openTimes(d, w);
     assert.ok(d.querySelector('.times'), 'sheet shows receive settings');
-    assert.equal(d.querySelectorAll('.dayrow').length, 0, 'day rows hidden while off');
+    // Receive times are off: the week is still visible (greyed and not editable), with a hint, so the options never look missing.
+    assert.equal(d.querySelectorAll('.dayrow').length, 7, 'week stays visible while off');
+    const list = d.querySelector('.daylist');
+    assert.ok(list.classList.contains('is-off'), 'week is greyed while off');
+    assert.ok(list.hasAttribute('inert'), 'greyed week cannot be edited');
+    assert.match(d.querySelector('.days-hint').textContent, /Modtagetider er slået fra/);
     const toggle = d.querySelector('.receive-fields > .switch input[type=checkbox]');
     assert.ok(toggle);
     await click(toggle);
     assert.equal(toggle.checked, true, 'toggle on');
     assert.equal(d.querySelectorAll('.dayrow').length, 7, 'one row per weekday');
+    assert.ok(!d.querySelector('.daylist').classList.contains('is-off'), 'week is editable once on');
+    assert.match(d.querySelector('.days-hint').textContent, /Uden for tiderne venter nye beskeder/);
     const labels = [...d.querySelectorAll('.day-label')].map(n => n.textContent.trim());
-    assert.deepEqual(labels, ['Man', 'Tir', 'Ons', 'Tor', 'Fre', 'Lør', 'Søn']);
+    assert.deepEqual(labels, ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag']);
     const on = [...d.querySelectorAll('.dayrow .toggle-switch')].every(b => b.getAttribute('aria-checked') === 'true');
     assert.ok(on, 'all days on');
     const times = [...d.querySelectorAll('.dayrow')].map(row => [...row.querySelectorAll('select')].map(s => s.value));
@@ -53,7 +61,7 @@ test('Gem explains when enabled with every day off; nothing is saved', { timeout
     await click(d.querySelector('.receive-fields > .switch input[type=checkbox]'));
     assert.equal(d.querySelectorAll('.dayrow').length, 7);
     for (const sw of [...d.querySelectorAll('.dayrow .toggle-switch')]) await click(sw);
-    assert.ok([...d.querySelectorAll('.day-closed')].every(n => /Ingen beskeder/.test(n.textContent || '')), 'off days say Ingen beskeder');
+    assert.ok([...d.querySelectorAll('.day-closed')].length === 7 && [...d.querySelectorAll('.day-closed')].every(n => /^Lukket$/.test(n.textContent || '')), 'off days say Lukket');
     const hint = [...d.querySelectorAll('.times .meta, .times [role=status]')].map(n => n.textContent || '').join(' ');
     assert.match(hint, /Tilføj mindst ét tidsrum|Add at least one time window/i);
     const gem = button(d, 'Gem'); assert.equal(gem.disabled, false, 'still tappable'); assert.equal(gem.getAttribute('aria-disabled'), 'true');
@@ -158,7 +166,8 @@ test('plus adds a second range on one day; copy sends that day to all days', { t
   try {
     await openTimes(d, w, { enabled: true, windows: [{ weekday: 1, start_minute: 1080, end_minute: 1140 }] });
     const mon = d.querySelectorAll('.dayrow')[0];
-    assert.match(d.querySelectorAll('.dayrow')[1].textContent, /Ingen beskeder/);
+    assert.match(d.querySelectorAll('.dayrow')[1].textContent, /Lukket/);
+    assert.match(mon.querySelector('.day-copy').textContent, /Kopiér til alle dage/);
     await click(mon.querySelector('.day-add'));
     assert.equal(mon.querySelectorAll('.wrow').length, 2);
     await click(mon.querySelector('.day-copy'));
@@ -173,4 +182,104 @@ test('plus adds a second range on one day; copy sends that day to all days', { t
     assert.deepEqual([...byDay.keys()].sort(), [1, 2, 3, 4, 5, 6, 7]);
     assert.ok([...byDay.values()].every(n => n === 2), 'every day has two ranges');
   } finally { await fixture.close(); }
+});
+
+test('the week is visible, greyed and not saved over when receive times are off', { timeout: 10000 }, async () => {
+  const fixture = await env(false);
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: false, windows: [{ weekday: 2, start_minute: 600, end_minute: 720 }] });
+    const rows = d.querySelectorAll('.dayrow');
+    assert.equal(rows.length, 7);
+    assert.ok(d.querySelector('.daylist').classList.contains('is-off'));
+    assert.equal(rows[1].querySelector('.day-open').textContent, 'Åben', 'saved Tuesday window is kept and shown');
+    assert.match(rows[0].querySelector('.day-closed').textContent, /Lukket/);
+    assert.deepEqual([...rows[1].querySelectorAll('select')].map(x => x.value), ['600', '720']);
+    // Untouched week + Gem while off: the server gets exactly what was saved, not a preview.
+    await click(button(d, 'Gem'));
+    assert.deepEqual(JSON.parse(JSON.stringify(w.__receiveLastSave.windows)), [{ weekday: 2, start_minute: 600, end_minute: 720 }]);
+    assert.equal(w.__receiveLastSave.enabled, false);
+  } finally { await fixture.close(); }
+});
+
+test('the week is edited like Google Business: Åben/Lukket, from–to, extra windows, copy to all days', { timeout: 10000 }, async () => {
+  const fixture = await env(false);
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: true, windows: [{ weekday: 1, start_minute: 480, end_minute: 960 }] });
+    const rows = () => d.querySelectorAll('.dayrow');
+    assert.equal(rows()[0].querySelector('.day-open').textContent, 'Åben');
+    assert.equal(rows()[3].querySelector('.day-closed').textContent, 'Lukket');
+    assert.equal(rows()[3].querySelectorAll('select').length, 0, 'closed day has no time fields');
+    await click(rows()[3].querySelector('.toggle-switch'));
+    assert.equal(rows()[3].querySelectorAll('.wrow').length, 1, 'opening Thursday shows one from–to window');
+    await click(rows()[3].querySelector('.day-add'));
+    assert.equal(rows()[3].querySelectorAll('.wrow').length, 2, 'second window on the same day');
+    assert.ok(rows()[3].querySelector('.rm'), 'second window can be removed');
+    await click(rows()[3].querySelector('.rm'));
+    assert.equal(rows()[3].querySelectorAll('.wrow').length, 1);
+    const sel = rows()[0].querySelectorAll('select')[0];
+    sel.value = String(9 * 60); sel.dispatchEvent(new w.Event('change', { bubbles: true })); await delay(25);
+    assert.equal(rows()[0].querySelectorAll('select')[0].value, '540');
+    await click(rows()[0].querySelector('.day-copy'));
+    assert.ok([...rows()].every(r => [...r.querySelectorAll('select')].map(x => x.value).join() === '540,960'), 'Monday copied to every day');
+    await click(button(d, 'Gem'));
+    const saved = JSON.parse(JSON.stringify(w.__receiveLastSave.windows));
+    assert.equal(saved.length, 7);
+    assert.ok(saved.every(x => x.start_minute === 540 && x.end_minute === 960));
+  } finally { await fixture.close(); }
+});
+
+test('the chosen timezone is shown in the larger row text for fixed and for device zone, also when reopened', { timeout: 10000 }, async () => {
+  const fixture = await env(false);
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: false, mode: 'fixed', timezone: 'America/New_York' });
+    const chosen = d.querySelector('.tz-chosen');
+    assert.ok(chosen, 'fixed row shows the chosen zone');
+    assert.match(chosen.textContent, /^UTC-[45] · New York/);
+    assert.ok(chosen.closest('label').textContent.includes('Brug en fast tidszone'), 'zone sits inside the fixed row');
+    assert.ok(!d.querySelector('.timezone-detected'), 'no device line while fixed is chosen');
+    const select = d.querySelector('#timezone-results');
+    select.value = 'Africa/Douala'; select.dispatchEvent(new w.Event('change', { bubbles: true })); await delay(25);
+    assert.match(d.querySelector('.tz-chosen').textContent, /Douala – Cameroun/);
+    await click(button(d, 'Gem'));
+    // Close and reopen the card: the saved zone is shown again at once.
+    await click(d.querySelector('.sheethead button[aria-label="Luk"]'));
+    await delay(300);
+    await click(label0(d, 'Menu'));
+    await click(button(d, 'Modtagetider'));
+    await delay(40);
+    assert.match(d.querySelector('.tz-chosen').textContent, /Douala – Cameroun/);
+    // Device timezone option shows the device zone in the same readable style.
+    await click(d.querySelector('input[name=timezone-mode][value=auto]'));
+    assert.ok(d.querySelector('.tz-value.timezone-detected'));
+    assert.ok(!d.querySelector('.tz-chosen'), 'fixed zone line is gone while the device zone is followed');
+  } finally { await fixture.close(); }
+});
+
+test('the long timezone list is not built or rendered until a fixed timezone is chosen', { timeout: 10000 }, async () => {
+  const fixture = await env(false);
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: false, mode: 'auto', timezone: 'Europe/Copenhagen' });
+    assert.ok(!d.querySelector('#timezone-results'), 'no listbox while following the device');
+    assert.ok(!d.querySelector('#timezone-search'));
+    assert.equal(d.querySelectorAll('.dayrow').length, 7, 'the card itself is complete without it');
+    await click(d.querySelector('input[name=timezone-mode][value=fixed]'));
+    await delay(30);
+    assert.ok(d.querySelector('#timezone-results').options.length > 300);
+  } finally { await fixture.close(); }
+});
+
+test('Gem is right-aligned at its natural width and has no full-width rule (ROLFF button rule)', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(webRoot, 'src/styles.css'), 'utf8');
+  const actions = css.match(/\.times-actions\{[^}]*\}/)[0];
+  assert.match(actions, /justify-content:flex-end/);
+  const btn = css.match(/\.times-actions button\{[^}]*\}/)[0];
+  assert.match(btn, /width:auto/);
+  assert.doesNotMatch(btn, /width:100%/);
+  // Dropdown selects keep the shared chevron: 16px from the right edge, 44px text padding.
+  assert.match(css, /select\{appearance:none[^}]*padding-right:44px[^}]*background-position:right 16px center/);
+  assert.match(css, /\.times \.wrow select\.tsel\{[^}]*padding:8px 44px 8px 12px/);
 });

@@ -489,40 +489,46 @@ details.more summary::after{content:"";margin-left:auto;margin-right:4px;width:8
 details.more[open] summary::after{transform:rotate(-135deg)}
 details.more p{font-size:13.5px;line-height:1.5;color:var(--muted);margin:0 0 10px}
 /* Modtagetider */
-.times .wrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 12px minmax(0,1fr) 44px;gap:6px;border-radius:10px}
-.times .wrow{padding:3px}
-.times .wrow.needs-attention{padding:3px;margin:0}
-.wrow button.rm{width:44px;min-width:44px;min-height:44px;border-radius:50%}
 .wnote{margin:0 0 8px}
 .field-hint-block{margin:4px 0 10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .field-hint-block .field-hint{margin:0}
-.times-actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px}
-
+/* Primary action sits on the right, at its natural width; the "Gemt" / copy note takes the space on the left. */
+.times-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:6px}
 .times-actions.sheet-actions,.sheet:not(.anchored-card) .times-actions.sheet-actions{
-  position:sticky;bottom:0;margin:8px -18px 0;padding:8px 18px 12px;border-top:1px solid var(--border);
+  position:sticky;bottom:0;margin:8px -18px 0;padding:8px 18px 12px;border-top:1px solid var(--border);background:var(--card);
 }
-.times-actions.sheet-actions button{min-height:44px}
-
-.times-actions button{min-height:48px;width:100%;white-space:nowrap;font-weight:600}
-.times-saved{text-align:right;margin:6px 0 0}
-/* Per-day receive times, Google Business-style: one fixed row per weekday. */
+.times-actions button{min-height:44px;width:auto;min-width:112px;padding:8px 24px;white-space:nowrap;font-weight:600;flex:none;margin-left:auto}
+.times-actions .times-saved{flex:1;min-width:0;text-align:left;margin:0;font-size:13.5px}
 .times .switch{margin:2px 0 6px}
-.daylist{display:flex;flex-direction:column;gap:0;margin:2px 0 0}
-.dayrow{padding:2px 0}
-.dayrow{display:flex;align-items:flex-start;gap:4px;padding:1px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 80%,transparent)}
+/* Timezone choice: the chosen zone sits under its option in a larger, readable line (also after reopening the card). */
+.tz-option{align-items:flex-start;margin:4px 0 8px}
+.tz-option input{margin-top:1px}
+.tz-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tz-title{font-size:16px}
+.tz-value{font-size:16px;font-weight:650;line-height:1.3;color:var(--accent);overflow-wrap:anywhere}
+.tz-picker{margin-top:4px}
+.tz-picker-wait{min-height:316px}
+/* A multi-row list has no dropdown chevron. */
+.timezone-choices select[size]:not([size="1"]){background-image:none;padding-right:10px}
+/* Per-day receive times, Google Business-style: one row per weekday with Åben/Lukket, from–to windows, add and copy. */
+.days-title{font-size:16px;margin:14px 0 2px}
+.days-hint{margin:0 0 8px;font-size:13.5px;line-height:1.4}
+.daylist{display:flex;flex-direction:column;gap:0;margin:2px 0 0;transition:opacity .15s}
+.daylist.is-off{opacity:.5;pointer-events:none;user-select:none}
+.dayrow{padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 80%,transparent)}
 .dayrow:last-child{border-bottom:0}
-.dayrow-main{flex:1;min-width:0;display:grid;grid-template-columns:36px 40px minmax(0,1fr);gap:6px;align-items:center}
-.day-label{font-weight:650;font-size:13.5px;letter-spacing:.01em}
-.dayrow .toggle-switch{width:40px;min-width:40px;height:24px;min-height:24px}
-.dayrow .toggle-switch .switch-knob{width:18px;height:18px;top:3px;left:3px}
-.dayrow .toggle-switch[aria-checked=true] .switch-knob{transform:translateX(16px)}
-.day-closed{color:var(--muted);font-size:13.5px;line-height:1.2}
-.day-ranges{display:flex;flex-direction:column;gap:4px;min-width:0}
-.times .day-ranges .wrow{display:grid;grid-template-columns:minmax(0,1fr) 10px minmax(0,1fr) 32px;gap:4px;align-items:center;padding:0;margin:0}
-.times .day-ranges .wrow select.tsel{min-height:32px;padding:2px 44px 2px 2px;font-size:13.5px}
-.times .day-ranges .wrow button.rm{width:32px;min-width:32px;min-height:32px}
-.dayrow-actions{display:flex;flex-direction:column;gap:0;flex:none;padding-top:0}
-.dayrow-actions .icon{width:32px;min-width:32px;min-height:32px;color:var(--muted);border-radius:8px;font-size:18px;line-height:1}
+.dayrow-head{display:flex;align-items:center;gap:10px;min-height:32px}
+.day-label{flex:1;min-width:0;font-weight:650;font-size:16px}
+.day-open,.day-closed{font-size:14px;color:var(--muted)}
+.day-open{color:var(--text)}
+button.toggle-switch[aria-checked=false]{background:color-mix(in srgb,var(--muted) 45%,var(--card))}
+.day-ranges{display:flex;flex-direction:column;gap:8px;margin-top:8px;min-width:0}
+.times .wrow{display:grid;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr) 44px;gap:6px;align-items:center;padding:0;margin:0}
+.times .wrow select.tsel{min-height:44px;padding:8px 44px 8px 12px;text-align:left;text-align-last:left;font-size:16px}
+.wrow .dash{text-align:center;color:var(--muted)}
+.wrow button.icon{width:44px;min-width:44px;min-height:44px;padding:0;color:var(--muted);border-radius:50%;display:inline-grid;place-items:center;background:transparent;border:0}
+.wrow button.day-add{color:var(--accent)}
+.day-copy{align-self:flex-start;min-height:36px;padding:4px 2px;border:0;background:transparent;color:var(--accent);font-size:14px;font-weight:600;text-align:left;width:auto}
 .dayrow.needs-attention{border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--warn-b, #c47b00)}
 /* Front page: two pills on one row (Download webapp = outlined secondary, Invitér til Rolff = primary). */
 .convlist-head{justify-content:flex-end;flex-wrap:nowrap;gap:8px;padding:2px 16px 6px}
