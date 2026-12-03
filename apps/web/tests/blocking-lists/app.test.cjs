@@ -47,9 +47,14 @@ test('Sheet polish CSS: full-colour add buttons, no filled ack box, quiet grey r
  const fs=require('node:fs'),css=fs.readFileSync(require('node:path').join(__dirname,'../../src/blockingLists.css'),'utf8');
  assert.match(css,/button\[aria-disabled=true\]\{opacity:1;background:var\(--accent\)/);
  assert.match(css,/\.blocking-lists \.blocking-ack\.needs-attention,\s*\[data-theme=dark\] \.blocking-lists \.blocking-ack\.needs-attention\{background:transparent;box-shadow:none\}/);
- assert.match(css,/\.blocking-ack\.needs-attention input\.check\{border-color:#b42318/);
+ assert.match(css,/\.blocking-ack\.needs-attention input\.check\{border-color:var\(--danger\)/);
  assert.match(css,/button\.blocking-reset\{[^}]*color:var\(--muted\)/);
  assert.match(css,/\.blocking-lead,\.blocking-help,\.blocking-empty\{font-size:var\(--type-helper-size\)/);
+
+ assert.match(css,/\.check-row\.blocking-ack\{align-items:flex-start;gap:8px;[^}]*font-size:var\(--type-helper-size\);line-height:var\(--type-helper-leading\);color:var\(--muted\)/);
+ assert.match(css,/\.check-row\.blocking-ack span\{color:var\(--muted\);font-size:var\(--type-helper-size\);line-height:var\(--type-helper-leading\)/);
+ assert.doesNotMatch(css,/\.blocking-ack span\{[^}]*color:var\(--text\)/);
+ assert.doesNotMatch(css,/\.blocking-ack\{[^}]*font-size:var\(--type-body-size\)/);
  assert.doesNotMatch(css,/\.blocking-help\{[^}]*font-size:12\.5px/);
  assert.doesNotMatch(css,/blocking-foot\{[^}]*text-danger/);
 });
@@ -213,7 +218,7 @@ test('Both add buttons are labelled Tilføj, share width, and info icons are gon
  const css=require('node:fs').readFileSync(path.join(__dirname,'../../src/blockingLists.css'),'utf8');
  assert.match(css,/\.blocking-add-row input,\.blocking-add-row button\{height:44px;min-height:44px/);
  assert.match(css,/\.blocking-add-row button\{flex:none;width:5\.6em;min-width:5\.6em/);
- assert.match(css,/\.blocking-ack\{align-items:flex-start;gap:8px/);
+ assert.match(css,/\.check-row\.blocking-ack\{align-items:flex-start;gap:8px/);
  assert.ok(!css.includes('blocking-info'));
  assert.equal(e.d.querySelectorAll('.blocking-info, [aria-label^="Om blokerede"]').length,0);
 }finally{await e.close()}});

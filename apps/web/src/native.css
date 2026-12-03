@@ -6,7 +6,7 @@
 .overlay{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
 .sheet{max-height:min(calc(88vh - env(safe-area-inset-top)),calc(var(--vv-h,100dvh) - 16px - env(safe-area-inset-top)))}
 .toast-region{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-a.button{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-text);font-size:16px;text-decoration:none}
+a.button{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-text);font-size:var(--type-button-size);text-decoration:none}
 a.button.ghost{background:transparent;color:var(--accent)}
 .att-pdf{gap:8px;flex-wrap:wrap}
 .permission-steps{margin:0 0 12px;padding-left:22px;line-height:1.5}

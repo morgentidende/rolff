@@ -96,7 +96,7 @@ for (const strict of [false, true])
             await openChatWithDraft(w, d);
             let p = await press(w, d);
             assert.equal(p.getAttribute('role'), 'menu');
-            assert.deepEqual([...p.querySelectorAll('[role=menuitem]')].map(b => (b.querySelector('span:last-child') || b).textContent.trim()), ['Svar med 👍', 'Besvar', 'Kopiér', 'Information']);
+            assert.deepEqual([...p.querySelectorAll('[role=menuitem]')].map(b => (b.querySelector('span:last-child') || b).textContent.trim()), ['Svar med', 'Besvar', 'Kopiér', 'Information']);
             assert.equal(p.querySelectorAll('[role=menuitem] svg').length, 3);
             assert.equal(p.dataset.placement, 'below');
             assert.equal(px(p, 'top'), 368);

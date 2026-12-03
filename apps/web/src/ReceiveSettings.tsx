@@ -35,9 +35,9 @@ function whenIdle(fn:()=>void):()=>void {
   const h=setTimeout(fn,0);return()=>clearTimeout(h);
 }
 
-type DayRowProps={day:DayState;flagged:boolean;da:boolean;labels:{from:string;to:string;remove:string};onToggle:(weekday:number)=>void;onSet:(day:number,index:number,field:"start_minute"|"end_minute",v:number)=>void;onAdd:(weekday:number)=>void;onRemove:(weekday:number,index:number)=>void;onCopy:(weekday:number)=>void};
-/** One weekday, Google Business style: name, Åben/Lukket with a switch, one or more from–to windows, add a window, copy to all days. */
-const DayRow=memo(function DayRow({day,flagged,da,labels,onToggle,onSet,onAdd,onRemove,onCopy}:DayRowProps) {
+type DayRowProps={day:DayState;flagged:boolean;da:boolean;showCopy:boolean;labels:{from:string;to:string;remove:string};onToggle:(weekday:number)=>void;onSet:(day:number,index:number,field:"start_minute"|"end_minute",v:number)=>void;onAdd:(weekday:number)=>void;onRemove:(weekday:number,index:number)=>void;onCopy:(weekday:number)=>void};
+/** One weekday, Google Business style: name, Åben/Lukket with a switch, one or more from–to windows, and add a window. “Kopiér til alle dage” is shown once, on the first open day. */
+const DayRow=memo(function DayRow({day,flagged,da,showCopy,labels,onToggle,onSet,onAdd,onRemove,onCopy}:DayRowProps) {
   const full=(da?DA_DAYS:EN_DAYS)[day.weekday-1], name=cap(full);
   return <div className={"dayrow"+(flagged?" needs-attention":"")+(day.on?"":" is-closed")} role="listitem">
     <div className="dayrow-head">
@@ -54,21 +54,60 @@ const DayRow=memo(function DayRow({day,flagged,da,labels,onToggle,onSet,onAdd,on
           ? <button type="button" className="icon day-add" aria-label={da?`Tilføj tidsrum på ${full}`:`Add time on ${full}`} title={da?"Tilføj tidsrum":"Add a time window"} onClick={()=>onAdd(day.weekday)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
           : <button type="button" className="icon rm" aria-label={`${labels.remove} ${full} ${toHM(r.start_minute)}–${toHM(r.end_minute===1440?0:r.end_minute)}`} onClick={()=>onRemove(day.weekday,i)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>}
       </div>)}
-      <button type="button" className="day-copy" onClick={()=>onCopy(day.weekday)}>{da?"Kopiér til alle dage":"Copy to all days"}</button>
+      {showCopy && <button type="button" className="day-copy" onClick={()=>onCopy(day.weekday)}>{da?"Kopiér til alle dage":"Copy to all days"}</button>}
     </div>}
   </div>;
 });
 
-/** Search + list of all timezones. Only mounted once "Brug en fast tidszone" is chosen. The rows come from a cached,
- *  precomputed index and the option elements are memoised, so typing and tapping never rebuild the whole list. */
+const zoneOptId=(z:string)=>"timezone-opt-"+z.replace(/[^A-Za-z0-9_-]/g,"_");
+const CheckIcon=()=> <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l5 5 9-11"/></svg>;
+/** Search + app-styled list of all timezones. Only mounted once "Brug en fast tidszone" is chosen. The rows come from a
+ *  cached, precomputed index and are memoised, so typing and tapping never rebuild the whole list. */
 const TimezonePicker=memo(function TimezonePicker({lang,zone,extra,onPick}:{lang:Lang;zone:string;extra:string;onPick:(z:string)=>void}) {
   const da=lang==="da"; const [query,setQuery]=useState(""); const deferred=useDeferredValue(query);
   const rows=useMemo(()=>searchTimezoneRows(deferred,extra,lang),[deferred,extra,lang]);
-  const options=useMemo(()=>rows.map(r=><option key={r.zone} value={r.zone}>{r.label}</option>),[rows]);
+  const listRef=useRef<HTMLDivElement>(null);
+  const [active,setActive]=useState(zone);
+  const activeRef=useRef(active); activeRef.current=active;
+  const rowsRef=useRef(rows); rowsRef.current=rows;
+  const pickRef=useRef(onPick); pickRef.current=onPick;
+  const setList=useCallback((node:HTMLDivElement|null)=>{ listRef.current=node; },[]);
+  useEffect(()=>{
+    const onKey=(e:KeyboardEvent)=>{
+      const root=listRef.current;
+      if(!root||e.target!==root)return;
+      const list=rowsRef.current; if(!list.length)return;
+      const cur=activeRef.current;
+      const i=Math.max(0,list.findIndex(r=>r.zone===cur));
+      if(e.key==="ArrowDown"){e.preventDefault();setActive(list[Math.min(i+1,list.length-1)].zone);}
+      else if(e.key==="ArrowUp"){e.preventDefault();setActive(list[Math.max(i-1,0)].zone);}
+      else if(e.key==="Home"){e.preventDefault();setActive(list[0].zone);}
+      else if(e.key==="End"){e.preventDefault();setActive(list[list.length-1].zone);}
+      else if(e.key==="Enter"||e.key===" "){e.preventDefault();if(cur)pickRef.current(cur);}
+    };
+    document.addEventListener("keydown",onKey);
+    return()=>document.removeEventListener("keydown",onKey);
+  },[]);
+  useEffect(()=>{ setActive(rows.some(r=>r.zone===zone)?zone:(rows[0]?.zone??"")); },[rows,zone]);
+  useEffect(()=>{
+    const root=listRef.current; if(!root||!active)return;
+    const el=Array.from(root.querySelectorAll<HTMLElement>("[data-zone]")).find(n=>n.dataset.zone===active);
+    el?.scrollIntoView({block:"nearest"});
+  },[active,rows]);
   return <div className="tz-picker">
-    <label htmlFor="timezone-search">{da?"Søg efter by eller land":"Search for city or country"}</label><input id="timezone-search" name="timezone-search" type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={e=>setQuery(e.target.value)}/>
-    <label htmlFor="timezone-results">{da?"Tidszoner":"Timezones"}</label><select id="timezone-results" size={8} value={rows.some(r=>r.zone===zone)?zone:""} onChange={e=>{if(e.target.value)onPick(e.target.value);}}>{options}</select>
-    {!rows.length&&<p role="status">{da?"Ingen tidszoner fundet.":"No timezones found."}</p>}
+    <label htmlFor="timezone-search">{da?"Søg efter by eller land":"Search for city or country"}</label>
+    <input id="timezone-search" name="timezone-search" type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={e=>setQuery(e.target.value)} aria-controls="timezone-results"/>
+    <div id="timezone-results-label" className="tz-list-label">{da?"Tidszoner":"Timezones"}</div>
+    <div ref={setList} id="timezone-results" className="tz-list" role="listbox" tabIndex={0} aria-labelledby="timezone-results-label" aria-activedescendant={active?zoneOptId(active):undefined}>
+      {rows.map(r=>{
+        const selected=r.zone===zone;
+        return <div key={r.zone} id={zoneOptId(r.zone)} role="option" data-zone={r.zone} aria-selected={selected} className={"tz-option-row"+(selected?" is-selected":"")+(r.zone===active?" is-active":"")} onClick={()=>onPick(r.zone)}>
+          <span className="tz-option-check" aria-hidden="true">{selected?<CheckIcon/>:null}</span>
+          <span className="tz-option-label">{r.label}</span>
+        </div>;
+      })}
+    </div>
+    {!rows.length&&<p className="meta" role="status">{da?"Ingen tidszoner fundet.":"No timezones found."}</p>}
   </div>;
 });
 
@@ -78,7 +117,7 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
   // in the background. Saving waits for that fresh read (fail-strict).
   const cacheKey=`receive:${conv}`;
   const [cached]=useState(()=>peekCard<{uid:string;s:ReceiveSettingsState}>(cacheKey));
-  // With nothing saved yet the week shows the default 18–19 (greyed while off): it is exactly what switching receive times on will use.
+  // With nothing saved yet, switching receive times on shows the default 18–19 week. While off, the week is collapsed.
   const shownWindows=(s:ReceiveSettingsState)=>!s.windows.length ? defaultReceiveWindows() : s.windows;
   const [uid,setUid]=useState(cached?.uid??""); const [base,setBase]=useState<ReceiveSettingsState|null>(cached?.s??null);
   const [enabled,setEnabled]=useState(cached?.s.enabled??false), [zone,setZone]=useState(cached?(cached.s.timezone??detectTimezone()??""):""), [mode,setMode]=useState<"auto"|"fixed">(cached?.s.mode??"auto");
@@ -170,29 +209,36 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
   if(loading)return <CardSkeleton lang={lang} label={da?"Henter modtagetider…":"Loading receiving times…"} minHeight={500} rows={[60,"gap",90,90,90,90,90,90,90,"gap",45,80,"gap","button"]} />;
   if(!base)return <><p className="err" role="alert">{error}</p><button type="button" onClick={()=>void load()}>{da?"Prøv igen":"Try again"}</button></>;
   const showAuto=mode==="auto"&&!controllerElsewhere&&!!detectedText;
+  const copyWeekday=days.find(d=>d.on)?.weekday;
   return <div className="times">
     <fieldset className="receive-fields" disabled={busy}>
-      <label className="switch"><input type="checkbox" checked={enabled} onChange={e=>toggleEnabled(e.target.checked)}/><span>{t.windowsOn}</span></label>
-      <fieldset id="timezone-choices" className="timezone-choices"><legend>{da?"Vælg tidszone":"Choose timezone"}</legend>
-        <label className="switch tz-option"><input type="radio" name="timezone-mode" value="auto" checked={mode==="auto"} onChange={()=>{setMode("auto");setTakeOver(false);setZone(base.mode==="auto"&&!base.is_controller?(base.timezone??""):(detectTimezone()??""));setDetected(detectTimezone());changed();}}/><span className="tz-text"><span className="tz-title">{da?"Følg denne enheds tidszone":"Follow this device’s timezone"}</span>{showAuto&&<span className="tz-value timezone-detected">{detectedText}</span>}</span></label>
-        <label className="switch tz-option"><input type="radio" name="timezone-mode" value="fixed" checked={mode==="fixed"} onChange={()=>{setMode("fixed");setTakeOver(false);changed();}}/><span className="tz-text"><span className="tz-title">{da?"Brug en fast tidszone":"Use a fixed timezone"}</span>{mode==="fixed"&&zoneText&&<span className="tz-value tz-chosen">{zoneText}</span>}</span></label>
-        {mode==="fixed" && (listReady ? <TimezonePicker lang={lang} zone={zone} extra={extraZone} onPick={onPickZone}/> : <div className="tz-picker tz-picker-wait" aria-hidden="true"/>)}
-        {mode==="auto" && controllerElsewhere && <div className="notice"><p>{da?"Modtagetiderne følger en anden enhed.":"Receiving times follow another device."}</p><button type="button" className="ghost" disabled={!autoAvailable} onClick={()=>{setTakeOver(true);setZone(detected??"");changed();}}>{da?"Brug denne enhed":"Use this device"}</button></div>}
-        {mode==="auto"&&takeOver&&<p className="notice">{da?"Denne enhed vil fremover bestemme tidszonen for dine modtagetider. Tryk Gem for at bekræfte.":"This device will control your receiving timezone. Press Save to confirm."}</p>}
-      </fieldset>
-      {requiresDevice&&!autoAvailable&&<p className="notice">{da?"Vi kunne ikke følge denne enheds tidszone. Vælg en fast tidszone.":"We could not follow this device’s timezone. Choose a fixed timezone."}</p>}
-      <h3 className="days-title">{da?"Tidsrum for beskeder":"Message times"}</h3>
-      <p className="meta days-hint" id="days-hint">{enabled
-        ?(da?"Uden for tiderne venter nye beskeder, til næste tidsrum begynder.":"Outside these times, new messages wait until the next window starts.")
-        :(da?"Modtagetider er slået fra, så beskeder kommer frem med det samme. Sæt kryds i “Brug modtagetider” for at ændre tiderne.":"Receive times are off, so messages arrive right away. Tick “Use receive times” to change the times.")}</p>
-      <div className={"daylist"+(enabled?"":" is-off")} role="list" aria-describedby="days-hint" aria-disabled={!enabled||undefined} inert={!enabled||undefined}>
-        {days.map(day=><DayRow key={day.weekday} day={day} da={da} labels={dayLabels}
-          flagged={issues.some(x=>x.kind==="same"?windows[x.index]?.weekday===day.weekday:x.weekday===day.weekday)}
-          onToggle={onToggleDay} onSet={onSetTime} onAdd={onAddRange} onRemove={onRemoveRange} onCopy={onCopyDay}/>)}
+      <div className="setting-row times-enable">
+        <div className="setting-text"><span className="setting-title" id="times-enable-label">{t.windowsOn}</span></div>
+        <button type="button" role="switch" className="toggle-switch" aria-checked={enabled} aria-labelledby="times-enable-label" onClick={()=>toggleEnabled(!enabled)}><span className="switch-knob" aria-hidden="true"/></button>
       </div>
-      {enabled&&days.some(d=>d.on&&d.ranges.some(r=>r.end_minute<r.start_minute))&&<p className="meta wnote">{da?"Slutter et tidsrum før det starter, fortsætter det over midnat.":"A window that ends before it starts continues past midnight."}</p>}
-      {issues.length>0&&<div className="field-hint-block" role="alert">{[...new Set(issues.map(x=>`${x.kind}:${x.weekday}`))].map(k=>{const [kind,d]=k.split(":");const day=(da?DA_DAYS:EN_DAYS)[+d-1];return <p key={k} className="field-hint">{kind==="overlap"?(da?`Tiderne overlapper for ${day}.`:`The times overlap on ${day}.`):(da?`Start og slut er ens for ${day}.`:`Start and end are the same on ${day}.`)}</p>;})}</div>}
-      {needsWindow&&<p className={nudge?"field-hint":"meta"} role={nudge?"alert":"status"}>{da?"Tilføj mindst ét tidsrum, eller slå modtagetider fra, før du gemmer.":"Add at least one time window, or turn receive times off, before saving."}</p>}
+      {!enabled&&<p className="meta days-hint" id="days-hint">{da?"Modtagetider er slået fra, så beskeder kommer frem med det samme. Slå dem til for at ændre tiderne.":"Receive times are off, so messages arrive right away. Turn them on to change the times."}</p>}
+      <div className={"times-details"+(enabled?" is-open":"")} aria-hidden={!enabled||undefined}>
+        <div className="times-details-inner" inert={!enabled||undefined}>
+          <fieldset id="timezone-choices" className="timezone-choices"><legend>{da?"Vælg tidszone":"Choose timezone"}</legend>
+            <label className="switch tz-option"><input type="radio" name="timezone-mode" value="auto" checked={mode==="auto"} onChange={()=>{setMode("auto");setTakeOver(false);setZone(base.mode==="auto"&&!base.is_controller?(base.timezone??""):(detectTimezone()??""));setDetected(detectTimezone());changed();}}/><span className="tz-text"><span className="tz-title">{da?"Følg denne enheds tidszone":"Follow this device’s timezone"}</span>{showAuto&&<span className="tz-value timezone-detected">{detectedText}</span>}</span></label>
+            <label className="switch tz-option"><input type="radio" name="timezone-mode" value="fixed" checked={mode==="fixed"} onChange={()=>{setMode("fixed");setTakeOver(false);changed();}}/><span className="tz-text"><span className="tz-title">{da?"Brug en fast tidszone":"Use a fixed timezone"}</span>{mode==="fixed"&&zoneText&&<span className="tz-value tz-chosen">{zoneText}</span>}</span></label>
+            {mode==="fixed" && (listReady ? <TimezonePicker lang={lang} zone={zone} extra={extraZone} onPick={onPickZone}/> : <div className="tz-picker tz-picker-wait" aria-hidden="true"/>)}
+            {mode==="auto" && controllerElsewhere && <div className="notice"><p>{da?"Modtagetiderne følger en anden enhed.":"Receiving times follow another device."}</p><button type="button" className="ghost" disabled={!autoAvailable} onClick={()=>{setTakeOver(true);setZone(detected??"");changed();}}>{da?"Brug denne enhed":"Use this device"}</button></div>}
+            {mode==="auto"&&takeOver&&<p className="notice">{da?"Denne enhed vil fremover bestemme tidszonen for dine modtagetider. Tryk Gem for at bekræfte.":"This device will control your receiving timezone. Press Save to confirm."}</p>}
+          </fieldset>
+          {requiresDevice&&!autoAvailable&&<p className="notice">{da?"Vi kunne ikke følge denne enheds tidszone. Vælg en fast tidszone.":"We could not follow this device’s timezone. Choose a fixed timezone."}</p>}
+          <h3 className="days-title">{da?"Tidsrum for beskeder":"Message times"}</h3>
+          <p className="meta days-hint" id="days-hint-on">{da?"Uden for tiderne venter nye beskeder, til næste tidsrum begynder.":"Outside these times, new messages wait until the next window starts."}</p>
+          <div className="daylist" role="list" aria-describedby="days-hint-on">
+            {days.map(day=><DayRow key={day.weekday} day={day} da={da} labels={dayLabels} showCopy={day.weekday===copyWeekday}
+              flagged={issues.some(x=>x.kind==="same"?windows[x.index]?.weekday===day.weekday:x.weekday===day.weekday)}
+              onToggle={onToggleDay} onSet={onSetTime} onAdd={onAddRange} onRemove={onRemoveRange} onCopy={onCopyDay}/>)}
+          </div>
+          {days.some(d=>d.on&&d.ranges.some(r=>r.end_minute<r.start_minute))&&<p className="meta wnote">{da?"Slutter et tidsrum før det starter, fortsætter det over midnat.":"A window that ends before it starts continues past midnight."}</p>}
+          {issues.length>0&&<div className="field-hint-block" role="alert">{[...new Set(issues.map(x=>`${x.kind}:${x.weekday}`))].map(k=>{const [kind,d]=k.split(":");const day=(da?DA_DAYS:EN_DAYS)[+d-1];return <p key={k} className="field-hint">{kind==="overlap"?(da?`Tiderne overlapper for ${day}.`:`The times overlap on ${day}.`):(da?`Start og slut er ens for ${day}.`:`Start and end are the same on ${day}.`)}</p>;})}</div>}
+          {needsWindow&&<p className={nudge?"field-hint":"meta"} role={nudge?"alert":"status"}>{da?"Tilføj mindst ét tidsrum, eller slå modtagetider fra, før du gemmer.":"Add at least one time window, or turn receive times off, before saving."}</p>}
+        </div>
+      </div>
       <div className="times-actions sheet-actions">
         {message&&<p className="meta times-saved" role="status">{message}</p>}
         <button type="button" className="times-save" disabled={busy} aria-disabled={!canSave||undefined} onClick={()=>void save()}>{busy?(da?"Gemmer…":"Saving…"):t.save}</button>

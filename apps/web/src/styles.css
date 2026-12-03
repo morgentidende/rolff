@@ -1,7 +1,7 @@
 @import "./blockingLists.css";
 @import "./lunaRobot.css";
-:root{--type-title-size:20px;--type-title-weight:700;--type-title-leading:1.25;--type-section-size:16px;--type-section-weight:650;--type-section-leading:1.3;--type-label-size:14px;--type-label-weight:600;--type-label-leading:1.3;--type-body-size:16px;--type-body-leading:1.45;--type-helper-size:13px;--type-helper-leading:1.4;--type-meta-size:13px;--type-meta-leading:1.35;--type-button-size:16px;--type-button-weight:600;--type-badge-size:13px;--type-badge-weight:600;--card-radius:16px;--card-pad-x:16px;--card-pad-y:16px;--scroll-end-gap:5px;--scroll-thumb:color-mix(in srgb,var(--muted) 80%,transparent);--bg:#f4f6f5;--card:#fff;--text:#1d2a2a;--muted:#5b6b6a;--accent:#00788A;--accent-text:#fff;--mine:#72d7bb;--theirs:#fff;--warn:#fff4e0;--warn-b:#c98a1b;--err:#fbe9e9;--border:#d5dedc;--composer-surface:#fff;--composer-focus:#fff;--field-bg:#f3f6f5;--field-border:#6f817f;--field-focus:var(--accent);--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%231d2a2a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-[data-theme=dark]{--bg:#141a1a;--card:#1d2525;--text:#e6eeec;--muted:#9fb0ad;--accent:#4AD8E4;--accent-text:#0e1414;--mine:#155545;--theirs:#232c2c;--warn:#3a3020;--warn-b:#e0b060;--err:#3d2424;--border:#33403e;--composer-surface:#2b3534;--composer-focus:#303c3a;--field-bg:#1f2c30;--field-border:#7f979c;--field-focus:var(--accent);--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%23e6eeec' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+:root{--type-title-size:20px;--type-title-weight:700;--type-title-leading:1.25;--type-section-size:16px;--type-section-weight:650;--type-section-leading:1.3;--type-label-size:14px;--type-label-weight:600;--type-label-leading:1.3;--type-body-size:16px;--type-body-leading:1.45;--type-helper-size:13px;--type-helper-leading:1.4;--type-meta-size:13px;--type-meta-leading:1.35;--type-button-size:16px;--type-button-weight:600;--type-badge-size:13px;--type-badge-weight:600;--card-radius:16px;--card-pad-x:16px;--card-pad-y:16px;--scroll-end-gap:5px;--scroll-thumb:color-mix(in srgb,var(--muted) 80%,transparent);--bg:#f4f6f5;--card:#fff;--text:#1d2a2a;--muted:#5b6b6a;--accent:#00788A;--accent-text:#fff;--mine:#72d7bb;--theirs:#fff;--warn:#fff4e0;--warn-b:#c98a1b;--err:#fbe9e9;--danger:#b42318;--danger-on-dark:#ffb4ab;--danger-fill:#b42318;--border:#d5dedc;--composer-surface:#fff;--composer-focus:#fff;--field-bg:#f3f6f5;--field-border:#6f817f;--field-focus:var(--accent);--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%231d2a2a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+[data-theme=dark]{--danger:#ffb4ab;--bg:#141a1a;--card:#1d2525;--text:#e6eeec;--muted:#9fb0ad;--accent:#4AD8E4;--accent-text:#0e1414;--mine:#155545;--theirs:#232c2c;--warn:#3a3020;--warn-b:#e0b060;--err:#3d2424;--border:#33403e;--composer-surface:#2b3534;--composer-focus:#303c3a;--field-bg:#1f2c30;--field-border:#7f979c;--field-focus:var(--accent);--select-chevron:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M6 9l6 6 6-6' stroke='%23e6eeec' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 /* Never let the page grow sideways: during the list→chat slide the incoming page sits translated off to the right, and
    mobile Chrome then widened the layout viewport (the list copy re-wrapped and shifted up, the page zoomed out). */
 html,body{overflow-x:clip}
@@ -9,7 +9,7 @@ html{-webkit-tap-highlight-color:transparent}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:17px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
 .wrap{max-width:720px;margin:0 auto;padding:16px;min-height:100vh;display:flex;flex-direction:column;gap:12px}
 .card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px}
-h1{font-size:28px;margin:8px 0}h2{font-size:20px;margin:4px 0 8px}
+h1{font-size:28px;margin:8px 0}h2{font-size:var(--type-title-size);font-weight:var(--type-title-weight);line-height:var(--type-title-leading);margin:4px 0 8px}
 button{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-text);font-size:var(--type-button-size);font-weight:var(--type-button-weight);cursor:pointer}
 /* Android draws a rectangular tap flash and a :focus outline on pointer taps. Hide both; keep a keyboard :focus-visible ring. */
 button,a,[role=button],[role=switch],[role=menuitem],[role=menuitemcheckbox],.textbtn,.check-row{-webkit-tap-highlight-color:transparent}
@@ -69,8 +69,8 @@ label{display:block;margin:10px 0 4px;color:var(--muted);font-size:var(--type-la
 .pw-pair{margin:6px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);font-weight:600;display:flex;align-items:center;gap:6px}
 .pw-pair.is-match{color:#137333}
 [data-theme=dark] .pw-pair.is-match{color:#81c995}
-.pw-pair.is-mismatch{color:#b42318}
-[data-theme=dark] .pw-pair.is-mismatch{color:#ffb4ab}
+.pw-pair.is-mismatch{color:var(--danger)}
+[data-theme=dark] .pw-pair.is-mismatch{color:var(--danger-on-dark)}
 .pw-pair-mark{flex:none;font-weight:700}
 .list .convbtn{width:100%;text-align:left;margin:4px 0;background:var(--card);color:var(--text);border-color:var(--border)}
 code{font-size:15px;word-break:break-all}
@@ -120,8 +120,8 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
 .menuwrap{position:relative;flex:none}
 .menu{position:absolute;right:0;top:48px;z-index:20;min-width:220px;background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:6px 0;display:flex;flex-direction:column}
 .menu button{background:transparent;border:0;color:var(--text);text-align:left;border-radius:0;padding:10px 18px;min-height:44px;font-size:var(--type-body-size)}
-.menu button:hover,.menu button:focus{background:color-mix(in srgb,var(--accent) 12%,transparent);outline:none}.menu button.danger{color:#c0392b}
-[data-theme=dark] .menu button.danger{color:#ff8a80}
+.menu button:hover,.menu button:focus{background:color-mix(in srgb,var(--accent) 12%,transparent);outline:none}.menu button.danger{color:var(--danger)}
+[data-theme=dark] .menu button.danger{color:var(--danger-on-dark)}
 .overlay{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center}
 .sheet{--card-radius:18px;--card-pad-x:18px;--card-pad-y:calc(18px + env(safe-area-inset-bottom));background:var(--card);color:var(--text);width:100%;max-width:560px;max-height:88vh;overflow:hidden;display:flex;flex-direction:column;border-radius:18px 18px 0 0;padding:0;box-shadow:0 -6px 30px rgba(0,0,0,.2);font-size:var(--type-body-size);line-height:var(--type-body-leading)}
 .sheet:focus{outline:none}
@@ -129,13 +129,13 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
    runs through the rounded corners. Inset from the right and below by the
    corner radius / a small gap (works for Android overlay scrollbars too). */
 .card-scroll{flex:1 1 auto;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 var(--scroll-end-gap,5px) var(--card-radius,16px) 0;padding:0 calc(var(--card-pad-x,16px) - var(--scroll-end-gap,5px)) var(--card-pad-y,16px) var(--card-pad-x,16px);}
-.card-scroll::-webkit-scrollbar,.report-msgs::-webkit-scrollbar,.pendbar-list::-webkit-scrollbar,.blockbox::-webkit-scrollbar,textarea.fixed-text::-webkit-scrollbar,textarea.feedback-text::-webkit-scrollbar{width:7px}
+.card-scroll::-webkit-scrollbar,.report-msgs::-webkit-scrollbar,.pendbar-list::-webkit-scrollbar,.blockbox::-webkit-scrollbar,.tz-list::-webkit-scrollbar,textarea.fixed-text::-webkit-scrollbar,textarea.feedback-text::-webkit-scrollbar{width:7px}
 .card-scroll::-webkit-scrollbar-track{margin-block:4px;background:transparent}
 .report-msgs::-webkit-scrollbar-track,.pendbar-list::-webkit-scrollbar-track,.blockbox::-webkit-scrollbar-track,textarea.fixed-text::-webkit-scrollbar-track,textarea.feedback-text::-webkit-scrollbar-track{margin-block:12px;background:transparent}
-.card-scroll::-webkit-scrollbar-thumb,.report-msgs::-webkit-scrollbar-thumb,.pendbar-list::-webkit-scrollbar-thumb,.blockbox::-webkit-scrollbar-thumb,textarea.fixed-text::-webkit-scrollbar-thumb,textarea.feedback-text::-webkit-scrollbar-thumb{background-color:var(--scroll-thumb);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
+.card-scroll::-webkit-scrollbar-thumb,.report-msgs::-webkit-scrollbar-thumb,.pendbar-list::-webkit-scrollbar-thumb,.blockbox::-webkit-scrollbar-thumb,.tz-list::-webkit-scrollbar-thumb,textarea.fixed-text::-webkit-scrollbar-thumb,textarea.feedback-text::-webkit-scrollbar-thumb{background-color:var(--scroll-thumb);border-radius:99px;border:2px solid transparent;background-clip:padding-box}
 /* Firefox cannot style track margins; Chrome/Android use ::-webkit-scrollbar (classic, always visible, inset). */
 @supports not selector(::-webkit-scrollbar){
-  .card-scroll,.report-msgs,.pendbar-list,.blockbox,textarea.fixed-text,textarea.feedback-text{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
+  .card-scroll,.report-msgs,.pendbar-list,.blockbox,.tz-list,textarea.fixed-text,textarea.feedback-text{scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
 }
 
 .sheet-actions.end{display:flex;flex-direction:column;align-items:stretch;gap:8px}
@@ -199,7 +199,7 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
 .pendbar-note{font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted);margin:0;padding:0 10px 6px}
 @media (prefers-reduced-motion:reduce){.pendbar-body,.pendbar-chev,.pendbar-slot{transition:none}}
 .field-msg{margin:4px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted)}
-.times select,.times input{font-size:16px}
+.times select,.times input{font-size:var(--type-body-size)}
 .switch{display:flex;align-items:center;gap:10px;color:var(--text);font-size:var(--type-body-size);margin:6px 0 10px}.switch input{width:22px;min-height:22px;accent-color:var(--accent)}
 .wlist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
 .wrow{display:grid;grid-template-columns:minmax(58px,.9fr) minmax(0,1.2fr) 10px minmax(0,1.2fr) 40px;gap:6px;align-items:center}
@@ -208,7 +208,7 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
 .card.composer{padding:4px 0 0;background:transparent;border:0;border-radius:0}
 .topbar.chat:has(form){flex-wrap:wrap}.chattitle:has(form){white-space:normal;overflow:visible;flex-basis:100%;order:9}
 .wrow select.tsel{text-align:center;text-align-last:center;font-variant-numeric:tabular-nums;padding:8px 44px 8px 2px}
-button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:disabled{opacity:.5}
+button.danger{background:var(--danger-fill);color:#fff;border-color:var(--danger-fill)}button.danger:disabled{opacity:.5}
 #inactivity,#delete{margin:18px 0 6px;font-size:var(--type-section-size);font-weight:var(--type-section-weight);line-height:var(--type-section-leading)}
 .words{list-style:none;padding:0;margin:8px 0}.words li{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent)}
 .linkish{background:none;border:0;padding:8px 0;min-height:44px;color:var(--accent,#00788A);text-decoration:underline;font:inherit;cursor:pointer;width:auto}
@@ -278,8 +278,8 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 .composer-icon{background:transparent;color:var(--muted);border:0}.composer-icon:hover{background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--text)}
 .composer-count{position:absolute;right:56px;bottom:100%;margin:0 0 4px;max-width:calc(100% - 72px);padding:1px 8px;border-radius:999px;background:color-mix(in srgb,var(--bg) 88%,transparent);text-align:right;font-size:.72rem;line-height:1.35;font-variant-numeric:tabular-nums;pointer-events:none;z-index:2}
 /* Below 80 % of the limit the counter stays available to screen readers only (no visible row). */
-.composer-count.is-quiet{width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;background:none}.composer-count.over-limit{color:#b42318}
-[data-theme=dark] .composer-count.over-limit{color:#ffb4ab}
+.composer-count.is-quiet{width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0;background:none}.composer-count.over-limit{color:var(--danger)}
+[data-theme=dark] .composer-count.over-limit{color:var(--danger-on-dark)}
 .composer-upgrade{--card-radius:18px;--card-pad-x:20px;--card-pad-y:20px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:18px;max-width:min(440px,calc(100vw - 28px));padding:0;overflow:hidden;display:flex;flex-direction:column;font-size:var(--type-body-size);line-height:var(--type-body-leading)}
 .composer-upgrade::backdrop{background:#0008}.composer-upgrade h3{margin-top:0}.composer-upgrade .row{flex-wrap:wrap}
 .composer-upgrade .sheethead,.blocking-dialog .sheethead{top:auto;margin:0;padding:16px var(--card-pad-x,20px) 8px;background:var(--card)}
@@ -293,7 +293,7 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 .contact-alias-dialog{position:fixed;inset:56px auto auto 50%;bottom:auto;transform:translateX(-50%);margin:0;width:min(calc(100% - 24px),560px);max-height:min(88dvh,calc(var(--vv-h,100dvh) - 68px));overflow:hidden;display:flex;flex-direction:column;overscroll-behavior:contain;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--text);--card-radius:16px;--card-pad-x:18px;--card-pad-y:16px;padding:0;box-shadow:0 12px 36px rgba(0,0,0,.3);box-sizing:border-box;font-size:var(--type-body-size);line-height:var(--type-body-leading)}
 .contact-alias-dialog::backdrop{background:#0008}.contact-alias-dialog input{font:inherit}.msg.mine .message-time{opacity:.8}
 
-.receive-fields{border:0;padding:0;margin:0;min-width:0}.timezone-choices{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:8px 0;min-width:0}.timezone-choices legend{font-size:14px}.timezone-choices select{font:inherit;width:100%;max-width:100%}.timezone-choices .notice p{margin:0 0 8px}.timezone-detected{margin:0 0 8px 0;padding-left:2px}
+.receive-fields{border:0;padding:0;margin:0;min-width:0}.timezone-choices{border:1px solid var(--border);border-radius:14px;padding:8px 12px;margin:8px 0;min-width:0}.timezone-choices legend{font-size:var(--type-label-size);font-weight:var(--type-label-weight);line-height:var(--type-label-leading);color:var(--muted)}.timezone-choices .notice p{margin:0 0 8px}.timezone-detected{margin:0 0 8px 0;padding-left:2px}
 
 
 /* Chat = fixed-height column (WhatsApp-like): only .msgs scrolls, composer stays pinned at the bottom. */
@@ -314,7 +314,7 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 .toast-pill.is-success::before{content:"✓";display:inline-block;margin-right:8px;font-weight:700;color:#81c995}
 :root[data-theme="dark"] .toast-pill.is-success::before{color:#137333}
 /* Plan cards: equal height, quiet "Din plan" label at the top, actions pinned to the bottom. */
-.plan{display:flex;flex-direction:column;min-width:0}.plans .plan.card{padding:12px}.plans .plan h3{font-size:16px}
+.plan{display:flex;flex-direction:column;min-width:0}.plans .plan.card{padding:12px}.plans .plan h3{font-size:var(--type-section-size);font-weight:var(--type-section-weight);line-height:var(--type-section-leading)}
 .plan-badge{align-self:flex-start;margin:0 0 8px;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent);font-size:var(--type-badge-size);font-weight:var(--type-badge-weight);line-height:1.6;letter-spacing:.01em}
 .plan-badge-spacer{visibility:hidden}
 .plan-foot{margin-top:auto;padding-top:10px;display:flex;flex-direction:column;gap:6px}
@@ -346,8 +346,8 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 .bullet-list.pw-rules{margin:8px 0 12px}
 
 .privacy form{margin:0}
-.danger-card{border:1.5px solid #c0392b;border-radius:14px;padding:12px 14px 14px;background:color-mix(in srgb,#c0392b 5%,var(--card))}
-[data-theme=dark] .danger-card{border-color:#ff8a80;background:color-mix(in srgb,#ff8a80 6%,var(--card))}
+.danger-card{border:1.5px solid var(--danger);border-radius:14px;padding:12px 14px 14px;background:color-mix(in srgb,var(--danger) 5%,var(--card))}
+[data-theme=dark] .danger-card{border-color:var(--danger-on-dark);background:color-mix(in srgb,var(--danger-on-dark) 6%,var(--card))}
 .sub-manage{margin-top:24px}.sub-manage h2{margin:0 0 8px}.sub-manage button{width:100%;white-space:normal}
 .sub-manage.quiet{margin-top:10px}
 .sub-manage button.plan-cancel,.plan-cancel{width:auto;background:none;border:0;border-radius:0;padding:8px 0;min-height:44px;color:var(--muted);text-decoration:underline;font:inherit;font-size:var(--type-helper-size);cursor:pointer;display:inline-flex;align-items:center}
@@ -403,9 +403,9 @@ textarea.feedback-text{resize:none;height:9.5em;min-height:9.5em;overflow-y:auto
 @media (prefers-reduced-motion:reduce){.confirm-overlay{animation:none}}
 .menu-sep{height:1px;margin:4px 8px;background:var(--border)}
 /* Danger menu items: red text only; a light red tint only on hover/focus/press. */
-.menu button.danger{background:transparent;border:0;color:#c0392b}
-[data-theme=dark] .menu button.danger{color:#ff8a80}
-.menu button.danger:hover,.menu button.danger:focus-visible,.menu button.danger:active{background:color-mix(in srgb,#c0392b 14%,transparent)}
+.menu button.danger{background:transparent;border:0;color:var(--danger)}
+[data-theme=dark] .menu button.danger{color:var(--danger-on-dark)}
+.menu button.danger:hover,.menu button.danger:focus-visible,.menu button.danger:active{background:color-mix(in srgb,var(--danger) 14%,transparent)}
 .menu button.danger:focus:not(:focus-visible){background:transparent}
 /* Rapportér sheet */
 .report{display:block}
@@ -469,17 +469,17 @@ dialog.composer-upgrade,dialog.blocking-dialog{bottom:var(--kbd-inset,0px);max-h
 /* Buttons that are "not ready yet" stay tappable and explain why (aria-disabled instead of disabled). */
 button[aria-disabled=true]{opacity:.55}
 .sheet-actions button[aria-disabled=true]{opacity:1;background:color-mix(in srgb,var(--muted) 22%,var(--card));border-color:transparent;color:var(--muted)}
-.field-hint{margin:6px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:#b42318;display:flex;gap:6px;align-items:flex-start}
-.field-hint::before{content:"!";flex:none;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#b42318;color:#fff;font-size:12px;font-weight:700;margin-top:1px}
-[data-theme=dark] .field-hint{color:#ffb4ab}[data-theme=dark] .field-hint::before{background:#ffb4ab;color:#3a0b06}
-.needs-attention{background:color-mix(in srgb,#b42318 10%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#b42318 60%,transparent)}
-[data-theme=dark] .needs-attention{background:color-mix(in srgb,#ffb4ab 10%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,#ffb4ab 55%,transparent)}
-input[aria-invalid=true],textarea[aria-invalid=true]{border-color:#b42318}[data-theme=dark] input[aria-invalid=true],[data-theme=dark] textarea[aria-invalid=true]{border-color:#ffb4ab}
+.field-hint{margin:6px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--danger);display:flex;gap:6px;align-items:flex-start}
+.field-hint::before{content:"!";flex:none;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--danger);color:#fff;font-size:12px;font-weight:700;margin-top:1px}
+[data-theme=dark] .field-hint{color:var(--danger-on-dark)}[data-theme=dark] .field-hint::before{background:var(--danger-on-dark);color:#3a0b06}
+.needs-attention{background:color-mix(in srgb,var(--danger) 10%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--danger) 60%,transparent)}
+[data-theme=dark] .needs-attention{background:color-mix(in srgb,var(--danger-on-dark) 10%,transparent);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--danger-on-dark) 55%,transparent)}
+input[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--danger)}[data-theme=dark] input[aria-invalid=true],[data-theme=dark] textarea[aria-invalid=true]{border-color:var(--danger-on-dark)}
 /* Quiet text actions. */
 button.text-link,button.text-danger{background:transparent;border:0;min-height:44px;padding:8px 6px;font-weight:600;font-size:var(--type-helper-size);border-radius:8px}
 button.text-link{color:var(--accent)}
-button.text-danger{color:#c0392b}[data-theme=dark] button.text-danger{color:#ff8a80}
-button.text-link:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}button.text-danger:hover{background:color-mix(in srgb,#c0392b 10%,transparent)}
+button.text-danger{color:var(--danger)}[data-theme=dark] button.text-danger{color:var(--danger-on-dark)}
+button.text-link:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}button.text-danger:hover{background:color-mix(in srgb,var(--danger) 10%,transparent)}
 .sheet-danger-zone{margin-top:22px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:center}
 /* Primary action row (Gem, and similar). Close is the ✕, so a single full-width button. */
 .dialog-actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
@@ -494,7 +494,7 @@ button.text-link:hover{background:color-mix(in srgb,var(--accent) 10%,transparen
 .member-text{flex:1;min-width:0;display:flex;flex-direction:column}
 .member-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--type-body-size);line-height:var(--type-body-leading)}
 .member-role{font-size:var(--type-meta-size);color:var(--muted);line-height:var(--type-meta-leading)}
-.member-settings{flex:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-height:40px;padding:6px 12px;font-size:14px;border-radius:999px;border-color:var(--border);color:var(--text)}
+.member-settings{flex:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;min-height:40px;padding:6px 12px;font-size:var(--type-label-size);font-weight:var(--type-label-weight);line-height:var(--type-label-leading);border-radius:999px;border-color:var(--border);color:var(--text)}
 .member-settings[aria-expanded=true]{border-color:var(--accent);color:var(--accent)}
 .member-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .member-actions button{min-height:36px;padding:4px 12px;font-size:var(--type-helper-size);font-weight:600}
@@ -504,7 +504,7 @@ button.text-link:hover{background:color-mix(in srgb,var(--accent) 10%,transparen
 .setting-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--bg) 45%,var(--card))}
 .setting-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .setting-title{font-size:var(--type-section-size);font-weight:var(--type-section-weight);line-height:var(--type-section-leading)}
-.setting-status{font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted)}.setting-status.is-on{color:var(--accent);font-weight:600}.setting-status.is-blocked{color:#b42318}[data-theme=dark] .setting-status.is-blocked{color:#ffb4ab}
+.setting-status{font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted)}.setting-status.is-on{color:var(--accent);font-weight:600}.setting-status.is-blocked{color:var(--danger)}[data-theme=dark] .setting-status.is-blocked{color:var(--danger-on-dark)}
 button.toggle-switch{flex:none;position:relative;width:52px;min-width:52px;height:32px;min-height:32px;padding:0;border-radius:999px;border:0;background:color-mix(in srgb,var(--muted) 45%,var(--card));transition:background .15s}
 button.toggle-switch::after{content:"";position:absolute;inset:-6px}
 button.toggle-switch .switch-knob{position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:transform .15s}
@@ -531,21 +531,34 @@ details.more p{font-size:var(--type-helper-size);line-height:var(--type-helper-l
 .times-actions button{min-height:44px;width:auto;min-width:112px;padding:8px 24px;white-space:nowrap;font-weight:600;flex:none;margin-left:auto}
 .times-actions .times-saved{flex:1;min-width:0;text-align:left;margin:0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading)}
 .times .switch{margin:2px 0 6px}
+.times-enable{margin:2px 0 10px}
+/* Timezone and day sections collapse while receive times are off (0fr↔1fr, same motion as the pending bar). */
+.times-details{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
+.times-details.is-open{grid-template-rows:1fr}
+.times-details-inner{overflow:hidden;min-height:0}
+@media (prefers-reduced-motion:reduce){.times-details{transition:none}}
 /* Timezone choice: the chosen zone sits under its option in a larger, readable line (also after reopening the card). */
 .tz-option{align-items:flex-start;margin:4px 0 8px}
 .tz-option input{margin-top:1px}
 .tz-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-.tz-title{font-size:var(--type-body-size)}
-.tz-value{font-size:16px;font-weight:650;line-height:1.3;color:var(--accent);overflow-wrap:anywhere}
+.tz-title{font-size:var(--type-body-size);line-height:var(--type-body-leading)}
+.tz-value{font-size:var(--type-section-size);font-weight:var(--type-section-weight);line-height:var(--type-section-leading);color:var(--accent);overflow-wrap:anywhere}
 .tz-picker{margin-top:4px}
-.tz-picker-wait{min-height:316px}
-/* A multi-row list has no dropdown chevron. */
-.timezone-choices select[size]:not([size="1"]){background-image:none;padding-right:10px}
+.tz-picker-wait{min-height:352px}
+.tz-list-label{display:block;margin:6px 0 2px;color:var(--muted);font-size:var(--type-label-size);font-weight:var(--type-label-weight);line-height:var(--type-label-leading)}
+.tz-list{margin:4px 0 0;max-height:352px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;border:1px solid var(--border);border-radius:14px;background:var(--field-bg);padding:4px 0;scrollbar-gutter:stable}
+.tz-list::-webkit-scrollbar-track{margin-block:6px;background:transparent}
+.tz-list:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tz-option-row{display:flex;align-items:flex-start;gap:8px;min-height:44px;padding:8px 12px;box-sizing:border-box;font-size:var(--type-body-size);line-height:var(--type-body-leading);color:var(--text);cursor:pointer}
+.tz-option-row.is-active:not(.is-selected){background:color-mix(in srgb,var(--text) 6%,transparent)}
+.tz-option-row.is-selected{background:color-mix(in srgb,var(--accent) 16%,var(--card));color:var(--text)}
+.tz-option-row.is-selected.is-active{background:color-mix(in srgb,var(--accent) 22%,var(--card))}
+.tz-option-check{flex:none;width:20px;height:20px;margin-top:2px;color:var(--accent);display:inline-flex;align-items:center;justify-content:center}
+.tz-option-label{flex:1;min-width:0;overflow-wrap:anywhere}
 /* Per-day receive times, Google Business-style: one row per weekday with Åben/Lukket, from–to windows, add and copy. */
 .days-title{font-size:var(--type-section-size);font-weight:var(--type-section-weight);line-height:var(--type-section-leading);margin:14px 0 2px}
 .days-hint{margin:0 0 8px;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted)}
-.daylist{display:flex;flex-direction:column;gap:0;margin:2px 0 0;transition:opacity .15s}
-.daylist.is-off{opacity:.5;pointer-events:none;user-select:none}
+.daylist{display:flex;flex-direction:column;gap:0;margin:2px 0 0}
 .dayrow{padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 80%,transparent)}
 .dayrow:last-child{border-bottom:0}
 .dayrow-head{display:flex;align-items:center;gap:10px;min-height:32px}
@@ -555,7 +568,7 @@ details.more p{font-size:var(--type-helper-size);line-height:var(--type-helper-l
 button.toggle-switch[aria-checked=false]{background:color-mix(in srgb,var(--muted) 45%,var(--card))}
 .day-ranges{display:flex;flex-direction:column;gap:8px;margin-top:8px;min-width:0}
 .times .wrow{display:grid;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr) 44px;gap:6px;align-items:center;padding:0;margin:0}
-.times .wrow select.tsel{min-height:44px;padding:8px 44px 8px 12px;text-align:left;text-align-last:left;font-size:16px}
+.times .wrow select.tsel{min-height:44px;padding:8px 44px 8px 12px;text-align:left;text-align-last:left;font-size:var(--type-body-size)}
 .wrow .dash{text-align:center;color:var(--muted)}
 .wrow button.icon{width:44px;min-width:44px;min-height:44px;padding:0;color:var(--muted);border-radius:50%;display:inline-grid;place-items:center;background:transparent;border:0}
 .wrow button.day-add{color:var(--accent)}
@@ -788,7 +801,7 @@ html.modal-open,html.modal-open body,:root:has(dialog[open]),:root:has(dialog[op
    shared chatCardTop(); the values here are the fallback). */
 :root:has(.topbar.chat) .contact-alias-dialog{inset:calc(env(safe-area-inset-top,0px) + 60px) auto auto 50%;bottom:auto;transform:translateX(-50%);width:min(calc(100% - 24px),560px);max-height:max(180px,calc(var(--vv-h,100dvh) - env(safe-area-inset-top,0px) - 76px));min-height:min(180px,calc(var(--vv-h,100dvh) - 16px));box-sizing:border-box;overflow:hidden;overscroll-behavior:contain;border-radius:16px;box-shadow:0 12px 36px rgba(0,0,0,.3);--card-pad-y:16px}
 .pending-invite-actions{display:grid;gap:10px;margin-top:10px}.pending-invite-actions button{width:100%;min-height:48px;justify-content:center;border-color:var(--border);color:var(--text)}
-.pending-invite-actions button.pending-invite-cancel{color:#c0392b}[data-theme=dark] .pending-invite-actions button.pending-invite-cancel{color:#ff8a80}
+.pending-invite-actions button.pending-invite-cancel{color:var(--danger)}[data-theme=dark] .pending-invite-actions button.pending-invite-cancel{color:var(--danger-on-dark)}
 
 /* ---- Card motion (WhatsApp-like) -----------------------------------------------------------------------------
    Every card, sheet, dialog and menu opens with a fade + scale-up from 92 %, and its dim/blur backdrop fades in.
@@ -859,10 +872,10 @@ dialog.app-lock::backdrop{background:var(--bg);animation:none;-webkit-backdrop-f
 .app-lock-body{width:min(100%,360px);box-sizing:border-box;padding:24px;display:flex;flex-direction:column;align-items:stretch;gap:12px;text-align:center}
 .app-lock-logo{align-self:center;border-radius:16px;margin-bottom:4px}
 .app-lock-title{margin:0;font-size:24px;line-height:1.25}
-.app-lock-text{margin:0 0 6px;font-size:16px;line-height:1.45;color:var(--text)}
+.app-lock-text{margin:0 0 6px;font-size:var(--type-body-size);line-height:var(--type-body-leading);color:var(--text)}
 .app-lock-err{margin:0;text-align:center}
 .app-lock-unlock{width:100%;min-height:48px}
 .app-lock-leave{width:100%}
 .app-lock-actions{margin-top:6px}
 .app-lock-delay{margin-top:14px}
-.app-lock-note{margin:14px 2px 0;font-size:13px;line-height:1.45}
+.app-lock-note{margin:14px 2px 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading)}

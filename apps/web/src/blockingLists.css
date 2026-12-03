@@ -24,14 +24,14 @@
 .blocking-add-row button{flex:none;width:5.6em;min-width:5.6em;white-space:nowrap;padding:0 12px}
 /* Add stays full primary colour even when the form is incomplete; a tap explains what is missing. */
 .blocking-add-row button[aria-disabled=true]{opacity:1;background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
-.blocking-ack{align-items:flex-start;gap:8px;margin:6px 0 0;font-size:var(--type-body-size);line-height:var(--type-body-leading);color:var(--text);padding:2px 0;min-height:44px}
-.blocking-ack input.check{margin-top:1px}
-.blocking-ack span,.check-row.blocking-ack span{color:var(--text);font-size:var(--type-body-size);line-height:var(--type-body-leading)}
+.check-row.blocking-ack{align-items:flex-start;gap:8px;margin:6px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted);padding:2px 0;min-height:44px}
+.check-row.blocking-ack input.check{margin-top:1px}
+.check-row.blocking-ack span{color:var(--muted);font-size:var(--type-helper-size);line-height:var(--type-helper-leading)}
 /* Keep the short hint under the checkbox; only a subtle outline on the box itself, no filled red row. */
 .blocking-lists .blocking-ack.needs-attention,
 [data-theme=dark] .blocking-lists .blocking-ack.needs-attention{background:transparent;box-shadow:none}
-.blocking-ack.needs-attention input.check{border-color:#b42318;box-shadow:0 0 0 1px color-mix(in srgb,#b42318 45%,transparent)}
-[data-theme=dark] .blocking-ack.needs-attention input.check{border-color:#ffb4ab;box-shadow:0 0 0 1px color-mix(in srgb,#ffb4ab 50%,transparent)}
+.blocking-ack.needs-attention input.check{border-color:var(--danger);box-shadow:0 0 0 1px color-mix(in srgb,var(--danger) 45%,transparent)}
+[data-theme=dark] .blocking-ack.needs-attention input.check{border-color:var(--danger-on-dark);box-shadow:0 0 0 1px color-mix(in srgb,var(--danger-on-dark) 50%,transparent)}
 .blocking-help{margin:4px 0 0}
 .blocking-foot{margin-top:4px;display:flex;justify-content:flex-start}
 button.blocking-reset{background:transparent;border:0;color:var(--muted);font-size:var(--type-helper-size);font-weight:600;min-height:44px;padding:8px 2px;border-radius:8px}
