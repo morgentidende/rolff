@@ -26,12 +26,13 @@ export function installViewportVars(w: Window = window): () => void {
     root.style.setProperty("--kbd-inset", `${inset}px`);
     const open = vh < full * 0.75, wasOpen = "keyboard" in root.dataset;
     if (open) root.dataset.keyboard = ""; else delete root.dataset.keyboard;
-    // When the keyboard opens, the sheet/dialog shrinks to fit above it. Keep the field that
-    // is being typed in visible inside the (now shorter) sheet.
+    // When the keyboard opens, the sheet/dialog shrinks to fit above it (--vv-h). If the field
+    // is already visible, leave it: scrolling the field to the centre of the viewport was shoving the card up.
+    // "nearest" only scrolls inside the card, and only when the field would otherwise be hidden.
     if (open && !wasOpen) {
       const a = w.document.activeElement as HTMLElement | null;
       if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.closest("dialog, .overlay")) {
-        setTimeout(() => a.scrollIntoView?.({ block: "center" }), 60);
+        setTimeout(() => a.scrollIntoView?.({ block: "nearest", inline: "nearest" }), 60);
       }
     }
   };

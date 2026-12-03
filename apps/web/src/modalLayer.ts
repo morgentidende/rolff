@@ -275,15 +275,14 @@ export function visibleHeight(): number {
 }
 /**
  * The ONE top offset for cards opened inside a conversation: directly under the chat header (+ CHAT_CARD_GAP).
- * On a very short visible viewport (keyboard open) the card moves up just enough to keep CARD_MIN_HEIGHT above
- * the keyboard. Null on the front page (callers then use FRONT_CARD_TOP).
+ * The keyboard must never change this: a shrinking visual viewport only shortens max-height (via --vv-h),
+ * so the card stays put and shrinks from the bottom. Null on the front page (callers then use FRONT_CARD_TOP).
+ * The unused `vh` argument is kept so existing call sites keep compiling.
  */
-export function chatCardTop(vh: number = visibleHeight()): number | null {
+export function chatCardTop(_vh?: number): number | null {
   const b = chatHeaderBottom();
   if (b === null) return null;
-  const want = b + CHAT_CARD_GAP;
-  if (!(vh > 0)) return want;
-  return Math.max(8, Math.min(want, vh - CARD_MIN_HEIGHT - 12));
+  return b + CHAT_CARD_GAP;
 }
 /** Inline style for a native <dialog> full card: under the chat header in a conversation, or FRONT_CARD_TOP
  *  on the front page — same top spacing as `.overlay.top-overlay`. Never taller than the visible area, never
@@ -312,9 +311,43 @@ export function cardOverlayProps(underHeader: number | null, variant: "sheet" | 
 export function useUnderChatHeader(): number | null {
   const [top, setTop] = useState<number | null>(() => chatCardTop());
   useEffect(() => {
-    const update = afterSettle(() => setTop(chatCardTop()));
+    // Keyboard open fires visualViewport.resize and often window.resize on Android, but it does not
+    // change innerWidth. Only a real layout change (rotation / window size) may recompute the top.
+    let width = window.innerWidth;
+    const update = afterSettle(() => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      setTop(chatCardTop());
+    });
     window.addEventListener("resize", update); window.visualViewport?.addEventListener("resize", update);
     return () => { update.cancel(); window.removeEventListener("resize", update); window.visualViewport?.removeEventListener("resize", update); };
   }, []);
   return top;
+}
+
+/** Duration of the card open animation (ms). Keep in sync with `--card-in-ms` in styles.css. */
+export const CARD_IN_MS = 240;
+
+/**
+ * Focus a field after the card has finished its fade/scale, so the mobile keyboard cannot open
+ * mid-animation and shove the card. Always uses preventScroll so the page/header cannot jump.
+ */
+export function focusAfterCardOpen(el: HTMLElement | null | undefined, live: { cancelled: boolean }): void {
+  if (!el) return;
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const go = () => {
+    if (live.cancelled || !el.isConnected) return;
+    el.focus({ preventScroll: true });
+  };
+  if (reduce) { go(); return; }
+  const card = el.closest("dialog, .sheet") ?? el;
+  let done = false;
+  const once = () => { if (done || live.cancelled) return; done = true; card.removeEventListener("animationend", onEnd); go(); };
+  const onEnd = (e: AnimationEvent) => {
+    if (e.target !== card) return;
+    if (e.animationName && e.animationName !== "rolff-card-in") return;
+    once();
+  };
+  card.addEventListener("animationend", onEnd);
+  setTimeout(once, CARD_IN_MS + 16);
 }
