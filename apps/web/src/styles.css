@@ -25,7 +25,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .invite-email-head .contact-pick{flex:none;white-space:nowrap;min-height:44px;padding:6px 4px}
 .contact-emails{display:flex;flex-direction:column;gap:6px;margin:8px 0 4px}
 .contact-emails .meta{margin:0}
-.contact-vcf-row{margin:4px 0 2px}.contact-vcf-row .contact-vcf{min-height:44px;padding:6px 0;font-size:14px}.contact-empty-hint{margin:8px 0 4px}
+.contact-empty-hint{margin:8px 0 4px}
 .contact-email-opt{width:100%;justify-content:flex-start;text-align:left}
 input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])):focus,select:focus,textarea:focus{border-color:var(--field-focus);outline:2px solid var(--field-focus);outline-offset:1px}
 /* Chrome/Safari paint a light yellow/white :-webkit-autofill background that overrides the field colour, including in dark theme. An inset box-shadow and a very long background-color transition keep the app's field tokens; the focus ring stays on outline and border (not box-shadow). .is-autofilled is a QA hook that shares this exact paint. */
@@ -261,9 +261,9 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 /* Contact names remain private; native dialog supplies focus trapping/restoration. */
 .contact-button{touch-action:pan-y;-webkit-touch-callout:none;user-select:none}
 .contact-heading{font:inherit;color:inherit;background:transparent;border:0;min-height:44px;padding:0;max-width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.contact-alias-dialog{position:fixed;inset:auto auto 0 50%;transform:translateX(-50%);margin:0;width:min(100%,560px);max-height:88dvh;overflow:auto;border:1px solid var(--border);border-radius:18px 18px 0 0;background:var(--card);color:var(--text);padding:8px 18px max(18px,env(safe-area-inset-bottom));box-shadow:0 -6px 30px #0003}
+/* Full cards on the front page sit at the top (56px = FRONT_CARD_TOP / .overlay.top-overlay padding-top). In a conversation, JS sets top from chatCardTop(). */
+.contact-alias-dialog{position:fixed;inset:56px auto auto 50%;bottom:auto;transform:translateX(-50%);margin:0;width:min(calc(100% - 24px),560px);max-height:min(88dvh,calc(var(--vv-h,100dvh) - 68px));overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--text);padding:8px 18px 16px;box-shadow:0 12px 36px rgba(0,0,0,.3);box-sizing:border-box}
 .contact-alias-dialog::backdrop{background:#0008}.contact-alias-dialog input{font:inherit}.msg.mine .message-time{opacity:.8}
-@media(min-width:640px){.contact-alias-dialog{inset:50% auto auto 50%;transform:translate(-50%,-50%);border-radius:18px}}
 
 .receive-fields{border:0;padding:0;margin:0;min-width:0}.timezone-choices{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:8px 0;min-width:0}.timezone-choices legend{font-size:14px}.timezone-choices select{font:inherit;width:100%;max-width:100%}.timezone-choices .notice p{margin:0 0 8px}.timezone-detected{margin:0 0 8px 0;padding-left:2px}
 
@@ -417,11 +417,11 @@ textarea.fixed-text{font:inherit;font-size:16px;line-height:1.4;resize:none;heig
    visibility keeps the layout stable; dialogs rendered inside the composer stay visible. */
 :root:has(dialog[open]) .chat-wrap .card.composer,:root:has(.overlay) .chat-wrap .card.composer{visibility:hidden}
 .chat-wrap .card.composer dialog[open]{visibility:visible}
-/* Keyboard: bottom sheets/dialogs end at the top of the keyboard and never grow taller than the visible area. */
+/* Keyboard: overlays end at the top of the keyboard; top-positioned cards never grow taller than the visible area. */
 .overlay{bottom:var(--kbd-inset,0px)}
 .overlay:not(.anchored-overlay) .sheet{max-height:min(88dvh,calc(var(--vv-h,100dvh) - 16px - env(safe-area-inset-top)))}
 :root[data-keyboard] .overlay:not(.anchored-overlay) .sheet{padding-bottom:12px}
-.contact-alias-dialog{bottom:var(--kbd-inset,0px);max-height:min(88dvh,calc(var(--vv-h,100dvh) - 16px - env(safe-area-inset-top)))}
+.contact-alias-dialog{bottom:auto;max-height:min(88dvh,calc(var(--vv-h,100dvh) - 68px))}
 :root[data-keyboard] .contact-alias-dialog{padding-bottom:12px}
 dialog.composer-upgrade,dialog.blocking-dialog{bottom:var(--kbd-inset,0px);max-height:min(85dvh,calc(var(--vv-h,100dvh) - 32px));overflow:auto}
 .contact-alias-dialog::backdrop,.composer-upgrade::backdrop{background:#000b}
@@ -734,9 +734,9 @@ html.modal-open,html.modal-open body,:root:has(dialog[open]),:root:has(dialog[op
 }
 .topbar.chat:has(.menu){pointer-events:none}.topbar.chat:has(.menu) .menu{pointer-events:auto}
 
-/* Cards opened from inside a conversation: anchored top, directly under the chat header (padding-top is the header's
-   bottom edge, set from JS), scrollable, never taller than the visible area above the keyboard (the overlay ends at
-   --kbd-inset). Front-page cards keep their usual position. */
+/* Full cards sit at the top: under the chat header in a conversation (padding-top is the header's bottom edge, set
+   from JS), or 56px below the top on the front page (same margin as below the status bar). Scrollable, never taller
+   than the visible area above the keyboard (the overlay ends at --kbd-inset). Icon-anchored dropdowns are unchanged. */
 .overlay.top-overlay{align-items:flex-start;justify-content:center;padding:56px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));box-sizing:border-box}
 .overlay.top-overlay .sheet{width:100%;max-width:560px;max-height:100%;border:1px solid var(--border);border-radius:16px;padding:8px 16px 16px;box-shadow:0 12px 36px rgba(0,0,0,.3);overflow-y:auto;overscroll-behavior:contain;animation:anchored-in .14s ease-out}
 .overlay.top-overlay .confirm-card{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
