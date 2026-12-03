@@ -49,7 +49,7 @@ test('Sheet polish CSS: full-colour add buttons, no filled ack box, quiet grey r
  assert.match(css,/\.blocking-lists \.blocking-ack\.needs-attention,\s*\[data-theme=dark\] \.blocking-lists \.blocking-ack\.needs-attention\{background:transparent;box-shadow:none\}/);
  assert.match(css,/\.blocking-ack\.needs-attention input\.check\{border-color:#b42318/);
  assert.match(css,/button\.blocking-reset\{[^}]*color:var\(--muted\)/);
- assert.match(css,/\.blocking-lead,\.blocking-help,\.blocking-empty\{font-size:13\.5px/);
+ assert.match(css,/\.blocking-lead,\.blocking-help,\.blocking-empty\{font-size:var\(--type-helper-size\)/);
  assert.doesNotMatch(css,/\.blocking-help\{[^}]*font-size:12\.5px/);
  assert.doesNotMatch(css,/blocking-foot\{[^}]*text-danger/);
 });

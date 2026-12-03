@@ -18,7 +18,8 @@ const EN_Q2 = 'Can the other person see if I read a message or am online?';
 test('FAQ source is a single-open accordion with ease-in-out and reduced-motion', () => {
   assert.match(faqSrc, /aria-expanded=\{isOpen\}/);
   assert.match(faqSrc, /setOpen\(\(cur\) => \(cur === q \? null : q\)\)/);
-  assert.match(faqSrc, /sheet\.scrollTop/);
+  assert.match(faqSrc, /cardScroller\(sheet\)/);
+  assert.match(faqSrc, /scroller\.scrollTop/);
   assert.match(CSS, /transition:\s*grid-template-rows\s+\.28s\s+ease-in-out/);
   assert.match(CSS, /prefers-reduced-motion:\s*reduce/);
   assert.match(CSS, /\.faq-a,\s*\.faq-q::before\{transition:none\}/);
@@ -111,8 +112,9 @@ test('FAQ opens only one topic at a time, and the open topic can be closed (da a
   } finally { await f.close(); }
 });
 
-test('FAQ: a question scrolled into view is never hidden under the sticky card header', () => {
+test('FAQ: the card header sits outside the scroller, so a question cannot slide under it', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../src/styles.css'), 'utf8');
-  require('node:assert/strict').match(css, /\.sheet,\.contact-alias-dialog\{scroll-padding-top:64px\}/);
-  require('node:assert/strict').match(css, /\.faq-item\{scroll-margin-top:64px\}/);
+  require('node:assert/strict').match(css, /\.sheethead\{[^}]*position:relative/);
+  require('node:assert/strict').match(css, /\.card-scroll\{scroll-padding-top:8px\}/);
+  require('node:assert/strict').match(css, /\.faq-item\{scroll-margin-top:8px\}/);
 });

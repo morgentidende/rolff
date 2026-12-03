@@ -1,4 +1,5 @@
 import { PushSettings } from "./PushSettings";
+import { onCardScroll, cardScroller, resetCardScroll } from "./cardScroll";
 import { setPushOwner } from "./push";
 import { BlockingLists } from "./BlockingLists";
 import { setReloadBlocked } from "./versionCheck";
@@ -345,9 +346,9 @@ function SheetView({ title, close, lang, children, anchor }: { title: string; cl
   const overlay = anchored ? { className: "overlay anchored-overlay" as const, style: undefined } : cardOverlayProps(underHeader);
   return (
     <div className={overlay.className} ref={layer} style={overlay.style} {...backdrop}>
-      <div className={anchored ? "sheet anchored-card" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={style} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}>
+      <div className={anchored ? "sheet anchored-card" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={style}>
         <div className="sheethead"><h2>{title}</h2><button type="button" className="icon" aria-label={lang === "da" ? "Luk" : "Close"} onClick={close}>✕</button></div>
-        {children}
+        <div className="card-scroll" onScroll={onCardScroll}>{children}</div>
       </div>
     </div>
   );
@@ -379,7 +380,7 @@ function Faq({ lang }: { lang: Lang }) {
     ["Hvad kan de andre se om mig?", "Du logger ind med din e-mail. Din e-mail er også det navn, de andre i samtalen ser – du kan ikke selv vælge et andet navn. Hver person kan give dig et privat kaldenavn, som kun de selv ser (hold fingeren på samtalen). Glemt adgangskode: brug linket på login-siden eller under ⋮ → Konto. Skift e-mail eller adgangskode: ⋮ → Konto. Sletning af konto: ⋮ → Konto."],
     ["Hvad sker der med beskeder, hvis jeg sletter min konto?", "Rolff kan bruges som dokumentation. Det, du skriver og modtager, bliver hos de andre i samtalen – også hvis du senere sletter din konto. Du kan slette din egen kopi, men ikke kræve de andres slettet."],
     ["Hvordan kontakter jeg Rolff?", "Tryk ⋮ → “Kontakt”. Du vælger kategorien Feedback eller Problemer med Rolff-appen og skriver din besked. Det er også sådan, du skriver til kundeservice. Skriv ikke samtaleindhold eller personoplysninger, du ikke vil dele. Beskeden sendes til Rolff med dit bruger-id – ikke dine samtaler."],
-    ["Hvordan rapporterer jeg noget?", "Tryk ⋮ i samtalen → “Rapportér”. Du vælger kategori, skriver selv hvad der er sket og kan markere de beskeder, du vil vedhæfte. Du ser en forhåndsvisning, og intet sendes før du bekræfter. Rapporten mailes til Rolffs udvikler (kontakt: nicolaipetersen108@gmail.com) med dit bruger-id. Rolff gemmer kun kategori, tidspunkt og antal vedhæftede beskeder (til at begrænse misbrug) – ikke teksten. Der er ingen døgnvagt og ingen garanti for svar eller handling. Ved akut fare: ring 112."],
+    ["Hvordan rapporterer jeg noget?", "Tryk ⋮ i samtalen → “Rapportér”. Du vælger kategori, skriver selv hvad der er sket og kan markere de beskeder, du vil vedhæfte. Du ser en forhåndsvisning, og intet sendes før du bekræfter. Rapporten mailes til Rolff-teamet (kontakt: nicolaipetersen108@gmail.com) med dit bruger-id. Rolff gemmer kun kategori, tidspunkt og antal vedhæftede beskeder (til at begrænse misbrug) – ikke teksten. Der er ingen døgnvagt og ingen garanti for svar eller handling. Ved akut fare: ring 112 eller kontakt politiet (114)."],
     ["Hvad hvis filteret har taget fejl?", "Hold inde på en besked, du har modtaget, og vælg “Rapportér til Rolff-teamet”, hvis den er for grov. Hvis din egen besked blev stoppet ved en fejl, tryk “Rapportér til Rolff-teamet” i boksen “Ikke sendt”. Du kan skrive en kort kommentar. Rolff gemmer beskedteksten og din kommentar, så teamet kan kigge på filteret. Det er ikke en nødalarm. Ved akut fare: ring 112."],
     ["Hvor ligger mine data, og hvor længe?", "På Supabase-servere i Frankfurt (EU). På denne enhed gemmes de seneste beskeder krypteret, så en samtale kan vises med det samme; de slettes, når du logger ud, skifter konto eller sletter kontoen. Dine beskeder gemmes, indtil du selv sletter dem eller kontoen; vil du have dem slettet automatisk efter en tid, vælger du det selv (5 år eller 1 år) sammen med sky-synk (kun Premium) under ⋮ → Privatliv og sletning. Der kan du også downloade alle dine data (ZIP med JSON og CSV). Du sletter din konto under ⋮ → Konto (det sletter alle data med det samme og stopper abonnementet; den resterende periode går tabt, og en eventuel refusion sker via App Store eller Google Play. Lav en udskrift først, hvis du vil beholde noget). Vil du bare stoppe betalingen og beholde kontoen, vælg “Opsig abonnement” under ⋮ → Konto eller Abonnement; så løber planen til periodens slut. AI-tonetjekket sender i testen beskeden til en AI-tjeneste. Uden en aftale om nul-opbevaring kan tjenesten gemme indholdet i op til 30 dage til misbrugskontrol; det bruges ikke til træning. Vil du gøre indsigelse mod AI-behandlingen, så slet kontoen under ⋮ → Konto, eller skriv via Kontakt. Læs mere i privatlivspolitikken (⋮ → Privatlivspolitik)."],
     ["Bliver mine gamle beskeder slettet automatisk?", "Nej, ikke som standard. Dine beskeder gemmes, indtil du selv sletter dem eller din konto – også selvom du ikke åbner appen i lang tid. Vælger du selv en kortere tid (5 år eller 1 år) under ⋮ → Privatliv og sletning → Behold mine beskeder i, forsvinder ældre beskeder for dig, og de slettes fra serveren, når alle i samtalen har nået deres egen grænse. 3 dage før de første beskeder forsvinder, får du en mail – og en notifikation, hvis du har slået dem til – uden besked-indhold. Så kan du eksportere samtalen som PDF (i samtalen: ⋮ → Eksportér samtale) eller vælge en længere tid eller “Indtil jeg sletter dem”."],
@@ -407,7 +408,7 @@ function Faq({ lang }: { lang: Lang }) {
     ["What can others see about me?", "You log in with your e-mail. Your e-mail is also the name others in the conversation see – you cannot choose a different name yourself. Each person can give you a private nickname that only they see (press and hold the conversation). Forgot password: use the link on the login page or under ⋮ → Account. Change e-mail or password: ⋮ → Account. Account deletion: ⋮ → Account."],
 
     ["What happens to messages if I delete my account?", "Rolff can be used as a record. What you write and receive stays with the others in the conversation – even if you later delete your account. You can delete your own copy, but you cannot require the others' copy to be deleted."],    ["How do I contact Rolff?", "Tap ⋮ → “Contact”. Choose the category Feedback or Problems with the Rolff app and write your message. This is also how you reach customer service. Do not write conversation content or personal data you do not want to share. The message is sent to Rolff with your user id – not your conversations."],
-    ["How do I report something?", "Tap ⋮ in the conversation → “Report”. You choose a category, write what happened and can tick the messages you want to attach. You see a preview and nothing is sent until you confirm. The report is e-mailed to Rolff's developer (contact: nicolaipetersen108@gmail.com) with your user id. Rolff stores only category, time and number of attached messages (to limit abuse) – not the text. There is no 24/7 staff and no guarantee of a reply or action. In an emergency: call 112."],
+    ["How do I report something?", "Tap ⋮ in the conversation → “Report”. You choose a category, write what happened and can tick the messages you want to attach. You see a preview and nothing is sent until you confirm. The report is e-mailed to the Rolff team (contact: nicolaipetersen108@gmail.com) with your user id. Rolff stores only category, time and number of attached messages (to limit abuse) – not the text. There is no 24/7 staff and no guarantee of a reply or action. In an emergency: call 112, or contact the police (114)."],
     ["What if the filter got it wrong?", "Press and hold a message you have received and choose “Report to the Rolff team” if it is too harsh. If your own message was stopped by mistake, tap “Report to the Rolff team” on the “Not sent” box. You can add a short comment. Rolff stores the message text and your comment so the team can look at the filter. This is not an emergency alert. In an emergency: call 112."],
     ["Where is my data, and for how long?", "On Supabase servers in Frankfurt (EU). Recent messages are also stored encrypted on this device so a conversation can appear at once; they are deleted when you log out, switch accounts or delete the account. Your messages are kept until you delete them or the account; if you want them deleted automatically after some time, you choose that yourself (5 years or 1 year), together with cloud sync (Premium only), under ⋮ → Privacy and deletion, where you can also download all your data (ZIP with JSON and CSV). You delete your account under ⋮ → Account (this deletes all data immediately and ends the subscription; any remaining paid period is lost, and refunds are handled by the App Store or Google Play. Make a transcript first if you want to keep anything). To stop payment and keep the account, choose “Cancel subscription” under ⋮ → Account or Plan; the plan then runs until the period ends. During testing, the AI tone check sends the message to an AI service. Without a zero-retention agreement the service may keep the content for up to 30 days for abuse monitoring; it is not used for training. To object to the AI processing, delete your account under ⋮ → Account, or write via Contact. See the privacy policy (⋮ → Privacy policy)."],
     ["Are my old messages deleted automatically?", "No, not by default. Your messages are kept until you delete them or your account – even if you do not open the app for a long time. If you choose a shorter time yourself (5 years or 1 year) under ⋮ → Privacy and deletion → Keep my messages for, older messages disappear for you and are deleted from the server once everyone in the conversation has reached their own limit. 3 days before the first messages disappear you get an e-mail – and a notification, if you have turned them on – without any message content. Then you can export the conversation as a PDF (in the conversation: ⋮ → Export conversation) or choose a longer time or “Until I delete them”."],
@@ -426,11 +427,12 @@ function Faq({ lang }: { lang: Lang }) {
     const pin = () => {
       const sheet = h.btn.closest(".sheet") as HTMLElement | null;
       if (!sheet) return;
+      const scroller = cardScroller(sheet)!;
       const head = sheet.querySelector(".sheethead") as HTMLElement | null;
       const minTop = head ? head.getBoundingClientRect().bottom + 4 : Number.NEGATIVE_INFINITY;
       const want = Math.max(h.top, minTop);
       const now = h.btn.getBoundingClientRect().top;
-      if (now !== want) sheet.scrollTop += now - want;
+      if (now !== want) scroller.scrollTop += now - want;
     };
     pin();
     const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -615,8 +617,8 @@ export const emailVisibleNote = (lang: Lang) => lang === "da"
   : "Others in the conversation see your e-mail. They can give you a private nickname that only they see. You always log in with your e-mail.";
 export const REPORT_CATS: [string, string, string][] = [["harassment", "Chikane/trusler", "Harassment/threats"], ["inappropriate", "Upassende indhold", "Inappropriate content"], ["child_safety", "Børns sikkerhed", "Child safety"], ["other", "Andet", "Other"]];
 export const reportHonesty = (da: boolean) => da
-  ? "Rapporten sendes som en e-mail til Rolffs udvikler. Der er ingen døgnvagt og ingen garanti for svar eller handling. Er nogen i akut fare, så ring 112 eller kontakt politiet (114)."
-  : "The report is sent as an e-mail to Rolff's developer. There is no 24/7 staff and no guarantee of a reply or action. If someone is in immediate danger, call 112 or the police.";
+  ? "Ingen døgnvagt. Er nogen i akut fare, så ring 112."
+  : "No 24/7 staff. If anyone is in immediate danger, call 112.";
 const REPORT_MAX = 2000, REPORT_MAX_MSGS = 20; // also enforced by the report Edge function / submit_report
 function reportTime(iso: string, da: boolean) {
   return new Intl.DateTimeFormat(da ? "da-DK" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
@@ -631,7 +633,7 @@ function ReportForm({ lang, conv, msgs, who, onStep, done }: { lang: Lang; conv:
   const [step, setStepRaw] = useState<"edit" | "preview">("edit");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<"" | "err" | "limit">(""); const [nudge, setNudge] = useState(false);
   const busyRef = useRef(false); const rootRef = useRef<HTMLDivElement>(null);
-  const setStep = (s: "edit" | "preview") => { setStepRaw(s); onStep(s); setErr(""); requestAnimationFrame(() => { const c = rootRef.current?.closest(".sheet"); if (c) c.scrollTop = 0; }); };
+  const setStep = (s: "edit" | "preview") => { setStepRaw(s); onStep(s); setErr(""); requestAnimationFrame(() => { resetCardScroll(rootRef.current); }); };
   // Newest first; only the last 50 are offered.
   const list = msgs.slice(-50).reverse();
   const chosen = msgs.filter((m) => sel.includes(m.id)).reverse();
@@ -673,13 +675,13 @@ function ReportForm({ lang, conv, msgs, who, onStep, done }: { lang: Lang; conv:
       <p id="rb-count" className="meta char-count" aria-live="polite">{body.length}/{REPORT_MAX}</p>
       <div className="rm-head"><span className="rm-title">{da ? "Vedhæft beskeder (valgfrit)" : "Attach messages (optional)"}</span><span className="meta" aria-live="polite">{da ? `Valgt ${sel.length} af højst ${REPORT_MAX_MSGS}` : `Selected ${sel.length} of max ${REPORT_MAX_MSGS}`}</span></div>
       <p className="meta rm-sub">{da ? "Nyeste øverst. Kun dem, du markerer, sendes." : "Newest first. Only those you tick are sent."}</p>
-      {list.length ? <ul className="report-msgs" aria-label={da ? "Beskeder" : "Messages"}>{list.map((m) => { const on = sel.includes(m.id); const full = !on && sel.length >= REPORT_MAX_MSGS; return <li key={m.id}>
+      {list.length ? <div className="report-msgs-shell"><ul className="report-msgs" aria-label={da ? "Beskeder" : "Messages"}>{list.map((m) => { const on = sel.includes(m.id); const full = !on && sel.length >= REPORT_MAX_MSGS; return <li key={m.id}>
         <label className={`check-row report-msg${full ? " is-disabled" : ""}`}><input type="checkbox" className="check" checked={on} disabled={full} onChange={(e) => setSel(e.target.checked ? (sel.length < REPORT_MAX_MSGS ? [...sel, m.id] : sel) : sel.filter((x) => x !== m.id))} />
-          <span className="rm-text">{meta(m)}<span className="rm-body clamp2">{text(m)}</span></span></label></li>; })}</ul>
+          <span className="rm-text">{meta(m)}<span className="rm-body clamp2">{text(m)}</span></span></label></li>; })}</ul></div>
         : <p className="meta">{da ? "Ingen beskeder i samtalen endnu." : "No messages in this conversation yet."}</p>}
-      <div className="sheet-actions">
-        <button type="submit" className="wide" aria-disabled={!ready || undefined}>{da ? "Se forhåndsvisning" : "Preview"}</button>
-        {!ready && <p id="report-hint" className={nudge ? "field-hint sa-hint" : "meta sa-hint"} role={nudge ? "alert" : undefined}>{da ? "Skriv hvad der er sket, eller vælg mindst én besked." : "Describe what happened, or pick at least one message."}</p>}
+      <div className="sheet-actions end">
+        {!ready && <p id="report-hint" className={nudge ? "field-hint" : "meta"} role={nudge ? "alert" : undefined}>{da ? "Skriv hvad der er sket, eller vælg mindst én besked." : "Describe what happened, or pick at least one message."}</p>}
+        <button type="submit" aria-disabled={!ready || undefined}>{da ? "Se forhåndsvisning" : "Preview"}</button>
       </div>
     </form></div>);
 }

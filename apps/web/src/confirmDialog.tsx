@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBackLayer } from "./backNavigation";
 import { CardHeader, closeLabel } from "./CardHeader";
 import { cardOverlayProps, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { onCardScroll } from "./cardScroll";
 
 // In-app replacement for window.confirm: Rolff-styled, aria-modal, focus-trapped,
 // Esc / Android back / ✕ = cancel. Promise-based so callers read like confirm().
@@ -55,12 +56,14 @@ function ConfirmView({ req, done }: { req: Req; done: (ok: ConfirmChoice) => voi
     <div {...cardOverlayProps(underHeader, "confirm")} ref={layer} {...backdrop}>
       <div className="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby={req.body && req.points?.length ? "confirm-body confirm-points" : req.body ? "confirm-body" : req.points?.length ? "confirm-points" : undefined} ref={box} onKeyDown={trap}>
         <CardHeader title={req.title} titleId="confirm-title" onClose={() => done(false)} />
+        <div className="card-scroll" onScroll={onCardScroll}>
         {req.body && <p id="confirm-body">{req.body}</p>}
         {req.points && req.points.length > 0 && <ul className="confirm-points" id="confirm-points">{req.points.map((pt) => <li key={pt}>{pt}</li>)}</ul>}
         <div className={req.actionsEnd ? "confirm-actions end" : "confirm-actions"}>
           {req.dismiss && <button type="button" className="ghost" onClick={() => done(false)}>{req.dismiss}</button>}
           {req.secondary && <button type="button" className="ghost" onClick={() => done("secondary")}>{req.secondary}</button>}
           <button type="button" className={req.danger ? "danger" : undefined} onClick={() => done(true)}>{req.confirm}</button>
+        </div>
         </div>
       </div>
     </div>

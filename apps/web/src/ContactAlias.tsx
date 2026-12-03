@@ -4,6 +4,7 @@ import { useBackLayer } from "./backNavigation";
 import { CardHeader } from "./CardHeader";
 import type { Lang } from "./i18n";
 import { chatDialogStyle, focusAfterCardOpen, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { onCardScroll } from "./cardScroll";
 
 /** `pending`: the person has not accepted yet; user_id is then the INVITATION id and the nickname follows them on acceptance. */
 export type AliasContact = { user_id: string; email: string; alias: string | null; pending?: boolean };
@@ -66,9 +67,9 @@ export function ContactAliasDialog({ lang, contacts, save, saved, close }: {
   };
   const selected = contacts.find(c => c.user_id === id);
   return <dialog ref={dialog} className="contact-alias-dialog" aria-labelledby="contact-alias-title" style={chatDialogStyle(underHeader)}
-    onScroll={e => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}
     onCancel={e => { e.preventDefault(); dismiss(); }} {...backdrop}>
     <CardHeader title={da ? "Kontaktens kaldenavn" : "Contact nickname"} titleId="contact-alias-title" lang={lang} onClose={dismiss} closeDisabled={busy} />
+    <div className="card-scroll" onScroll={onCardScroll}>
     {!contacts.length ? null : <>
       {contacts.length > 1 && <label>{da ? "Vælg person" : "Choose person"}<select value={id} disabled={busy} onChange={e => { const c = contacts.find(c => c.user_id === e.target.value); setId(c?.user_id ?? ""); setValue(c?.alias ?? ""); setErr(""); }}><option value="">{da ? "Vælg person…" : "Choose person…"}</option>{contacts.map(c => <option key={c.user_id} value={c.user_id}>{c.alias || c.email}</option>)}</select></label>}
       {selected && <form onSubmit={e => { e.preventDefault(); void submit(value); }}>
@@ -81,5 +82,6 @@ export function ContactAliasDialog({ lang, contacts, save, saved, close }: {
       </form>}
     </>}
     {err && <p className="err" role="alert">{err}</p>}
+    </div>
   </dialog>;
 }

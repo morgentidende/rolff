@@ -2,15 +2,15 @@
 .blocking-lists{min-width:0;display:flex;flex-direction:column;gap:10px;margin-top:4px}
 .blocking-card{border:1px solid var(--border);border-radius:14px;padding:10px 14px 10px;background:color-mix(in srgb,var(--bg) 45%,var(--card));min-width:0}
 .blocking-heading{display:flex;align-items:center;gap:8px;min-height:0}
-.blocking-heading h3{margin:0;font-size:16px;font-weight:650;line-height:1.3}
+.blocking-heading h3{margin:0;font-size:var(--type-section-size);font-weight:var(--type-section-weight);line-height:var(--type-section-leading)}
 .blocking-sort{margin:0 0 0 auto;flex:none}
-.blocking-sort select{width:auto;min-height:36px;padding:4px 44px 4px 10px;font-size:14px;border-radius:999px;color:var(--muted);background-position:right 14px center}
-.blocking-lead,.blocking-help,.blocking-empty{font-size:13.5px;line-height:1.4;color:var(--muted)}
+.blocking-sort select{width:auto;min-height:36px;padding:4px 44px 4px 10px;font-size:var(--type-label-size);border-radius:999px;color:var(--muted);background-position:right 14px center}
+.blocking-lead,.blocking-help,.blocking-empty{font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted)}
 .blocking-lead{margin:2px 0 6px}
 .blocking-empty{margin:0 0 4px;font-style:italic}
 .blocking-entries{list-style:none;margin:0 0 4px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .blocking-entries li{display:inline-flex;align-items:center;max-width:100%;min-height:36px;padding:0 0 0 12px;border-radius:999px;background:color-mix(in srgb,var(--accent) 13%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 28%,transparent)}
-.blocking-entries span{min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.3;padding:6px 0}
+.blocking-entries span{min-width:0;overflow-wrap:anywhere;font-size:var(--type-body-size);line-height:var(--type-body-leading);padding:6px 0}
 /* Small visible icon, but a 44px tap target that overlaps the chip padding. */
 .blocking-trash{flex:none;width:36px;height:36px;min-width:36px;min-height:36px;margin:0 2px 0 0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center;position:relative}
 .blocking-trash::after{content:"";position:absolute;inset:-4px}
@@ -24,9 +24,9 @@
 .blocking-add-row button{flex:none;width:5.6em;min-width:5.6em;white-space:nowrap;padding:0 12px}
 /* Add stays full primary colour even when the form is incomplete; a tap explains what is missing. */
 .blocking-add-row button[aria-disabled=true]{opacity:1;background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
-.blocking-ack{align-items:flex-start;gap:8px;margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--text);padding:2px 0;min-height:44px}
+.blocking-ack{align-items:flex-start;gap:8px;margin:6px 0 0;font-size:var(--type-body-size);line-height:var(--type-body-leading);color:var(--text);padding:2px 0;min-height:44px}
 .blocking-ack input.check{margin-top:1px}
-.blocking-ack span,.check-row.blocking-ack span{color:var(--muted);font-size:14px;line-height:1.4}
+.blocking-ack span,.check-row.blocking-ack span{color:var(--text);font-size:var(--type-body-size);line-height:var(--type-body-leading)}
 /* Keep the short hint under the checkbox; only a subtle outline on the box itself, no filled red row. */
 .blocking-lists .blocking-ack.needs-attention,
 [data-theme=dark] .blocking-lists .blocking-ack.needs-attention{background:transparent;box-shadow:none}
@@ -34,9 +34,9 @@
 [data-theme=dark] .blocking-ack.needs-attention input.check{border-color:#ffb4ab;box-shadow:0 0 0 1px color-mix(in srgb,#ffb4ab 50%,transparent)}
 .blocking-help{margin:4px 0 0}
 .blocking-foot{margin-top:4px;display:flex;justify-content:flex-start}
-button.blocking-reset{background:transparent;border:0;color:var(--muted);font-size:13px;font-weight:500;min-height:44px;padding:8px 2px;border-radius:8px}
+button.blocking-reset{background:transparent;border:0;color:var(--muted);font-size:var(--type-helper-size);font-weight:600;min-height:44px;padding:8px 2px;border-radius:8px}
 button.blocking-reset:hover{background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text)}
-.blocking-dialog{width:min(480px,calc(100vw - 32px));max-height:min(85dvh,calc(var(--vv-h,100dvh) - 32px));overflow:auto;box-sizing:border-box;background:var(--card);color:var(--text);border:0;border-radius:18px;padding:24px;box-shadow:0 12px 50px #0004}.blocking-dialog::backdrop{background:#0009}.blocking-dialog h2{font-size:19px;margin:0}.blocking-dialog p{overflow-wrap:anywhere;line-height:1.5}.blocking-dialog .row{flex-wrap:nowrap}.blocking-dialog .row button{flex:1 1 0}.blocking-dialog > button{width:100%}
+.blocking-dialog{--card-radius:18px;--card-pad-x:24px;--card-pad-y:24px;width:min(480px,calc(100vw - 32px));max-height:min(85dvh,calc(var(--vv-h,100dvh) - 32px));overflow:hidden;display:flex;flex-direction:column;box-sizing:border-box;background:var(--card);color:var(--text);border:0;border-radius:18px;padding:0;box-shadow:0 12px 50px #0004;font-size:var(--type-body-size);line-height:var(--type-body-leading)}.blocking-dialog::backdrop{background:#0009}.blocking-dialog h2{font-size:var(--type-title-size);font-weight:var(--type-title-weight);line-height:var(--type-title-leading);margin:0}.blocking-dialog p{overflow-wrap:anywhere;line-height:1.5}.blocking-dialog .row{flex-wrap:nowrap}.blocking-dialog .row button{flex:1 1 0}
 .blocking-lists input,.blocking-lists select{max-width:100%;box-sizing:border-box}
 
 .blocking-toggles{display:flex;flex-direction:column;gap:8px;margin:4px 0 2px}

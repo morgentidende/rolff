@@ -8,6 +8,7 @@ import { CardHeader } from "./CardHeader";
 import { blockingApi, sortBlockEntries, type BlockEntry, type BlockSort } from "./blockingListModel";
 import type { Lang } from "./i18n";
 import { useBackdropDismiss, useModalLayer } from "./modalLayer";
+import { onCardScroll } from "./cardScroll";
 
 function Modal({ title, lang, close, children }: { title: string; lang: Lang; close: ()=>void; children: ReactNode }) {
  const ref=useRef<HTMLDialogElement>(null);
@@ -15,7 +16,7 @@ function Modal({ title, lang, close, children }: { title: string; lang: Lang; cl
  useModalLayer(true, ref, { native: true });
  const backdrop = useBackdropDismiss(close, undefined, { outsideBox: true });
  useEffect(()=>{ const before=document.activeElement as HTMLElement|null; const d=ref.current;d?.showModal();return ()=>{d?.close();if(before?.isConnected)before.focus();};},[]);
- return <dialog className="blocking-dialog" ref={ref} aria-labelledby="blocking-dialog-title" onCancel={e=>{e.preventDefault();close();}} {...backdrop}><CardHeader title={title} titleId="blocking-dialog-title" lang={lang} onClose={close} />{children}</dialog>;
+ return <dialog className="blocking-dialog" ref={ref} aria-labelledby="blocking-dialog-title" onCancel={e=>{e.preventDefault();close();}} {...backdrop}><CardHeader title={title} titleId="blocking-dialog-title" lang={lang} onClose={close} /><div className="card-scroll" onScroll={onCardScroll}>{children}</div></dialog>;
 }
 const Trash=()=> <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg>;
 export function BlockingLists({ lang, conv, session }: { lang: Lang; conv: string; session: Session }) {

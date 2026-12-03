@@ -8,6 +8,7 @@ import { fileIsBlockedType, pickerAccept, recipientAttachHint, type RecipientAtt
 import { PermissionDialog, type PermissionDialogMode } from "./native/PermissionDialog";
 import { markExplained, nextStep, queryPermission, wasExplained, type PermissionKind, type PermissionState } from "./native/permissions";
 import { runtime } from "./native/platform";
+import { onCardScroll } from "./cardScroll";
 
 export const FILE_ACCEPT = "image/png,image/jpeg,image/webp,image/gif,application/pdf";
 // The character counter only shows (as a small floating pill, no extra row) from 80 % of the limit.
@@ -140,8 +141,10 @@ export function ComposerInput({ lang, text, onText, textareaRef, plan, cap, busy
     <dialog className="composer-upgrade" ref={dialog} aria-labelledby="upgrade-title" onCancel={e => { e.preventDefault(); setUpgrade(false); }} {...upgradeBackdrop}>
       {upgrade && <>
         <CardHeader title={da ? "Vil du dele billeder og filer?" : "Would you like to share photos and files?"} titleId="upgrade-title" lang={lang} onClose={() => setUpgrade(false)} />
+        <div className="card-scroll" onScroll={onCardScroll}>
         <p>{da ? "Med Premium (79 kr./md.) kan du sende vedhæftninger og skrive op til 480 tegn pr. besked." : "With Premium (79 DKK/month) you can send attachments and write up to 480 characters per message."}</p>
         <div className="row end"><button type="button" onClick={() => { setUpgrade(false); openPlans(); }}>{da ? "Se Premium-planen" : "See the Premium plan"}</button></div>
+        </div>
       </>}
     </dialog>
   </>;

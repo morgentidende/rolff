@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useBackLayer } from "./backNavigation";
 import { CardHeader, closeLabel } from "./CardHeader";
 import { useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { onCardScroll } from "./cardScroll";
 
 /** Leave-conversation card: transcript shortcut, required understanding, optional hide-from-my-Rolff. */
 export function LeaveCard({ lang, group, hidden, busy, onClose, onExport, onConfirm }: {
@@ -73,6 +74,7 @@ export function LeaveCard({ lang, group, hidden, busy, onClose, onExport, onConf
     >
       <div className="confirm-card leave-card" role="alertdialog" aria-modal="true" aria-labelledby="leave-title" aria-describedby="leave-body" ref={box} onKeyDown={trap}>
         <CardHeader title={da ? "Forlad samtalen?" : "Leave the conversation?"} titleId="leave-title" lang={lang} onClose={onClose} />
+        <div className="card-scroll" onScroll={onCardScroll}>
         <p id="leave-body">{da ? "Du kan kun komme ind igen via en ny invitation. Det, du har skrevet, bliver hos de andre." : "You can only return with a new invitation. What you wrote stays with the others."}</p>
         <button type="button" className="ghost leave-export" onClick={onExport}>{da ? "Udskriv samtalen" : "Export the conversation"}</button>
         <label className={"check-row" + (hint && !understood ? " needs-attention" : "")}>
@@ -87,6 +89,7 @@ export function LeaveCard({ lang, group, hidden, busy, onClose, onExport, onConf
         <p className="meta leave-hide-note" id="leave-hide-note">{hideNote}</p>
         <div className="confirm-actions end">
           <button type="button" className="danger" aria-disabled={!understood || busy ? "true" : undefined} onClick={ask}>{leave}</button>
+        </div>
         </div>
       </div>
     </div>
