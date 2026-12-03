@@ -12,7 +12,7 @@ import { normalizeReplyId } from "../_shared/replies.ts";
 import { replyModerationContext } from "../_shared/replyContext.ts";
 import { planLengthError } from "../_shared/planLimits.ts";
 import { checkPersonLimits } from "../_shared/limits.ts";
-import { checkRules, findBlockedWord } from "../_shared/rules.ts";
+import { checkRules, findBlockedWord, findSmiley, ruleResponse } from "../_shared/rules.ts";
 import { charCount, ModerationTechnicalError, prefilter, resolveSenderLang, timeoutFromEnv, UNCERTAIN_EXPLANATION } from "../_shared/moderation.ts";
 import { ATTACHMENT_DAILY_LIMIT, attachmentKind, blockedAttachmentStatus, checkFile, cleanName, filePromptForLang, MAX_BYTES, openaiFileModerate, parseAttachmentBlocks, validateFileResult } from "../_shared/attachments.ts";
 
@@ -116,8 +116,7 @@ async function handle(req: Request, slotCtx: Ctx): Promise<Response> {
     const hit = checkRules(caption, words, ctx.filter((c: any) => c.mine).map((c: any) => c.body));
     if (hit) {
       await admin.rpc("record_attempt", { p_sender: uid, conv, p_decision: "block", p_reason: "rule" });
-      const rule = hit.rule === "emoticon" ? "emoji" : hit.rule;
-      return json(hit.rule === "blocked_word" ? { status: "blocked_word", word: hit.word, where: "caption" } : { status: "rule", rule, ...(hit.word ? { word: hit.word } : {}) }, 200);
+      return json(hit.rule === "blocked_word" ? { status: "blocked_word", word: hit.word, where: "caption" } : ruleResponse(hit), 200);
     }
   }
 
@@ -175,6 +174,13 @@ async function handle(req: Request, slotCtx: Ctx): Promise<Response> {
   if (fileHouse) {
     await admin.rpc("record_attempt", { p_sender: uid, conv, p_decision: "block", p_reason: "other_harmful" });
     return json({ status: "blocked", reason_code: "other_harmful", spans: fileHouse.spans, suggestion: "", explanation: HOUSE_EXPLANATION.profanity[lang], house: "profanity", meta }, 200);
+  }
+  // Smileys in the text found in the file (text faces and smiley words; emoji characters are not checked here, because
+  // scanned documents often contain pictographic symbols such as check marks): deterministic.
+  const fileSmiley = findSmiley(res.transcript);
+  if (fileSmiley && fileSmiley.kind !== "emoji") {
+    await admin.rpc("record_attempt", { p_sender: uid, conv, p_decision: "block", p_reason: "smiley" });
+    return json({ status: "blocked", reason_code: "smiley", spans: res.transcript.includes(fileSmiley.text) ? [fileSmiley.text] : [], suggestion: "", meta }, 200);
   }
   if (res.decision === "clarify") {
     await admin.rpc("record_attempt", { p_sender: uid, conv, p_decision: "clarify", p_reason: "unclear_meaning" });

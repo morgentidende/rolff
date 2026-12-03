@@ -151,7 +151,7 @@ Deno.test("tekst-smileys: :Dette og <30 er ikke ansigter", () => {
 Deno.test("checkRules: tekst-smiley rammer efter emoji og før caps, og nævner ansigtet", () => {
   assertEquals(checkRules("Fint :-)", [], []), { rule: "emoticon", word: ":-)" });
   assertEquals(checkRules("PIS :-)", ["pis"], []), { rule: "blocked_word", word: "PIS" });
-  assertEquals(checkRules("Fint 🙂 :-)", [], []), { rule: "emoji" });
+  assertEquals(checkRules("Fint 🙂 :-)", [], []), { rule: "emoji", word: "🙂" });
   assertEquals(hasEmoticon("ok :("), true);
   assertEquals(hasEmoticon("Kl. 16:30"), false);
 });

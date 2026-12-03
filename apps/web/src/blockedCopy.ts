@@ -33,6 +33,8 @@ const CAUSE: Record<string, { da: string; en: string }> = {
   profanity: { da: "indeholder et bandeord", en: "contains a swear word" },
   exclamation: { da: "indeholder udråbstegn", en: "contains exclamation marks" },
   both: { da: "indeholder et bandeord og udråbstegn", en: "contains a swear word and exclamation marks" },
+  smiley: { da: "indeholder en smiley", en: "contains a smiley" },
+  emoji: { da: "indeholder en emoji", en: "contains an emoji" },
   inappropriate_image: { da: "kan opfattes som upassende", en: "may come across as inappropriate" },
   controlling_demand: { da: "kan unødigt provokere til vrede", en: "may provoke anger unnecessarily" },
   personal_attack: { da: "indeholder et personangreb", en: "contains a personal attack" },
@@ -47,6 +49,7 @@ const CAUSE: Record<string, { da: string; en: string }> = {
 
 function causeKey(house: HouseKind | undefined, reason: string | undefined, explanation: string | undefined): string {
   if (house === "profanity" || house === "exclamation" || house === "both") return house;
+  if (reason === "smiley" || reason === "emoji") return reason;
   const exp = explanation ?? "";
   if (isExplanationPlaceholder(exp) || /\bbandeord\b|\bswear words?\b/i.test(exp)) {
     if (/\btrussel|\bthreat/i.test(exp) && !/\bbandeord\b|\bswear words?\b/i.test(exp)) return "threat_intimidation";
@@ -99,4 +102,12 @@ export function blockedNoticeText(opts: {
 /** Image vs PDF/other for an attachment the user just chose. */
 export function attachmentMedia(file: { type?: string } | null | undefined): BlockMedia {
   return file?.type?.startsWith("image/") ? "image" : "file";
+}
+
+/** What a server "rule" reply says was found: kind "emoji" | "emoticon" | "word" plus the exact text. Anything else -> null (caps, repeat). */
+export function smileyBlock(d: { rule?: unknown; kind?: unknown; found?: unknown; word?: unknown } | null | undefined): { reason: "smiley" | "emoji"; spans: string[] } | null {
+  if (!d || d.rule !== "emoji") return null;
+  const found = typeof d.found === "string" && d.found.trim() ? d.found.trim().slice(0, 40) : typeof d.word === "string" && d.word.trim() ? d.word.trim().slice(0, 40) : "";
+  const emoji = d.kind === "emoji" || (d.kind === undefined && !found);
+  return { reason: emoji ? "emoji" : "smiley", spans: found ? [found] : [] };
 }
