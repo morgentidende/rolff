@@ -1,11 +1,11 @@
 // Provider-agnostic moderation. Pure module: no Supabase deps, runs in Deno & tests.
 import { houseFallbackSuggestion, fixExclamations, houseCheck, findProfanity, type HouseKind } from "./houseRules.ts";
-import { findBlockedWord } from "./rules.ts";
+import { findBlockedWord, findSmiley } from "./rules.ts";
 export const DECISIONS = ["allow", "block", "clarify"] as const;
 export type Decision = typeof DECISIONS[number];
 export const REASON_CODES = [
   "none", "personal_attack", "humiliation_mockery", "sarcasm_or_irony", "false_politeness",
-  "threat_intimidation", "emotional_blackmail", "slur_discrimination", "controlling_demand", "other_harmful", "unclear_meaning",
+  "threat_intimidation", "emotional_blackmail", "slur_discrimination", "controlling_demand", "other_harmful", "smiley", "unclear_meaning",
   "uncertain",
 ] as const;
 export type ReasonCode = typeof REASON_CODES[number];
@@ -31,6 +31,7 @@ Decide if the NEW MESSAGE may be delivered. Judge meaning in context, not keywor
 BLOCK the whole message if ANY part contains: personal attacks (direct or indirect), insults, humiliation, mockery, belittling, sarcasm or irony used to hurt or demean (e.g. "How impressive that you forgot your own child again"), false politeness wrapping a dig ("With all due respect, maybe try being a parent for once", "Typical of you to grab the inheritance before Mum was even buried"), passive-aggressive digs, slurs/discriminatory language, threats, intimidation, or emotional blackmail (e.g. using children, money, shared friends or secrets as leverage).
 BLOCK with reason_code "controlling_demand" when the sender dictates or commands what the recipient must do — ordering, issuing ultimatums, or asserting unilateral control (e.g. Danish "du skal", "du har bare at", "jeg bestemmer at du"; English "you must", "you will do as I say", "you have to do exactly what I tell you"). This takes priority over logistics: a command that also mentions times, pickup or money is still a controlling demand (e.g. "Du skal hente kl. 16, punktum").
 BLOCK profanity, swear words and ugly words in Danish and English (e.g. lort, pis/pisse, fuck, shit, skide-, for helvede, fanden) with reason_code "other_harmful", even when they are NOT aimed at anyone (e.g. "Lort glemte bøgerne", "Jeg kan godt skrive lort"): put the exact swear word in "spans"; if a polite rewrite without the swear word is possible, put it in "suggestion", otherwise "". Never use exclamation marks in "suggestion".
+BLOCK with reason_code "smiley" any smiley, emoji or emoticon in ANY form: emoji characters; text faces (":-)", ";)", ":D", "xD", "<3", "^_^", "(ツ)"); the words "smiley", "emoji" or "emoticon" (also in "glad smiley", "sur smiley", "hjerte-emoji", "thumbs up emoji"); and any description or stand-in used INSTEAD of a smiley or to show a facial expression, reaction or feeling, such as "*smiler*", "*griner*", "[blinker]", "(griner)", ":joy:", "hjerteøjne", "ansigt med glædestårer", "face with tears of joy", "grinende smiley", or a face drawn with words ("kolon parentes", "colon dash bracket"), also when spelled with spaces, dots or odd letters. Put the exact smiley text copied verbatim in "spans" and set "suggestion" to the same message without the smiley when what remains is a complete, sendable message, otherwise "". Do NOT block ordinary words used as normal language: "hun griner af hans vittighed", "jeg smiler til ham hver dag", "bilen blinker til venstre", "hjertelig hilsen", "jeg har et glad barn", "laughter" or "haha" written as plain words, and a plain numbered list like "1)". Judge by function: block it only when the text works as a smiley/emoji/reaction stand-in, not when the same word is part of an ordinary sentence.
 Do NOT block as controlling_demand solely because those words appear when the meaning is different: a neutral documentation quote of someone else; protective wording like "du skal ikke finde dig i trusler" / "you must not accept threats"; a polite request or question ("Kan du …?", "Could you …?", "Vil du …?"); or the sender stating their own boundary without commanding the other ("Jeg kan ikke …", "I will not …", "Jeg vælger at …").
 CONTEXT NEVER BLOCKS BY ITSELF: the conversation context, replied_to and replying_to are ONLY for understanding what the NEW MESSAGE refers to. Judge the NEW MESSAGE's own wording. Block only if the NEW MESSAGE itself contains hostile, mocking, demeaning, threatening, profane or manipulative wording (and "spans" must then quote it). A message that is neutral on its own must NEVER be blocked, and must NEVER get "uncertain", just because earlier messages were tense, irritated, sarcastic or contained blocked words, or because it could be read as a retort or a pointed reply to them.
 TALKING ABOUT rules, words, punctuation, the app or the filter is NOT harmful and is ALLOWED, even right after a heated or rule-related message. Neutral meta-talk examples to ALLOW: "Udråbstegn blokeres nu.", "Det er et ord, som Rolff ikke tillader.", "Jeg må ikke bruge udråbstegn her.", "Kan du forklare reglen om bandeord?", "Exclamation marks are blocked now.", "That word is not allowed in this app."
@@ -316,6 +317,10 @@ export async function moderate(provider: ModerationProvider, msg: string, ctx: C
   const banned = opts.bannedWords ?? [];
   const pre = prefilter(msg);
   if (pre) return dropBannedSuggestion({ ...pre, source: "prefilter" as const }, banned);
+  // Smileys in any form (emoji, text faces, smiley words): deterministic, before any model call. send-message checks this earlier
+  // as a rule; this keeps every other caller of moderate() safe too.
+  const smiley = findSmiley(msg);
+  if (smiley) return { decision: "block", reason_code: "smiley", spans: msg.includes(smiley.text) ? [smiley.text] : [], suggestion: "", explanation: "", source: "prefilter" as const };
   const house = houseCheck(msg);
   if (house) return dropBannedSuggestion({ ...(await houseBlock(provider, msg, ctx, timeoutMs, house, banned)), source: "house" as const, house: house.kind }, banned);
   const first = await aiCheck(provider, msg, ctx, timeoutMs, banned);

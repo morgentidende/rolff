@@ -10,7 +10,7 @@ import { replyModerationContext } from "../_shared/replyContext.ts";
 import { checkPlanLength, planLengthError } from "../_shared/planLimits.ts";
 import { checkPersonLimits } from "../_shared/limits.ts";
 import { HOUSE_EXPLANATION } from "../_shared/houseRules.ts";
-import { checkRules } from "../_shared/rules.ts";
+import { checkRules, ruleResponse } from "../_shared/rules.ts";
 import { applySticky, shouldRememberBlock, stickyHash } from "../_shared/stickyBlock.ts";
 import { loadConversationBlockStatus } from "../_shared/conversationBlock.ts";
 import { charCount, doubleCheckFromEnv, moderate, moderationContract, ModerationTechnicalError, providerFromEnv, resolveSenderLang, timeoutFromEnv, UNCERTAIN_EXPLANATION } from "../_shared/moderation.ts";
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
   const block = await loadConversationBlockStatus(admin, conv, uid);
   if (block === "error") return json({ status: "technical_error" }, 503);
   if (block) return json({ status: block }, 200);
-  // Rule pre-checks: recipients' private blocked words (only the matched word is returned, never the list), emoji, text emoticons, caps, repeat.
+  // Rule pre-checks: recipients' private blocked words (only the matched word is returned, never the list), smileys in any form (emoji, text emoticons, smiley words), caps, repeat.
   const snapshot = await admin.rpc("recipient_filter_snapshot", { conv, p_sender: uid });
   let policy;
   try { if (snapshot.error) throw new Error(); policy = validateFilterSnapshot(snapshot.data); }
@@ -110,8 +110,7 @@ Deno.serve(async (req) => {
   const hit = checkRules(body, policy.words, ctx.filter((c: any) => c.mine).map((c: any) => c.body));
   if (hit) {
     await admin.rpc("record_attempt", { p_sender: uid, conv, p_decision: "block", p_reason: "rule" });
-    const rule = hit.rule === "emoticon" ? "emoji" : hit.rule;
-    return json(hit.rule === "blocked_word" ? { status: "blocked_word", word: hit.word } : { status: "rule", rule, ...(hit.word ? { word: hit.word } : {}) }, 200);
+    return json(hit.rule === "blocked_word" ? { status: "blocked_word", word: hit.word } : ruleResponse(hit), 200);
   }
 
   const lang = await resolveSenderLang(input?.lang, async () => (await admin.rpc("locale_of", { p_uid: uid })).data);

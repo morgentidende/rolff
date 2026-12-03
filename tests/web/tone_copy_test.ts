@@ -15,8 +15,8 @@ Deno.test("new tone copy present (da + en)", () => {
     [copy, "kan unødigt provokere til vrede"],
     [copy, "may provoke anger unnecessarily"],
     [app, "Før en besked sendes, vurderer en AI-tjeneste tonen. Bliver"],
-    [app, "beskeder med emojis eller tekst-smileys som :-) og :("],
-    [app, "messages with emojis or text emoticons such as :-) and :("],
+    [app, "beskeder med smileys i enhver form: emojis, tekst-smileys som :-) og :("],
+    [app, "messages with smileys in any form: emojis, text emoticons such as :-) and :("],
     [priv, "Beskeder kan afvises, hvis tonen kan opfattes som sårende eller unødigt kan provokere til vrede."],
   ] as [string, string][]) if (!s.includes(want)) throw new Error("missing: " + want);
 });
