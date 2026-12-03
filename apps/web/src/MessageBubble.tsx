@@ -206,7 +206,7 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
           <button type="button" role="menuitem" disabled={!canReply || pending} onClick={guarded(() => { close(); onReply(m); })}><ActionIcon d={icons.reply} /><span>{da ? "Besvar" : "Reply"}</span></button>
           <button type="button" role="menuitem" onClick={guarded(copy)}><ActionIcon d={icons.copy} /><span>{da ? "Kopiér" : "Copy"}</span></button>
           {!pending && !m.mine && onBlock && <button type="button" role="menuitem" onClick={guarded(() => { const prefill = blockPrefill.current; close(); onBlock(prefill); })}><ActionIcon d={icons.block} /><span>{da ? "Blokér ord eller emne" : "Block word or topic"}</span></button>}
-          {!pending && !m.mine && onReport && <button type="button" role="menuitem" onClick={guarded(() => { close(); onReport(m); })}><ActionIcon d={icons.report} /><span>{da ? "Send til Rolff-teamet" : "Send to the Rolff team"}</span></button>}
+          {!pending && !m.mine && onReport && <button type="button" role="menuitem" onClick={guarded(() => { close(); onReport(m); })}><ActionIcon d={icons.report} /><span>{da ? "Rapportér til Rolff-teamet" : "Report to the Rolff team"}</span></button>}
           <button type="button" role="menuitem" onClick={guarded(() => setPanel("info"))}><ActionIcon d={icons.info} /><span>Information</span></button>
         </> : <>
           <h2>Information</h2>

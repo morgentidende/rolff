@@ -1,4 +1,4 @@
-// Long-press "Send til Rolff-teamet" on a received message, and the same sheet from a blocked send.
+// Long-press "Rapportér til Rolff-teamet" on a received message, and the same sheet from a blocked send.
 // Synthetic data only; no real messages or mail.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -54,15 +54,18 @@ test('received message: long-press opens the report sheet; comment is optional; 
     try {
         await openChat(w, d, [otherMsg, mineMsg]);
         await openTheirsMenu(w, d);
-        await click(menuButton(d, 'Send til Rolff-teamet'));
+        await click(menuButton(d, 'Rapportér til Rolff-teamet'));
         await delay(40);
-        const sheet = d.querySelector('[role=dialog][aria-label="Send til Rolff-teamet"]');
+        const sheet = d.querySelector('[role=dialog][aria-label="Rapportér til Rolff-teamet"]');
         assert.ok(sheet);
         assert.ok(sheet.querySelector('button[aria-label="Luk"]'));
         assert.ok(![...sheet.querySelectorAll('button')].some((b) => /^(Annuller|Cancel)$/.test(b.textContent.trim())));
         assert.match(sheet.textContent, /Kan vi aftale afhentning kl\. 16\?/);
-        assert.match(sheet.textContent, /Beskeden er for grov/);
+        assert.doesNotMatch(sheet.textContent, /Beskeden er for grov/);
+        assert.equal(sheet.querySelector('.notice.compact'), null);
         assert.match(sheet.textContent, /Modtaget besked/);
+        assert.match(sheet.textContent, /Skriv gerne, hvorfor du mener, at denne besked burde være blevet blokeret af Rolff\./);
+        assert.doesNotMatch(sheet.textContent, /ikke burde være blevet blokeret/);
         const ta = sheet.querySelector('#mrc');
         assert.ok(ta);
         assert.equal(sheet.querySelector('#mrc-count').textContent.trim(), '0/500');
@@ -70,7 +73,7 @@ test('received message: long-press opens the report sheet; comment is optional; 
         await delay(20);
         assert.match(sheet.querySelector('#mrc-count').textContent, /29\/500/);
         w.QA.calls.length = 0;
-        await click(button(sheet, 'Send til Rolff'));
+        await click(button(sheet, 'Rapportér'));
         await delay(40);
         const call = w.QA.calls.find((c) => c.name === 'submit_message_report');
         assert.ok(call);
@@ -82,11 +85,11 @@ test('received message: long-press opens the report sheet; comment is optional; 
         assert.ok(sheet.querySelector('button[aria-label="Luk"]'));
         await click(button(sheet, 'OK'));
         await delay(20);
-        assert.equal(d.querySelector('[role=dialog][aria-label="Send til Rolff-teamet"]'), null);
+        assert.equal(d.querySelector('[role=dialog][aria-label="Rapportér til Rolff-teamet"]'), null);
     } finally { await fx.close(); }
 });
 
-test('own messages do not offer Send til Rolff-teamet', { timeout: 10000 }, async () => {
+test('own messages do not offer Rapportér til Rolff-teamet', { timeout: 10000 }, async () => {
     const fx = await env();
     const { w, d } = fx;
     try {
@@ -95,7 +98,7 @@ test('own messages do not offer Send til Rolff-teamet', { timeout: 10000 }, asyn
         mine.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await delay(30);
         const items = [...d.querySelectorAll('.message-panel [role=menuitem]')].map(menuLabel);
-        assert.ok(!items.includes('Send til Rolff-teamet'));
+        assert.ok(!items.includes('Rapportér til Rolff-teamet'));
         assert.ok(!items.includes('Blokér ord eller emne') || items.includes('Kopiér'));
     } finally { await fx.close(); }
 });
