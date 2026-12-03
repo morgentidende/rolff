@@ -818,3 +818,20 @@ dialog[open]::backdrop{animation:rolff-fade-in var(--card-in-ms) ease-out both}
 .msg-report-meta{margin:0 0 6px;font-size:13px;color:var(--muted)}
 .msg-report-body{margin:0;font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
 .blockbox-report{align-self:flex-start;min-height:36px;margin-top:2px;padding:4px 0;background:transparent;border:0;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+
+/* App lock ("Lås Rolff"): a full-screen native modal <dialog> above every card and dialog. It is opaque (no blur, no
+   see-through), appears at once (no card animation), and the app behind it is hidden as well as inert. */
+dialog.app-lock{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box;border:0;border-radius:0;background:var(--bg);color:var(--text);overflow:auto;visibility:visible;animation:none;transform:none}
+dialog.app-lock[open]{display:flex;align-items:center;justify-content:center;animation:none}
+dialog.app-lock::backdrop{background:var(--bg);animation:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+:root:has(dialog.app-lock[open]) #root{visibility:hidden}
+.app-lock-body{width:min(100%,360px);box-sizing:border-box;padding:24px;display:flex;flex-direction:column;align-items:stretch;gap:12px;text-align:center}
+.app-lock-logo{align-self:center;border-radius:16px;margin-bottom:4px}
+.app-lock-title{margin:0;font-size:24px;line-height:1.25}
+.app-lock-text{margin:0 0 6px;font-size:16px;line-height:1.45;color:var(--text)}
+.app-lock-err{margin:0;text-align:center}
+.app-lock-unlock{width:100%;min-height:48px}
+.app-lock-leave{width:100%}
+.app-lock-actions{margin-top:6px}
+.app-lock-delay{margin-top:14px}
+.app-lock-note{margin:14px 2px 0;font-size:13px;line-height:1.45}

@@ -11,6 +11,8 @@ localStorage.setItem('lang', 'da');
 localStorage.setItem('nameHintSeen', '1');
 // Simulates a fixed theme saved by an older Rolff version (system-theme.test.cjs).
 if ((window as any).__QA_OLD_THEME) localStorage.setItem('theme', (window as any).__QA_OLD_THEME);
+// App lock fixture (tests/app-lock): a lock record already on the device, as after an earlier session.
+if ((window as any).__QA_LOCK) localStorage.setItem('rolff.appLock', JSON.stringify((window as any).__QA_LOCK));
 let root = createRoot(document.getElementById('root')!);
 const strict = new URLSearchParams(location.search).has('strict');
 root.render(strict ? <React.StrictMode><App /></React.StrictMode> : <App />);
