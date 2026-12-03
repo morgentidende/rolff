@@ -704,6 +704,12 @@ html[data-keyboard] .blockbox{max-height:calc(var(--vv-h,100dvh) * .34)}
 .mute-card .mute-actions{grid-template-columns:1fr;justify-items:end}
 .mute-card .mute-actions button{width:auto;min-width:96px}
 .convmuted{flex:none;display:inline-flex;align-items:center;color:var(--muted);line-height:1;margin-top:2px}
+.convflags{flex:none;display:inline-flex;align-items:center;gap:6px;margin-top:2px}
+.convflags .convmuted{margin-top:0}
+/* Conversation-block banner (replaces the composer). Text on its own; primary Afblokér right-aligned. */
+.notice.conv-blocked{display:flex;flex-direction:column;gap:10px}
+.notice.conv-blocked p{margin:0}
+.notice.conv-blocked .conv-blocked-actions{display:flex;justify-content:flex-end}
 
 /* Modal backdrops (sheets, dialogs, menus): the page behind is inactive (inert, see modalLayer.ts), dimmed and blurred.
    A light 6px blur keeps it cheap on Android; browsers without backdrop-filter, or users who ask for reduced

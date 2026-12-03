@@ -22,7 +22,7 @@ import { downgradeConfirmCopy } from "./planText";
 import { BulletList } from "./bulletList";
 import { PolicyView } from "./PolicyView";
 import { MuteDialog } from "./MuteDialog";
-import { MutedBellIcon } from "./icons";
+import { BlockedConvIcon, MutedBellIcon } from "./icons";
 import { activeMute, muteMenuLabel, muteUntilText, type MuteDuration, type MuteRow } from "./muteModel";
 import { onDeepLink } from "./native/deepLinks";
 import { isNative } from "./native/platform";
@@ -845,7 +845,7 @@ type ConvRow = Conv & ConvPreview;
 /** Person with a plus: used on the front-page "Invitér til Rolff" button. Decorative (the text is the label). */
 const InviteIcon = () => <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><path d="M19 8v6M16 11h6" /></svg>;
 /** Last list per user, so Back from a chat shows the list at once (and at the same scroll position) while it refreshes. */
-const homeCache = new Map<string, { convs: ConvRow[]; mutes: MuteRow[] }>();
+const homeCache = new Map<string, { convs: ConvRow[]; mutes: MuteRow[]; blocks: string[] }>();
 // Last loaded messages per conversation for this signed-in user (cleared on user switch and logout, like homeCache):
 // a chat opened again slides in with its messages already in place instead of filling in mid-slide.
 const chatCache = new Map<string, Msg[]>();
@@ -855,7 +855,9 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
   const [convs, setConvs] = useState<ConvRow[] | null>(() => homeCache.get(uid)?.convs ?? null);
   // Own mutes only: shows a small muted icon on the row (nobody else can see it).
   const [mutes, setMutes] = useState<MuteRow[]>(() => homeCache.get(uid)?.mutes ?? []);
-  useEffect(() => { if (convs) homeCache.set(uid, { convs, mutes }); }, [uid, convs, mutes]);
+  // Own conversation blocks only (RLS). The other party cannot see this, and neither can we see theirs.
+  const [blocks, setBlocks] = useState<string[]>(() => homeCache.get(uid)?.blocks ?? []);
+  useEffect(() => { if (convs) homeCache.set(uid, { convs, mutes, blocks }); }, [uid, convs, mutes, blocks]);
   // Decrypt recently opened threads in the background so a tap can start the slide with bubbles already ready.
   useEffect(() => { if (convs) for (const c of convs) void loadCachedMessages(uid, c.id); }, [uid, convs]);
   // The press-and-hold tip is shown until it is dismissed or the gesture has been used once.
@@ -867,6 +869,7 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
   const load = useCallback(async () => {
     // Results that arrive while the page slides in are committed right after the slide (no re-render mid-slide).
     void supabase.rpc("my_conversation_mutes").then(async ({ data, error }: { data: unknown; error: unknown }) => { if (!error && Array.isArray(data)) { await whenPageSettled(); setMutes(data as MuteRow[]); } }, () => {});
+    void supabase.from("conversation_blocks").select("conversation_id").then(async ({ data, error }: { data: { conversation_id: string }[] | null; error: unknown }) => { if (!error) { await whenPageSettled(); setBlocks((data ?? []).map((r) => r.conversation_id)); } }, () => {});
     const v2 = await supabase.rpc("list_my_conversations_v2");
     // Unchanged list (e.g. back from a chat, rendered from homeCache): keep the current array, nothing re-renders.
     const put = (rows: ConvRow[]) => setConvs((cur) => cur && JSON.stringify(cur) === JSON.stringify(rows) ? cur : rows);
@@ -903,12 +906,12 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
         <p className="meta">{da ? "Inviter den person, du vil skrive med – fx den anden forælder. I får en fælles samtale, så snart invitationen er taget imod." : "Invite the person you want to write with – e.g. the other parent. You get a shared conversation as soon as the invitation is accepted."}</p>
         <button type="button" className="invite-btn invite-btn-lg" aria-haspopup="dialog" onClick={invite}><InviteIcon />{da ? "Invitér til Rolff" : "Invite to Rolff"}</button></div>}
       {!!convs?.length && <ul className="convitems">
-        {convs.map((c) => { const d = convDisplay(c, da); const prev = previewText(c, da); const time = listTime(c.last_at, lang, now); return (
+        {convs.map((c) => { const d = convDisplay(c, da); const prev = previewText(c, da); const time = listTime(c.last_at, lang, now); const blockedRow = blocks.includes(c.id); const mutedRow = !!activeMute(mutes, c.id, muteNow); return (
           <li key={c.id} className="convrow">
             <ColorDot lang={lang} conv={c} label={d.title} initial={d.initial} changed={(col) => setConvs((convs ?? []).map((x) => x.id === c.id ? { ...x, color: col } : x))} />
             <ContactButton open={() => (isPendingOnly(c) ? setPendingMenu(c) : open(c))} onPrime={isPendingOnly(c) ? undefined : () => { void loadCachedMessages(uid, c.id); }} rename={() => { dropHint(); if (isPendingOnly(c)) setPendingMenu(c); else rename(renameTargets(c)); }}>
               <span className="convtop"><span className="convname">{d.title}</span>{time && <span className="convtime">{time}</span>}</span>
-              <span className="convmeta"><span className={prev ? "convprev" : "convprev empty"}>{prev ?? d.status ?? (c.last_at === undefined ? "" : (da ? "Ingen beskeder endnu" : "No messages yet"))}</span>{activeMute(mutes, c.id, muteNow) && <span className="convmuted" role="img" aria-label={da ? "Lydløs" : "Muted"}><MutedBellIcon /></span>}</span>
+              <span className="convmeta"><span className={prev ? "convprev" : "convprev empty"}>{prev ?? d.status ?? (c.last_at === undefined ? "" : (da ? "Ingen beskeder endnu" : "No messages yet"))}</span>{(blockedRow || mutedRow) && <span className="convflags">{blockedRow && <span className="convmuted" role="img" aria-label={da ? "Blokeret" : "Blocked"}><BlockedConvIcon /></span>}{mutedRow && <span className="convmuted" role="img" aria-label={da ? "Lydløs" : "Muted"}><MutedBellIcon /></span>}</span>}</span>
             </ContactButton>
           </li>); })}
       </ul>}
@@ -1407,7 +1410,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
         {groupMessagesByDay(timelineMsgs).map((g) => <section className="day-group" key={g.key}>
           <div className="day-sep" role="separator" aria-label={dayLabel(g.msgs[0].created_at, lang)}><span>{dayLabel(g.msgs[0].created_at, lang)}</span></div>
-          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} canReply={conv.role !== "reader" && !sending} canReact={conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow)} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && isPendingSend(m.deliver_after, tickNow) && !m.att_mime ? beginEdit : undefined} onDelete={m.mine && isPendingSend(m.deliver_after, tickNow) ? askCancelDelayed : undefined} onBlock={!m.mine ? (prefill) => { setBlockIntent(null); setSheet("blockPick"); blockPrefillRef.current = prefill; } : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
+          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} canReply={conv.role !== "reader" && !sending && !blocked} canReact={conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow)} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && isPendingSend(m.deliver_after, tickNow) && !m.att_mime && !blocked ? beginEdit : undefined} onDelete={m.mine && isPendingSend(m.deliver_after, tickNow) && !blocked ? askCancelDelayed : undefined} onBlock={!m.mine ? (prefill) => { setBlockIntent(null); setSheet("blockPick"); blockPrefillRef.current = prefill; } : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
         </section>)}
         {eventsBefore(events, timelineMsgs, timelineMsgs.length).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}
         <div ref={endRef} />
@@ -1418,13 +1421,17 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
       {status && status.kind !== "blocked" && status.kind !== "note" && status.kind !== "clarification" && status.kind !== "accepted" && <div className="err" role="status">{(t as any)[status.kind]}</div>}
       {/* Approval is shown visually by the bubble flash; screen readers get a polite, visually hidden announcement. */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{status?.kind === "accepted" && <span key={acceptedSeq}>{t.accepted}</span>}</div>
-      {conv.role !== "reader" ? (
+      {blocked ? (
+        <div className="notice conv-blocked" role="status">
+          <p>{da ? "Du har blokeret samtalen. De andre kan ikke skrive her." : "You blocked this conversation. The others cannot write here."}</p>
+          <div className="conv-blocked-actions"><button type="button" onClick={() => { void askBlock(false); }}>{da ? "Afblokér" : "Unblock"}</button></div>
+        </div>
+      ) : conv.role !== "reader" ? (
         <div className="card composer" ref={composerRootRef}><fieldset className="composer-fields" disabled={sending}>
           <ComposerInput lang={lang} text={text} onText={setText} textareaRef={composerRef} plan={plan} cap={cap} busy={sending} file={file} onFile={setFile} openPlans={openPlans} retry={!!retryKey} canSend={!!file || !!text.trim()} onSend={() => { if (file) attachmentSend.current?.(); else send(); }} countdownUntil={!file && !text.trim() && !editId && pendingSend ? pendingSend.deliver_after : null} onSendNow={() => { if (pendingSend) void releaseNow(pendingSend.id); }} leading={editId ? <EditComposer lang={lang} onResume={() => { const id = editId; if (!id) return; void resumeHeld(id).then((ok) => { if (ok) composerRef.current?.focus(); }); }} onDelete={() => { const m = msgs.find((x) => x.id === editId); if (m) void askCancelDelayed(m); }} /> : reply ? <ReplyComposer who={replyWho(reply)} body={reply.body} unavailable={reply.body == null} lang={lang} onCancel={() => { setReply(null); composerRef.current?.focus(); }} /> : null} statusSlot={<LunaIndicator checking={sending} accepted={status?.kind === "accepted"} label={t.sending} pendingText={sending ? (file ? (text.trim() || file.name) : text) : undefined} />} recipientBlocks={recipientBlocks} />
           <AttachBar lang={lang} conv={conv.id} plan={plan} openPlans={openPlans} caption={text} file={file} setFile={setFile} sendRef={attachmentSend} cap={cap} replyTo={reply?.id ?? null} onBusy={setAttachmentBusy} limitMsg={limitMsg} sent={(messageId) => { setText(""); setReply(null); localStorage.removeItem(draftKey); localStorage.removeItem(replyKey); setStatus({ kind: "accepted" }); setAcceptedSeq((x) => x + 1); armFlash(messageId); load(); loadLim(); }} />
           {(() => { const wait = lim?.next_at ? Math.ceil((new Date(lim.next_at).getTime() - Date.now()) / 1000) : 0; return wait > 0 ? <p className="meta" role="status">{da ? `Du kan sende igen ${waitText(wait, true)}.` : `You can send again ${waitText(wait, false)}.`}</p> : null; })()}
         </fieldset></div>) : <div className="notice" role="note">{t.readOnly}</div>}
-      {blocked && <div className="notice" role="status">{da ? "Du har blokeret samtalen. De andre kan ikke sende beskeder her. " : "You blocked this conversation. The others cannot send messages here. "}<button className="ghost" onClick={() => { void askBlock(false); }}>{da ? "Afblokér" : "Unblock"}</button></div>}
       {sheet === "report" && <SheetView title={reportStep === "preview" ? (da ? "Rapportér · Tjek og send" : "Report · Check and send") : (da ? "Rapportér" : "Report")} close={() => { setSheet(null); setReportStep("edit"); }} lang={lang} anchor={menuButtonRef}><ReportForm lang={lang} conv={conv.id} msgs={msgs} who={(m) => m.mine ? (da ? "Dig" : "You") : replyWho(m)} onStep={setReportStep} done={() => { setSheet(null); setReportStep("edit"); }} /></SheetView>}
       {sheet === "blockPick" && <SheetView title={da ? "Blokér ord eller emne" : "Block word or topic"} close={() => setSheet(null)} lang={lang}>
         <p className="meta">{da ? "Vælg, hvad du vil blokere. Intet tilføjes, før du bekræfter det." : "Choose what you want to block. Nothing is added until you confirm it."}</p>
