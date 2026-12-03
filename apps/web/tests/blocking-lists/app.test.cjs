@@ -12,6 +12,7 @@ const btn=(d,text)=>{const b=[...d.querySelectorAll('button')].find(b=>b.textCon
 async function click(b){b.click();await delay(20)}
 function input(w,id,value){const el=w.document.getElementById(id);Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(el,value);el.dispatchEvent(new w.Event('input',{bubbles:true}));}
 const topicAck=d=>d.getElementById('blocked-topic').form.querySelector('.blocking-ack input');
+const addTopic=d=>d.getElementById('blocked-topic').form.querySelector('button[type=submit]');
 const list=d=>[...d.querySelector('section').querySelectorAll('li span')].map(x=>x.textContent);
 function pointer(w,el,type,props={}){const e=new w.Event(type,{bubbles:true});Object.assign(e,{isPrimary:true,button:0,clientX:0,clientY:0,...props});el.dispatchEvent(e);}
 test('Danish order, true creation timestamps, stable ties, display sort does not save',async()=>{const e=await env();try{assert.deepEqual(list(e.d),['æble','åben aftale','ønske']);const select=e.d.querySelector('select');for(const [value,expected]of [['alphabetical',['æble','ønske','åben aftale']],['newest',['ønske','åben aftale','æble']],['oldest',['æble','åben aftale','ønske']]]){select.value=value;select.dispatchEvent(new e.w.Event('change',{bubbles:true}));await delay(5);assert.deepEqual(list(e.d),expected);}assert.ok(e.w.QA.requests.every(x=>x.method==='GET'||String(x.url).includes('get_my_attachment_blocks')));}finally{await e.close()}});
@@ -19,15 +20,11 @@ test('Accessible trash removes just one word; topic list unchanged',async()=>{co
 test('Reset confirmation cancel/Escape preserve words and both typed drafts',async()=>{const e=await env();try{input(e.w,'blocked-word','udkast');input(e.w,'blocked-topic','omtaler min cykel');await click(btn(e.d,'Nulstil blokeringsliste'));assert.ok(e.d.querySelector('dialog[open]'));assert.equal(e.w.QA.requests.filter(x=>x.method!=='GET'&&!String(x.url).includes('get_my_attachment_blocks')).length,0);await click(e.d.querySelector('dialog[open] button[aria-label="Luk"]'));await click(btn(e.d,'Nulstil blokeringsliste'));e.d.dispatchEvent(new e.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await delay(10);assert.ok(!e.d.querySelector('dialog'));assert.equal(e.d.getElementById('blocked-word').value,'udkast');assert.equal(e.d.getElementById('blocked-topic').value,'omtaler min cykel');assert.equal(list(e.d).length,3);}finally{await e.close()}});
 test('Confirmed reset clears only words and only owner/conversation RPC',async()=>{const e=await env();try{await click(btn(e.d,'Nulstil blokeringsliste'));await click(btn(e.d,'Nulstil'));assert.deepEqual(list(e.d),[]);assert.match(e.d.querySelectorAll('section')[1].textContent,/omtaler mine forældre/);const request=e.w.QA.requests.find(x=>x.url.includes('reset_blocked_words'));assert.deepEqual(JSON.parse(JSON.stringify(request.body)),{conv:'synthetic-conversation'});assert.equal(request.token,'Bearer fabricated-synthetic-owner-a');}finally{await e.close()}});
 test('Failed single delete and reset retain existing list and report unconfirmed',async()=>{const e=await env();try{e.w.QA.fail=true;await click(e.d.querySelector('[aria-label="Fjern æble"]'));assert.equal(list(e.d).length,3);assert.match(e.d.querySelector('[role=alert]').textContent,/kunne ikke bekræftes/);await click(btn(e.d,'Nulstil blokeringsliste'));await click(btn(e.d,'Nulstil'));assert.equal(list(e.d).length,3);}finally{await e.close()}});
-test('Failed topic add retains draft, successful add loads actual timestamp separately',async()=>{const e=await env();try{input(e.w,'blocked-topic','omtaler min cykel');await click(topicAck(e.d));await delay(5);e.w.QA.fail=true;await click(btn(e.d,'Tilføj emne'));assert.equal(e.d.getElementById('blocked-topic').value,'omtaler min cykel');e.w.QA.fail=false;await click(btn(e.d,'Tilføj emne'));assert.equal(e.d.getElementById('blocked-topic').value,'');assert.match(e.d.querySelectorAll('section')[1].textContent,/omtaler min cykel/);assert.equal(list(e.d).length,3);}finally{await e.close()}});
-test('Info tap/keyboard opens, Back closes only modal and draft/history remain private',async()=>{const e=await env();try{input(e.w,'blocked-topic','privat kladde');await click(e.d.querySelector('[aria-label="Om blokerede emner"]'));assert.match(e.d.querySelector('dialog').textContent,/AI kan tage fejl/);assert.ok(!JSON.stringify(e.w.history.state).includes('privat'));e.w.history.back();await delay(35);assert.ok(!e.d.querySelector('dialog'));assert.equal(e.d.getElementById('blocked-topic').value,'privat kladde');const info=e.d.querySelector('[aria-label="Om blokerede ord"]');info.dispatchEvent(new e.w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));await click(info);assert.match(e.d.querySelector('dialog').textContent,/Ord, udtryk/);}finally{await e.close()}});
-test('Longpress opens once and suppresses subsequent synthetic click',async()=>{const e=await env();try{const b=e.d.querySelector('[aria-label="Om blokerede ord"]');pointer(e.w,b,'pointerdown');await delay(520);assert.equal(e.d.querySelectorAll('dialog').length,1);pointer(e.w,b,'pointerup');await click(e.d.querySelector('dialog[open] button[aria-label="Luk"]'));await click(b);assert.equal(e.d.querySelectorAll('dialog').length,0);}finally{await e.close()}});
-for(const kind of ['move','scroll','pointercancel'])test(`Longpress ${kind} cancels and suppresses accidental click`,async()=>{const e=await env();try{const b=e.d.querySelector('[aria-label="Om blokerede ord"]');pointer(e.w,b,'pointerdown');if(kind==='move')pointer(e.w,b,'pointermove',{clientX:20});else if(kind==='scroll')e.d.dispatchEvent(new e.w.Event('scroll'));else pointer(e.w,b,'pointercancel');await delay(520);await click(b);assert.equal(e.d.querySelectorAll('dialog').length,0);}finally{await e.close()}});
+test('Failed topic add retains draft, successful add loads actual timestamp separately',async()=>{const e=await env();try{input(e.w,'blocked-topic','omtaler min cykel');await click(topicAck(e.d));await delay(5);e.w.QA.fail=true;await click(addTopic(e.d));assert.equal(e.d.getElementById('blocked-topic').value,'omtaler min cykel');e.w.QA.fail=false;await click(addTopic(e.d));assert.equal(e.d.getElementById('blocked-topic').value,'');assert.match(e.d.querySelectorAll('section')[1].textContent,/omtaler min cykel/);assert.equal(list(e.d).length,3);}finally{await e.close()}});
 test('Save in flight remains pinned to account A after switch B, stale DOM/draft not applied',async()=>{const e=await env();try{e.w.QA.pause=true;await click(e.d.querySelector('[aria-label="Fjern æble"]'));assert.equal(e.w.QA.pending.length,1);e.w.QA.changeAccount('synthetic-owner-b');await delay(10);const old=e.w.QA.requests.find(x=>x.url.includes('remove_blocked_word'));assert.equal(old.token,'Bearer fabricated-synthetic-owner-a');assert.ok(e.w.QA.requests.filter(x=>x.url.includes('owner-b')).every(x=>x.token==='Bearer fabricated-synthetic-owner-b'));e.w.QA.pending.splice(0).forEach(f=>f());await delay(20);assert.equal(e.d.getElementById('blocked-topic').value,'');assert.ok(!e.d.querySelector('[role=alert]'));}finally{await e.close()}});
 
 test('Failed word add retains draft and acknowledgment, successful retry preserves topic list',async()=>{const e=await env();try{input(e.w,'blocked-word','min sætning');await click(e.d.querySelector('.blocking-ack input'));e.w.QA.fail=true;await click(btn(e.d,'Tilføj'));assert.equal(e.d.getElementById('blocked-word').value,'min sætning');assert.equal(e.d.querySelector('.blocking-ack input').checked,true);e.w.QA.fail=false;await click(btn(e.d,'Tilføj'));assert.ok(list(e.d).includes('min sætning'));assert.equal(e.d.getElementById('blocked-word').value,'');assert.match(e.d.querySelectorAll('section')[1].textContent,/omtaler mine forældre/);}finally{await e.close()}});
 test('New-account failed load shows accurate error and never exposes stale old list or enables resets',async()=>{const e=await env();try{e.w.QA.fail=true;e.w.QA.changeAccount('synthetic-owner-b');await delay(20);assert.match(e.d.querySelector('[role=alert]').textContent,/kunne ikke hentes/);assert.ok(!e.d.querySelector('li'));assert.ok(![...e.d.querySelectorAll('button')].some(b=>b.textContent.trim()==='Nulstil blokeringsliste'),'no reset offered without a confirmed list');}finally{await e.close()}});
-test('Space is an accessible info activation and Escape closes without clearing draft',async()=>{const e=await env();try{input(e.w,'blocked-word','min kladde');const info=e.d.querySelector('[aria-label="Om blokerede emner"]');info.dispatchEvent(new e.w.KeyboardEvent('keydown',{key:' ',bubbles:true}));await click(info);assert.ok(e.d.querySelector('dialog'));e.d.dispatchEvent(new e.w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));await delay(10);assert.ok(!e.d.querySelector('dialog'));assert.equal(e.d.getElementById('blocked-word').value,'min kladde');}finally{await e.close()}});
 
 test('Topic trash uses scoped RPC, preserves words and reports failure without losing entry',async()=>{const e=await env();try{e.w.QA.fail=true;await click(e.d.querySelector('[aria-label="Fjern omtaler mine forældre"]'));assert.ok(e.d.querySelector('[aria-label="Fjern omtaler mine forældre"]'));e.w.QA.fail=false;await click(e.d.querySelector('[aria-label="Fjern omtaler mine forældre"]'));assert.ok(!e.d.querySelector('[aria-label="Fjern omtaler mine forældre"]'));assert.equal(list(e.d).length,3);const request=e.w.QA.requests.find(x=>x.url.includes('remove_blocked_topic'));assert.equal(request.method,'POST');assert.deepEqual(JSON.parse(JSON.stringify(request.body)),{conv:'synthetic-conversation',p_id:'4'});assert.equal(request.token,'Bearer fabricated-synthetic-owner-a');}finally{await e.close()}});
 
@@ -60,7 +57,7 @@ test('Enter adds, input clears and keeps focus; too-short word and topic are exp
  input(e.w,'blocked-word','x');e.d.getElementById('blocked-word').form.requestSubmit();await delay(20);assert.equal(e.d.getElementById('blocked-word-hint').textContent,'Skriv mindst 2 tegn.');
  input(e.w,'blocked-word','biler');assert.ok(!e.d.getElementById('blocked-word-hint'));await click(e.d.querySelector('.blocking-ack input'));
  e.d.getElementById('blocked-word').form.requestSubmit();await delay(40);assert.ok(list(e.d).includes('biler'));assert.equal(e.d.getElementById('blocked-word').value,'');assert.equal(e.d.activeElement,e.d.getElementById('blocked-word'));
- await click(btn(e.d,'Tilføj emne'));assert.match(e.d.getElementById('blocked-topic-hint').textContent,/mindst 2 tegn/);assert.equal(e.d.activeElement,e.d.getElementById('blocked-topic'));
+ await click(addTopic(e.d));assert.match(e.d.getElementById('blocked-topic-hint').textContent,/mindst 2 tegn/);assert.equal(e.d.activeElement,e.d.getElementById('blocked-topic'));
 }finally{await e.close()}});
 test('Calm layout: sort only with 2+ words, small labelled remove buttons, reset is a quiet action at the bottom',async()=>{const e=await env();try{
  assert.ok(e.d.querySelector('.blocking-sort select'),'sort shown for 3 words');assert.equal(e.d.querySelectorAll('.blocking-card').length,3);assert.ok(e.d.querySelector('#blocked-attachments-title'));
@@ -103,14 +100,13 @@ test('Failed attachment toggle stays at the last confirmed value',async()=>{
  }finally{await e.close()}
 });
 
-test('Attachment info opens in Danish and English close label path stays on the lists',async()=>{
+test('Attachment lead stays on the lists; reset keeps the attachment toggle',async()=>{
  const e=await env();try{
-  await click(e.d.querySelector('[aria-label="Om blokerede vedhæftninger"]'));
-  const dialog=e.d.querySelector('dialog');
-  assert.match(dialog.textContent,/kun du ser den/i);
-  assert.match(dialog.textContent,/ikke om beskeder er læst eller modtaget/);
-  assert.ok(!/Luna|han |hun |he |she /i.test(dialog.textContent));
-  await click(e.d.querySelector('dialog[open] button[aria-label="Luk"]'));
+  const card=e.d.querySelector('#blocked-attachments-title').closest('section');
+  assert.match(card.textContent,/Kun du ser indstillingen/);
+  assert.match(card.textContent,/Allerede sendte vedhæftninger bliver stående/);
+  assert.equal(e.d.querySelectorAll('[aria-label^="Om blokerede"]').length,0);
+  assert.ok(!/Luna|han |hun |he |she /i.test(card.textContent));
   const file=e.d.querySelector('#block-files-label').closest('.setting-row').querySelector('button[role=switch]');
   await click(file);
   assert.equal(file.getAttribute('aria-checked'),'true');
@@ -128,20 +124,20 @@ test('Consent texts: exact da wording for words and topics (and the old wording 
 }finally{await e.close()}});
 test('Topics: Tilføj emne needs the tick (explains, focuses the box, sends nothing); with it p_ack=true is sent and the tick resets',async()=>{const e=await env();try{
  const writes=()=>e.w.QA.requests.filter(x=>x.method!=='GET'&&!String(x.url).includes('get_my_attachment_blocks'));
- input(e.w,'blocked-topic','omtaler min cykel');const add=btn(e.d,'Tilføj emne');assert.equal(add.disabled,false);assert.equal(add.getAttribute('aria-disabled'),'true');
+ input(e.w,'blocked-topic','omtaler min cykel');const add=addTopic(e.d);assert.equal(add.disabled,false);assert.equal(add.getAttribute('aria-disabled'),'true');
  await click(add);assert.equal(writes().length,0,'nothing sent without the tick');
  const hint=e.d.getElementById('blocked-topic-ack-hint');assert.ok(hint);assert.equal(hint.getAttribute('role'),'alert');assert.equal(hint.textContent,'Sæt flueben i ”Jeg forstår …” for at tilføje.');
  const box=topicAck(e.d);assert.equal(e.d.activeElement,box);assert.equal(box.getAttribute('aria-describedby'),'blocked-topic-ack-hint');assert.ok(box.closest('label').classList.contains('needs-attention'));
  assert.ok(!e.d.getElementById('blocked-ack-hint'),'word form untouched');
- await click(box);assert.ok(!e.d.getElementById('blocked-topic-ack-hint'));assert.equal(btn(e.d,'Tilføj emne').hasAttribute('aria-disabled'),false);
- await click(btn(e.d,'Tilføj emne'));await delay(20);
+ await click(box);assert.ok(!e.d.getElementById('blocked-topic-ack-hint'));assert.equal(addTopic(e.d).hasAttribute('aria-disabled'),false);
+ await click(addTopic(e.d));await delay(20);
  const w=writes();assert.equal(w.length,1);assert.match(String(w[0].url),/add_blocked_topic/);assert.equal(w[0].body.p_ack,true);assert.equal(w[0].body.p_word,'omtaler min cykel');
  assert.equal(e.d.getElementById('blocked-topic').value,'');assert.equal(topicAck(e.d).checked,false,'tick must be given again for the next topic');
  assert.equal(e.d.querySelector('.blocking-ack input').checked,false);
 }finally{await e.close()}});
 test('Topics: the word tick does not satisfy the topic tick and vice versa',async()=>{const e=await env();try{
  input(e.w,'blocked-word','biler');await click(e.d.querySelector('.blocking-ack input'));
- input(e.w,'blocked-topic','omtaler min cykel');await click(btn(e.d,'Tilføj emne'));
+ input(e.w,'blocked-topic','omtaler min cykel');await click(addTopic(e.d));
  assert.ok(e.d.getElementById('blocked-topic-ack-hint'));assert.equal(e.w.QA.requests.filter(x=>String(x.url).includes('add_blocked')).length,0);
 }finally{await e.close()}});
 test('English consent texts exist in the source',()=>{const src=require('node:fs').readFileSync(path.join(__dirname,'../../src/BlockingLists.tsx'),'utf8');
@@ -196,14 +192,9 @@ function tapDialogBackdrop(w, dialog) {
   }
 }
 
-test('info and reset dialogs close on a backdrop tap; reset is cancelled', async () => {
+test('reset dialog closes on a backdrop tap and is cancelled', async () => {
   const e = await env();
   try {
-    await click(e.d.querySelector('[aria-label="Om blokerede ord"]'));
-    const info = e.d.querySelector('dialog[open]');
-    assert.ok(info);
-    tapDialogBackdrop(e.w, info); await delay(20);
-    assert.ok(!e.d.querySelector('dialog[open]'), 'info dialog closed');
     await click(btn(e.d, 'Nulstil blokeringsliste'));
     const reset = e.d.querySelector('dialog[open]');
     assert.ok(reset);
@@ -213,4 +204,29 @@ test('info and reset dialogs close on a backdrop tap; reset is cancelled', async
     assert.equal(list(e.d).length, 3, 'words kept (backdrop = cancel)');
     assert.equal(e.w.QA.requests.filter(x => x.method !== 'GET' && !String(x.url).includes('get_my_attachment_blocks')).length, 0);
   } finally { await e.close(); }
+});
+
+test('Both add buttons are labelled Tilføj, share width, and info icons are gone',async()=>{const e=await env();try{
+ const buttons=[...e.d.querySelectorAll('.blocking-add-row button')];
+ assert.equal(buttons.length,2);
+ assert.deepEqual(buttons.map(b=>b.textContent.trim()),['Tilføj','Tilføj']);
+ const css=require('node:fs').readFileSync(path.join(__dirname,'../../src/blockingLists.css'),'utf8');
+ assert.match(css,/\.blocking-add-row input,\.blocking-add-row button\{height:44px;min-height:44px/);
+ assert.match(css,/\.blocking-add-row button\{flex:none;width:5\.6em;min-width:5\.6em/);
+ assert.match(css,/\.blocking-ack\{align-items:flex-start;gap:8px/);
+ assert.ok(!css.includes('blocking-info'));
+ assert.equal(e.d.querySelectorAll('.blocking-info, [aria-label^="Om blokerede"]').length,0);
+}finally{await e.close()}});
+test('Blocked-topics FAQ holds the former info-card details, da and en',()=>{
+ const app=require('node:fs').readFileSync(path.join(__dirname,'../../src/App.tsx'),'utf8');
+ const src=require('node:fs').readFileSync(path.join(__dirname,'../../src/BlockingLists.tsx'),'utf8');
+ assert.ok(app.includes('Hvad er “Blokerede emner”?'));
+ assert.ok(app.includes('What are “Blocked topics”?'));
+ assert.ok(app.includes('afsenderen får kun at vide, at du har blokeret et emne, ikke hvilket'));
+ assert.ok(app.includes('the sender is only told that you have blocked a topic, not which one'));
+ assert.ok(app.includes('ingen “send alligevel”'));
+ assert.ok(app.includes('no “send anyway”'));
+ assert.ok(app.includes('Zero Data Retention'));
+ assert.ok(!src.includes('InfoButton'));
+ assert.ok(!src.includes('Add topic'));
 });
