@@ -361,7 +361,15 @@ await t('Blokér ord: andre kan ikke slette ejerens ord', async () => { await re
 await t('Blokér ord: direkte insert afvises', async () => rejects(as(A, `insert into conversation_blocked_words(conversation_id,user_id,word) values ($1,$2,'xx')`, [conv, B]), /permission|denied/));
 await t('Blokér ord: længde 2-120 (hele sætninger) og max 50', async () => { await rejects(as(A, `select add_blocked_word($1,'x',true)`, [conv]), /length/); await rejects(as(A, `select add_blocked_word($1,repeat('a',121),true)`, [conv]), /length/); for (let k = 0; k < 49; k++) await as(A, `select add_blocked_word($1,$2,true)`, [conv, 'ord' + k]); await rejects(as(A, `select add_blocked_word($1,'ord99',true)`, [conv]), /too_many/); await svc(`delete from conversation_blocked_words where word like 'ord%'`); });
 await t('Blokér ord: server henter kun modtagernes ord (ikke afsenderens egne)', async () => { assert.deepEqual((await svc(`select * from recipient_blocked_words($1,$2) w`, [conv, B])).map(r => r.w), ['pis hoved']); assert.equal((await svc(`select * from recipient_blocked_words($1,$2)`, [conv, A])).length, 0); });
-await t('Blokér ord: slettes ved kontosletning (cascade)', async () => { const [Z] = (await db.query(`insert into auth.users(email) values ('z@test.invalid') returning id`)).rows.map(r => r.id); const zc = (await as(Z, `select create_conversation('z') c`))[0].c; await as(Z, `select add_blocked_word($1,'hej',true)`, [zc]); await db.query(`delete from auth.users where id=$1`, [Z]); assert.equal((await svc(`select count(*)::int n from conversation_blocked_words where user_id=$1`, [Z]))[0].n, 0); });
+await t('Blokér ord: slettes ved kontosletning (cascade)', async () => {
+  const [Z, Y] = (await db.query(`insert into auth.users(email) values ('z@test.invalid'),('y@test.invalid') returning id`)).rows.map(r => r.id);
+  const zc = (await as(Z, `select create_conversation('z') c`))[0].c;
+  const zr = (await as(Z, `select * from create_invitation($1,'parent')`, [zc]))[0];
+  await as(Y, `select accept_invitation($1)`, [zr.token]);
+  await as(Z, `select add_blocked_word($1,'hej',true)`, [zc]);
+  await db.query(`delete from auth.users where id=$1`, [Z]);
+  assert.equal((await svc(`select count(*)::int n from conversation_blocked_words where user_id=$1`, [Z]))[0].n, 0);
+});
 let directConv;
 await t('Blokering: opret 1:1-samtale til de følgende tests', async () => {
   directConv = (await as(A, `select create_conversation('Direct') c`))[0].c;
@@ -369,9 +377,41 @@ await t('Blokering: opret 1:1-samtale til de følgende tests', async () => {
   await as(B, `select accept_invitation($1)`, [r.token]);
   assert.equal((await db.query(`select count(*)::int n from memberships where conversation_id=$1 and left_at is null`, [directConv])).rows[0].n, 2);
 });
-await t('Blokering: afvises i samtale med flere parter', async () => {
-  await rejects(as(A, `select block_conversation($1)`, [conv]), /not_direct/);
-  assert.equal((await as(A, `select count(*)::int n from conversation_blocks where conversation_id=$1`, [conv]))[0].n, 0);
+await t('Blokering: tillades når to skriver og en kun læser', async () => {
+  await as(A, `select block_conversation($1)`, [conv]);
+  assert.equal((await as(A, `select count(*)::int n from conversation_blocks where conversation_id=$1`, [conv]))[0].n, 1);
+  await as(A, `select unblock_conversation($1)`, [conv]);
+});
+await t('Blokering: afvises når flere end to kan skrive', async () => {
+  const g = (await as(A, `select create_conversation('Tre skrivende') c`))[0].c;
+  const r = (await as(A, `select * from create_invitation($1,'parent')`, [g]))[0];
+  await as(B, `select accept_invitation($1)`, [r.token]);
+  await svc(`insert into memberships(conversation_id,user_id,role) values ($1,$2,'writer')`, [g, C]);
+  await rejects(as(A, `select block_conversation($1)`, [g]), /not_direct/);
+  assert.equal((await as(A, `select count(*)::int n from conversation_blocks where conversation_id=$1`, [g]))[0].n, 0);
+  globalThis.threeWriters = g;
+});
+await t('To-skribent-regler: gemte blokerede ord gælder ikke, mens tre kan skrive, og beholdes', async () => {
+  const g = (await as(A, `select create_conversation('Ord huskes') c`))[0].c;
+  const r = (await as(A, `select * from create_invitation($1,'parent')`, [g]))[0];
+  await as(B, `select accept_invitation($1)`, [r.token]);
+  await as(A, `select add_blocked_word($1,'forbudtord',true)`, [g]);
+  assert.deepEqual((await svc(`select recipient_filter_snapshot($1,$2) s`, [g, B]))[0].s.words, ['forbudtord']);
+  await svc(`insert into memberships(conversation_id,user_id,role) values ($1,$2,'writer')`, [g, C]);
+  assert.deepEqual((await svc(`select recipient_filter_snapshot($1,$2) s`, [g, B]))[0].s.words, []);
+  assert.equal((await as(A, `select count(*)::int n from conversation_blocked_words where conversation_id=$1`, [g]))[0].n, 1);
+  await svc(`update memberships set left_at=now() where conversation_id=$1 and user_id=$2`, [g, C]);
+  assert.deepEqual((await svc(`select recipient_filter_snapshot($1,$2) s`, [g, B]))[0].s.words, ['forbudtord']);
+});
+await t('To-skribent-regler: frekvens og blokerede ord gælder ikke, når tre kan skrive', async () => {
+  const g = globalThis.threeWriters;
+  await rejects(as(A, `select add_blocked_word($1,'forbudt',true)`, [g]), /not_direct/);
+  await as(A, `select set_person_limit($1,null,1)`, [B]);
+  const lim = (await svc(`select * from _send_limits($1,$2)`, [g, B]))[0];
+  assert.equal(lim.next_at, null);
+  const snap = (await svc(`select recipient_filter_snapshot($1,$2) s`, [g, B]))[0].s;
+  assert.deepEqual(snap.words, []);
+  await as(A, `select set_person_limit($1,null,null)`, [B]);
 });
 await t('Blokering: afvises i samtale med kun én part', async () => {
   const solo = (await as(A, `select create_conversation('Solo') c`))[0].c;
