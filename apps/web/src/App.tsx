@@ -39,6 +39,7 @@ import { createPortal } from "react-dom";
 import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { callFn, supabase } from "./supabase";
+import { AppLockScreen, AppLockSettings, useAppLock } from "./AppLock";
 import { detectLang, logoutConfirmCopy, strings, type Lang } from "./i18n";
 import { passwordMeetsRules, passwordPairState, passwordsMatch, pwText, toggleLabel } from "./pw";
 import { PasswordRulesList } from "./passwordRules";
@@ -95,7 +96,7 @@ function readOpenPrivacy(): boolean {
   return true;
 }
 
-type Sheet = "notifications" | "members" | "privacy" | "words" | null | "lang" | "times" | "faq" | "feedback" | "invite" | "export" | "addMember" | "report" | "filterReport" | "account" | "newpw" | "recover" | "plans";
+type Sheet = "notifications" | "members" | "privacy" | "words" | null | "lang" | "times" | "faq" | "feedback" | "invite" | "export" | "addMember" | "report" | "filterReport" | "account" | "newpw" | "recover" | "plans" | "applock";
 export type MenuItem = { label: string; run: () => void; danger?: boolean; divider?: boolean; checked?: boolean };
 
 export function App() {
@@ -106,6 +107,9 @@ export function App() {
   const [inviteMsg, setInviteMsg] = useState("");
   const [lang, setLang] = useState<Lang>(detectLang());
   const [session, setSession] = useState<Session | null>(null);
+  // True once the first session read is done; the app lock needs it to know whose lock it is (see AppLock.tsx).
+  const [authReady, setAuthReady] = useState(false);
+  const lock = useAppLock(session?.user.id ?? null, authReady);
   const [rawConv, setConv] = useState<Conv | null>(null);
   // A conversation nobody has accepted yet has no chat: whatever route asks for it (list, #open=, push tap, accept link)
   // ends on the front page, where the row offers "change nickname" / "cancel invitation".
@@ -132,7 +136,7 @@ export function App() {
   }, []);
   useEffect(() => {
     let uid:string|null=null, active=true, observed=0;
-    const apply=(s:Session|null)=>{if(!active)return;const next=s?.user.id??null;setReceiveTimezoneUser(next);setPushOwner(s?{id:s.user.id,token:s.access_token}:null);if(uid!==next){homeCache.clear(); chatCache.clear();clearCachedMessages();if(uid&&next)void cacheClear();setCardCacheOwner(next);resetBackNavigation();clearInviteEmailDrafts();setConv(null);resetSheet();setRenameContacts(null);uid=next;}setSession(s);};
+    const apply=(s:Session|null)=>{if(!active)return;const next=s?.user.id??null;setReceiveTimezoneUser(next);setPushOwner(s?{id:s.user.id,token:s.access_token}:null);if(uid!==next){homeCache.clear(); chatCache.clear();clearCachedMessages();if(uid&&next)void cacheClear();setCardCacheOwner(next);resetBackNavigation();clearInviteEmailDrafts();setConv(null);resetSheet();setRenameContacts(null);uid=next;}setSession(s);setAuthReady(true);};
     const { data } = supabase.auth.onAuthStateChange((event, s) => {if(event==="INITIAL_SESSION"&&observed)return;observed++;apply(s);});
     const start=observed;
     supabase.auth.getSession().then(({ data }) => {if(observed===start)apply(data.session);});
@@ -198,11 +202,17 @@ export function App() {
     sync();window.addEventListener("focus",sync);window.addEventListener("online",sync);document.addEventListener("visibilitychange",sync);
     return()=>{window.removeEventListener("focus",sync);window.removeEventListener("online",sync);document.removeEventListener("visibilitychange",sync);};
   },[session?.user.id]);
+  // Same clean-up for the ⋮ menu's "Log ud" and the lock screen's "Log ud og log ind igen".
+  const signOutNow = () => {
+    homeCache.clear(); chatCache.clear(); setCardCacheOwner(null); setPushOwner(null); resetBackNavigation(); clearInviteEmailDrafts(); setConv(null); resetSheet();
+    return cacheClear().finally(() => supabase.auth.signOut()).then(() => {});
+  };
   const menu: MenuItem[] = [
     // Front page only: app-wide settings. The conversation ⋮ menu has conversation actions only.
     // Groups: invite | everyday settings | help | log out. divider draws a thin separator above that item.
     { label: da ? "Invitér til Rolff" : "Invite to Rolff", run: () => setSheet("invite") },
     { label: da ? "Notifikationer" : "Notifications", run: () => setSheet("notifications"), divider: true },
+    { label: da ? "Lås Rolff" : "Lock Rolff", run: () => setSheet("applock") },
     { label: da ? "Konto (e-mail og adgangskode)" : "Account (email and password)", run: () => setSheet("account") },
     { label: da ? "Abonnement" : "Plan", run: () => setSheet("plans") },
     { label: da ? "Privatliv og sletning" : "Privacy and deletion", run: () => setSheet("privacy") },
@@ -215,7 +225,7 @@ export function App() {
       const copy = logoutConfirmCopy(lang);
       const ok = await confirmDialog({ title: copy.title, body: copy.body, dismiss: copy.dismiss, confirm: copy.confirm, danger: true, actionsEnd: true });
       if (!ok) return;
-      homeCache.clear(); chatCache.clear(); setCardCacheOwner(null); setPushOwner(null); resetBackNavigation(); clearInviteEmailDrafts(); setConv(null); resetSheet(); cacheClear().finally(() => supabase.auth.signOut());
+      void signOutNow();
     })(); }, danger: true, divider: true },
   ];
   const close = () => {
@@ -262,6 +272,7 @@ export function App() {
         : <Home key={`home:${session.user.id}`} uid={session.user.id} refreshKey={homeKey} lang={lang} open={openFromList} rename={openRename} invite={() => setSheet("invite")} />}
       {sheet === "lang" && <SheetView title={t.lang} close={close} lang={lang} anchor={menuButtonRef}><Choice name="lang" value={lang} set={(v) => setLang(v as Lang)} opts={[["da", "Dansk"], ["en", "English"]]} /></SheetView>}
       {sheet === "notifications" && session && <SheetView title={da ? "Notifikationer" : "Notifications"} close={close} lang={lang} anchor={menuButtonRef}><PushSettings key={`push-settings:${session.user.id}`} uid={session.user.id} lang={lang} /></SheetView>}
+      {sheet === "applock" && session && <SheetView title={da ? "Lås Rolff" : "Lock Rolff"} close={close} lang={lang} anchor={menuButtonRef}><AppLockSettings lang={lang} lock={lock} email={session.user.email ?? ""} /></SheetView>}
       {sheet === "plans" && <SheetView title={da ? "Abonnement" : "Plan"} close={close} lang={lang} anchor={menuButtonRef}><Plans lang={lang} /></SheetView>}
       {sheet === "faq" && <SheetView title="FAQ" close={close} lang={lang} anchor={menuButtonRef}><Faq lang={lang} /></SheetView>}
       {session && renameContacts && <ContactAliasDialog key={`alias:${session.user.id}`} lang={lang} contacts={renameContacts}
@@ -277,6 +288,7 @@ export function App() {
       {/* One app-wide toast ("Kopieret", "Planen er skiftet") that floats above chat and sheets. */}
       <Toast />
       <ConfirmHost />
+      {(lock.locked || lock.covered) && <AppLockScreen lang={lang} locked={lock.locked} unlock={lock.unlock} signOut={async () => { await signOutNow(); lock.forget(); }} />}
     </div>
   );
 }
@@ -352,6 +364,7 @@ function Faq({ lang }: { lang: Lang }) {
     ["Kan den anden se, om jeg har læst en besked eller er online?", "Nej. Rolff har ingen læsekvitteringer, ingen online-status og ingen “skriver…”-indikator."],
     ["Hvad gør AI-tonetjekket?", "Før en besked sendes, vurderer en AI-tjeneste tonen. Bliver den afvist, leveres den ikke. Hvis der er et konkret, roligt omformuleringsforslag, vises det; ellers vises intet forslag. Beskeden og korte uddrag (højst 300 tegn) af op til 5 tidligere beskeder sendes til tjenesten. I testen: kun opdigtede beskeder."],
     ["Hvilke sprog kan jeg skrive på?", "Rolff finder selv ud af, hvilket sprog du skriver på. Den kan også håndtere, at du blander flere sprog i samme besked eller endda i samme sætning. Filteret er dog mest præcist, når du holder dig til ét sprog."],
+    ["Kan jeg låse Rolff med fingeraftryk eller kode?", "Ja. Under ⋮ → Lås Rolff kan du slå en lås til. Så låser du Rolff op med fingeraftryk, ansigt eller telefonens kode, når du åbner appen, og når den har været i baggrunden i den tid, du vælger (med det samme, 1 eller 5 minutter). Rolff gemmer hverken dit fingeraftryk eller dit ansigt – det er telefonen selv, der tjekker. Låsen gælder kun på den enhed, hvor du slår den til. Virker den ikke, kan du på låseskærmen vælge “Log ud og log ind igen” og bruge din e-mail og adgangskode. Låsen holder nysgerrige øjne ude, hvis nogen får fat i din oplåste telefon – den erstatter ikke telefonens egen skærmlås."],
     ["Kan jeg få notifikationer?", "Notifikationer er slået fra, indtil du selv slår dem til. Du kan vælge Ja eller Ikke nu på oversigten og ændre valget under ⋮ → Notifikationer. Notifikationen viser afsenderens navn (det du selv har kaldt personen, ellers personens e-mail), men aldrig beskedteksten. Når nogen accepterer din invitation, får du også besked. Du kan gøre en enkelt samtale lydløs i samtalens menu. Tilmeldingen fornyes automatisk, mens du bruger appen; har enheden ikke været brugt i 90 dage, skal du slå notifikationer til igen. På iPhone/iPad kræves iOS/iPadOS 16.4+ og hjemmeskærm-installation. Aktuelle modtagetider kontrolleres, når afsendelsen sættes i gang. En afsendelse, der allerede er sat i gang, kan stadig nå frem efter ændring af tider eller fravalg. Telefon og netværk kan forsinke eller undlade visning. Ingen garanti for præcist tidspunkt."],
     ["Hvad er modtagetider?", "I hver samtale kan du under ⋮ → Modtagetider vælge, hvornår på ugen nye beskeder i den samtale når frem til dig. Tiderne gælder kun den samtale. Beskeder uden for tiderne venter, til næste modtagetid – eller til du i samtalen trykker “Modtag beskeder nu”."],
     ["Hvordan kommer man ind i en samtale?", "Kun via invitation på e-mail. Når du inviterer til en ny samtale, oprettes den mellem jer to, og den inviterede ser kun beskeder fra efter, vedkommende er kommet med. Ekstra deltagere (fx advokat eller sagsbehandler) får først adgang, når alle i samtalen har godkendt, og de ser ingen beskeder fra før, de kom med."],
@@ -378,6 +391,7 @@ function Faq({ lang }: { lang: Lang }) {
     ["Can the other person see if I read a message or am online?", "No. Rolff has no read receipts, no online status and no typing indicator."],
     ["What does the AI tone check do?", "Before a message is sent, an AI service assesses the tone. If rejected, it is not delivered. If there is a concrete, calm rewrite, it is shown; otherwise no suggestion is shown. The message and short excerpts (max 300 characters) of up to 5 earlier messages are sent to the service. In the test: synthetic messages only."],
     ["Which languages can I write in?", "Rolff works out by itself which language you write in. It can also handle you mixing several languages in the same message or even the same sentence. The filter is most precise, though, when you stick to one language."],
+    ["Can I lock Rolff with a fingerprint or code?", "Yes. Under ⋮ → Lock Rolff you can turn on a lock. You then unlock Rolff with your fingerprint, face or the phone's code when you open the app, and when it has been in the background for the time you choose (straight away, 1 or 5 minutes). Rolff stores neither your fingerprint nor your face – the phone does the check itself. The lock only applies on the device where you turn it on. If it does not work, choose “Log out and log in again” on the lock screen and use your email and password. The lock keeps prying eyes out if someone gets hold of your unlocked phone – it does not replace the phone's own screen lock."],
     ["Can I get notifications?", "Notifications are off unless you turn them on. You can choose Yes or Not now on the overview and change this under ⋮ → Notifications. The notification shows the sender's name (the nickname you gave them, otherwise their email), but never the message text. When someone accepts your invitation, you are notified too. You can mute a single conversation in its menu. The registration is renewed automatically while you use the app; if the device has not been used for 90 days, turn notifications on again. iPhone/iPad requires iOS/iPadOS 16.4+ and a Home Screen installation. Current receive times are checked when dispatch is started. A dispatch already started may still arrive after changing times or opting out. Phone and network may delay or omit display. Exact timing is not guaranteed."],
     ["What are receive times?", "In each conversation you can choose, under ⋮ → Receive times, when during the week new messages in that conversation reach you. The times apply only to that conversation. Messages arriving outside your times wait until the next receive time – or until you tap “Receive messages now” in the conversation."],
     ["How do people join a conversation?", "Only by e-mail invitation. When you invite someone to a new conversation, it is created for the two of you, and the invitee only sees messages from after joining. Extra participants (e.g. a lawyer or caseworker) only get access when everyone in the conversation has approved, and they see no messages from before they joined."],
