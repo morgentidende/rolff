@@ -771,7 +771,7 @@ html.modal-open,html.modal-open body,:root:has(dialog[open]),:root:has(dialog[op
 .overlay,.overlay.confirm-overlay,.menu-scrim,.message-overlay{animation:rolff-fade-in var(--card-in-ms) ease-out both}
 .overlay .sheet,.overlay.top-overlay .sheet,.sheet.anchored-card,.overlay .confirm-card,.menu,.palette,.message-panel.placed-below,.message-panel.placed-above,dialog[open]{animation:rolff-card-in var(--card-in-ms) var(--card-ease-in) both}
 dialog[open]::backdrop{animation:rolff-fade-in var(--card-in-ms) ease-out both}
-.overlay.top-overlay .sheet,.overlay.top-overlay .confirm-card,.message-panel.placed-below{transform-origin:top center}
+.overlay.top-overlay .sheet,.overlay.top-overlay .confirm-card,.message-panel.placed-below,.contact-alias-dialog{transform-origin:top center}
 .menu,.sheet.anchored-card{transform-origin:top right}.message-panel.placed-above{transform-origin:bottom center}
 [data-ghost],[data-ghost] *{pointer-events:none!important}
 .overlay[data-ghost],.message-overlay[data-ghost],.menu-scrim[data-ghost]{animation:rolff-fade-out var(--card-out-ms) ease-in both!important}
