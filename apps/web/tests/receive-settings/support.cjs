@@ -23,6 +23,8 @@ async function waitUntil(fn, msg, tries = 80) {
 }
 async function waitSaved(w, before, msg = 'autosave should have run') {
     await waitUntil(() => (w.__receiveSaves ?? 0) > before, msg);
+    // The mock increments before React adopts the saved days; wait one frame for the UI.
+    await delay(25);
 }
 async function closeTimes(d) {
     const x = d.querySelector('.sheethead button[aria-label="Luk"], .sheethead button[aria-label="Close"]');

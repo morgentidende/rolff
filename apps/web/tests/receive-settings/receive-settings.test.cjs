@@ -106,7 +106,7 @@ test('overlapping ranges on the same day are merged automatically on autosave', 
     mon.querySelectorAll('select')[0].dispatchEvent(new w.Event('change', { bubbles: true }));
     await waitSaved(w, before, 'saved after auto-merge');
     assert.deepEqual(JSON.parse(JSON.stringify(w.__receiveLastSave.windows)), [{ weekday: 1, start_minute: 1020, end_minute: 1200 }, { weekday: 3, start_minute: 1080, end_minute: 1140 }]);
-    assert.equal(d.querySelectorAll('.dayrow')[0].querySelectorAll('.wrow').length, 1, 'Monday shows the merged range');
+    await waitUntil(() => d.querySelectorAll('.dayrow')[0].querySelectorAll('.wrow').length === 1, 'Monday shows the merged range');
   } finally { await fixture.close(); }
 });
 
