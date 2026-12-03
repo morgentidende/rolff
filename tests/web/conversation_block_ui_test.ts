@@ -56,6 +56,14 @@ Deno.test("Blokér samtale is only offered in a two-party conversation, and invi
   assert(app.includes("conv.members === 2"), "Blokér is gated on exactly two members");
   assert(app.includes("I en samtale med flere parter kan du ikke blokere hele samtalen."), "FAQ explains the group rule, da");
   assert(app.includes("In a conversation with more than two parties you cannot block the whole conversation."), "FAQ explains the group rule, en");
+  assert(app.includes("Den anden får kun at vide, at beskeden ikke kan sendes"), "FAQ uses singular other person, da");
+  assert(app.includes("The other person is only told the message cannot be sent"), "FAQ uses singular other person, en");
+  assert(app.includes("Den anden får ikke besked om, at du har blokeret."), "confirm card is singular, da");
+  assert(app.includes("The other person won't be told that you blocked them."), "confirm card is singular, en");
+  assert(!app.includes("De andre får ikke besked om det."), "old plural confirm copy is gone");
+  assert(!app.includes("They are not told."), "old plural confirm copy is gone (en)");
+  assert(!app.includes("De andre får kun at vide"), "old plural FAQ copy is gone");
+  assert(!app.includes("The others are only told"), "old plural FAQ copy is gone (en)");
   const sql = await Deno.readTextFile("supabase/migrations/20261203100000_block_only_direct_conversations.sql");
   assert(sql.includes("_raise_if_not_direct_conversation"), "block requires a direct conversation");
   assert(sql.includes("raise exception 'not_direct'"), "group block error");

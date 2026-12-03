@@ -57,7 +57,7 @@ test('Blokér samtale: in-app dialog (no window.confirm), ✕ keeps, Blokér blo
     assert.equal(d.querySelector('.menu'), null, 'menu closed first');
     let dlg = d.querySelector('[role=alertdialog]'); assert.ok(dlg); assert.equal(dlg.getAttribute('aria-modal'), 'true');
     assert.equal(dlg.querySelector('h2').textContent, 'Blokér samtalen?');
-    assert.match(dlg.textContent, /Ingen kan skrive her, før du afblokerer\. De andre får ikke besked om det\./);
+    assert.match(dlg.textContent, /Ingen kan skrive her, før du afblokerer\. Den anden får ikke besked om, at du har blokeret\./);
     const close = dlg.querySelector('button[aria-label="Luk"]'); assert.ok(close, '✕ close');
     assert.deepEqual([...dlg.querySelectorAll('button')].map(b => b.textContent), ['✕', 'Blokér']);
     assert.ok(![...dlg.querySelectorAll('button')].some(b => /^(Annuller|Cancel)$/.test(b.textContent.trim())));
