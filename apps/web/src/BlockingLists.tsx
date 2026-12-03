@@ -8,6 +8,7 @@ import { CardHeader } from "./CardHeader";
 import { blockingApi, sortBlockEntries, type BlockEntry, type BlockSort } from "./blockingListModel";
 import type { Lang } from "./i18n";
 import { useBackdropDismiss, useModalLayer } from "./modalLayer";
+import { onCardScroll } from "./cardScroll";
 
 function Modal({ title, lang, close, children }: { title: string; lang: Lang; close: ()=>void; children: ReactNode }) {
  const ref=useRef<HTMLDialogElement>(null);
@@ -15,7 +16,7 @@ function Modal({ title, lang, close, children }: { title: string; lang: Lang; cl
  useModalLayer(true, ref, { native: true });
  const backdrop = useBackdropDismiss(close, undefined, { outsideBox: true });
  useEffect(()=>{ const before=document.activeElement as HTMLElement|null; const d=ref.current;d?.showModal();return ()=>{d?.close();if(before?.isConnected)before.focus();};},[]);
- return <dialog className="blocking-dialog" ref={ref} aria-labelledby="blocking-dialog-title" onCancel={e=>{e.preventDefault();close();}} {...backdrop}><CardHeader title={title} titleId="blocking-dialog-title" lang={lang} onClose={close} />{children}</dialog>;
+ return <dialog className="blocking-dialog" ref={ref} aria-labelledby="blocking-dialog-title" onCancel={e=>{e.preventDefault();close();}} {...backdrop}><CardHeader title={title} titleId="blocking-dialog-title" lang={lang} onClose={close} /><div className="card-scroll" onScroll={onCardScroll}>{children}</div></dialog>;
 }
 export function InfoButton({ label, open }: { label: string; open: ()=>void }) {
  const timer=useRef<ReturnType<typeof setTimeout>|null>(null), start=useRef<{x:number;y:number}|null>(null), suppress=useRef(false);
