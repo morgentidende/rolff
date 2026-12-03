@@ -16,7 +16,7 @@ async function waitBlocked(waiter,holder){const until=Date.now()+3500;while(Date
 const reflected=p=>p.then(value=>({value}),error=>({error}));
 async function ok(p){const r=await p;if(r.error)throw r.error;return r.value;}
 async function release(c,u){return c.query('select _release_for($1,false) n',[u]);}
-async function seed(u){const conv=(await db.query('insert into conversations(created_by) values($1) returning id',[u])).rows[0].id;const m=(await db.query("insert into messages(conversation_id,sender_id,body,body_hash,idempotency_key) values($1,$2,'Fabricated delivery check','synthetic',gen_random_uuid()::text) returning id",[conv,u])).rows[0].id;await db.query('insert into message_deliveries(message_id,recipient_id) values($1,$2)',[m,u]);return m;}
+async function seed(u){const conv=(await db.query('insert into conversations(created_by) values($1) returning id',[u])).rows[0].id;await db.query("insert into memberships(conversation_id,user_id,role) values($1,$2,'parent'),($1,$3,'parent')",[conv,u,u===U?V:U]);const m=(await db.query("insert into messages(conversation_id,sender_id,body,body_hash,idempotency_key) values($1,$2,'Fabricated delivery check','synthetic',gen_random_uuid()::text) returning id",[conv,u])).rows[0].id;await db.query('insert into message_deliveries(message_id,recipient_id) values($1,$2)',[m,u]);return m;}
 let passed=0;
 async function test(name,fn){await fn();passed++;console.log('ok',name);}
 try{
