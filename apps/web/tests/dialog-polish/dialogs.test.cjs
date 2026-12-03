@@ -29,7 +29,7 @@ test('Kaldenavn: no autofill of own emails, neutral placeholder, Gem plus ✕ cl
   } finally { await fx.close(); }
 });
 
-test('Beskedfrekvens: one-line name + role line, compact Indstillinger, separated outlined Forlad with in-app confirm', { timeout: 8000 }, async () => {
+test('Beskedfrekvens: one-line name + role line, compact Indstillinger, no Forlad on the card', { timeout: 8000 }, async () => {
   const fx = await env(false); const { w, d } = fx;
   try {
     await click(d.querySelector('.convbtn')); await delay(40);
@@ -40,11 +40,8 @@ test('Beskedfrekvens: one-line name + role line, compact Indstillinger, separate
     const set = rows[1].querySelector('button.member-settings');
     assert.equal(set.textContent.trim(), 'Indstillinger'); assert.equal(set.getAttribute('aria-label'), 'Indstillinger for Testkontakt');
     assert.ok(!d.body.textContent.includes('Indstillinger for denne person'));
-    const leave = d.querySelector('.member-leave button'); assert.ok(leave.classList.contains('danger-outline')); assert.equal(leave.textContent, 'Forlad samtalen');
-    assert.ok(d.querySelector('.member-note').compareDocumentPosition(leave) & 4, 'leave sits below the help text, in its own block');
-    await click(leave); await delay(20);
-    assert.ok(d.querySelector('.confirm-card'), 'in-app confirm before leaving');
-    assert.ok(!w.QA.calls.some(c => c.name === 'leave_conversation'), 'nothing happens before confirming');
+    assert.equal(d.querySelector('.member-leave'), null, 'leave is not on this card');
+    assert.ok(![...d.querySelectorAll('.sheet button')].some(b => b.textContent.trim() === 'Forlad samtalen'));
   } finally { await fx.close(); }
 });
 
