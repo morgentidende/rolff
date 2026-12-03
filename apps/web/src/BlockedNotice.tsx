@@ -9,11 +9,11 @@ export type { HouseKind };
 /** Server-sent kind of a house-rule block (swear words / exclamation marks); anything else -> undefined (= conflict-type block). */
 export function cleanHouse(raw: unknown): HouseKind | undefined { return raw === "profanity" || raw === "exclamation" || raw === "both" ? raw : undefined; }
 
-type Props = { lang: Lang; reason?: string; house?: HouseKind; explanation?: string; spans: string[]; blockedText: string; suggestion: string; onUse: () => void; onClose: () => void };
+type Props = { lang: Lang; reason?: string; house?: HouseKind; explanation?: string; spans: string[]; blockedText: string; suggestion: string; onUse: () => void; onClose: () => void; onReport?: () => void };
 
 /** "Ikke sendt" box: title + close, one short reason (word + why, never the "et ord i beskeden" stand-in),
  *  the marked text, and a suggestion row with a "Brug forslag" button when there is a sendable rewrite. */
-export function BlockedNotice({ lang, reason, house, explanation: given, spans, blockedText, suggestion, onUse, onClose }: Props) {
+export function BlockedNotice({ lang, reason, house, explanation: given, spans, blockedText, suggestion, onUse, onClose, onReport }: Props) {
   const t = strings[lang], da = lang === "da";
   const explanation = blockedNoticeText({ lang, media: "message", house, reason, spans, suggestion, explanation: given, includeTry: false });
   const [open, setOpen] = useState(false), [clamped, setClamped] = useState(false);
@@ -47,6 +47,7 @@ export function BlockedNotice({ lang, reason, house, explanation: given, spans, 
           <button type="button" className="blockbox-use" onClick={onUse}>{t.useSuggestion}</button>
         </div>
       ) : null}
+      {onReport && <button type="button" className="blockbox-report" onClick={onReport}>{da ? "Send til Rolff-teamet" : "Send to the Rolff team"}</button>}
     </div>
   );
 }

@@ -118,6 +118,8 @@ function rpc(name: string, args: any) {
         data = qa?.invites ?? [];
     if (name === 'my_pending_count')
         data = 0;
+    if (name === 'submit_message_report')
+        data = '60000000-0000-4000-8000-000000000099';
     if (name === 'list_conversation_members')
         data = [{ user_id: uid, label: 'Testperson', role: 'parent', me: true }, { user_id: other, label: 'Testkontakt', role: 'parent', me: false }];
     if (name === 'set_invitation_alias' && (globalThis as any).__QA_ALIAS_ERROR) {
