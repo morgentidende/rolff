@@ -346,6 +346,7 @@ test('a change is debounced and not saved immediately', { timeout: 10000 }, asyn
   const { d, w } = fixture;
   try {
     await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
+    await zoneEl(d);
     const before = w.__receiveSaves ?? 0;
     await pickZone(d, 'UTC');
     await delay(Math.max(200, AUTOSAVE_MS - 350));
@@ -360,6 +361,7 @@ test('closing the card flushes a pending save at once and shows the saved pill',
   const { d, w } = fixture;
   try {
     await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
+    await zoneEl(d);
     const before = w.__receiveSaves ?? 0;
     await pickZone(d, 'UTC');
     await closeTimes(d);
