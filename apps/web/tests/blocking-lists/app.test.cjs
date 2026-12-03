@@ -47,7 +47,7 @@ test('Sheet polish CSS: full-colour add buttons, no filled ack box, quiet grey r
  const fs=require('node:fs'),css=fs.readFileSync(require('node:path').join(__dirname,'../../src/blockingLists.css'),'utf8');
  assert.match(css,/button\[aria-disabled=true\]\{opacity:1;background:var\(--accent\)/);
  assert.match(css,/\.blocking-lists \.blocking-ack\.needs-attention,\s*\[data-theme=dark\] \.blocking-lists \.blocking-ack\.needs-attention\{background:transparent;box-shadow:none\}/);
- assert.match(css,/\.blocking-ack\.needs-attention input\.check\{border-color:#b42318/);
+ assert.match(css,/\.blocking-ack\.needs-attention input\.check\{border-color:var\(--danger\)/);
  assert.match(css,/button\.blocking-reset\{[^}]*color:var\(--muted\)/);
  assert.match(css,/\.blocking-lead,\.blocking-help,\.blocking-empty\{font-size:var\(--type-helper-size\)/);
 

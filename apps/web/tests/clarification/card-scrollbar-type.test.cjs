@@ -33,6 +33,11 @@ test('card titles, helpers, labels, counters and buttons use the shared tokens',
   assert.doesNotMatch(css, /\.rm-sub\{[^}]*font-size:1[234](\.\d)?px/);
   assert.doesNotMatch(css, /\.sa-hint\{[^}]*font-size:12px/);
   assert.doesNotMatch(css, /\.field-hint\{[^}]*font-size:13\.5px/);
+  assert.match(css, /\.plans \.plan h3\{[^}]*font-size:var\(--type-section-size\)/);
+  assert.match(css, /\.times-enable/);
+  assert.match(css, /\.tz-option-row\{[^}]*min-height:44px/);
+  assert.match(css, /\.tz-option-row\.is-selected\{background:color-mix\(in srgb,var\(--accent\)/);
+  assert.match(css, /--danger:#b42318/);
 });
 
 test('sheets and dialogs scroll an inner container; the shell keeps overflow hidden and the radius', () => {

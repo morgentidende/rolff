@@ -30,8 +30,8 @@
 /* Keep the short hint under the checkbox; only a subtle outline on the box itself, no filled red row. */
 .blocking-lists .blocking-ack.needs-attention,
 [data-theme=dark] .blocking-lists .blocking-ack.needs-attention{background:transparent;box-shadow:none}
-.blocking-ack.needs-attention input.check{border-color:#b42318;box-shadow:0 0 0 1px color-mix(in srgb,#b42318 45%,transparent)}
-[data-theme=dark] .blocking-ack.needs-attention input.check{border-color:#ffb4ab;box-shadow:0 0 0 1px color-mix(in srgb,#ffb4ab 50%,transparent)}
+.blocking-ack.needs-attention input.check{border-color:var(--danger);box-shadow:0 0 0 1px color-mix(in srgb,var(--danger) 45%,transparent)}
+[data-theme=dark] .blocking-ack.needs-attention input.check{border-color:var(--danger-on-dark);box-shadow:0 0 0 1px color-mix(in srgb,var(--danger-on-dark) 50%,transparent)}
 .blocking-help{margin:4px 0 0}
 .blocking-foot{margin-top:4px;display:flex;justify-content:flex-start}
 button.blocking-reset{background:transparent;border:0;color:var(--muted);font-size:var(--type-helper-size);font-weight:600;min-height:44px;padding:8px 2px;border-radius:8px}
