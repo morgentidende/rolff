@@ -27,7 +27,7 @@ import { activeMute, muteMenuLabel, muteUntilText, type MuteDuration, type MuteR
 import { onDeepLink } from "./native/deepLinks";
 import { isNative } from "./native/platform";
 import { afterSettle } from "./viewportSettle";
-import { useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { cardOverlayProps, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
 import { isContactPickInFlight } from "./native/contactPicker";
 import { playPage, preparePage, whenPageSettled, type PendingPage } from "./pageTransition";
 import { fetchCard, peekCard, prefetchCard, setCardCacheOwner } from "./cardCache";
@@ -306,27 +306,30 @@ function SheetView({ title, close, lang, children, anchor }: { title: string; cl
     if (!isContactPickInFlight()) return false;
     return true;
   });
-  // Inside a conversation every card hangs directly under the chat header (see useUnderChatHeader).
+  // Full cards sit at the top (under the chat header in a conversation, or FRONT_CARD_TOP
+  // on the front page). Icon-anchored dropdowns on the front page stay under their icon.
   const underHeader = useUnderChatHeader();
-  const top = underHeader !== null;
+  const inChat = underHeader !== null;
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   // Anchored variant: a dropdown card right under its top-bar icon, kept inside
   // the visible viewport (visualViewport shrinks when the mobile keyboard opens).
-  const { pos } = useAnchoredPlacement(!!anchor && !top, () => {
+  const { pos } = useAnchoredPlacement(!!anchor && !inChat, () => {
     const r = rectOf(anchor?.current);
     if (r && r.right > r.left) return r;
     const v = visibleViewport(); return { top: v.top + 48, bottom: v.top + 48, left: v.left + v.width - 12, right: v.left + v.width - 12 };
   }, ref, { align: "end", flip: false, gap: 6, margin: 12, minVisible: 120 });
   useEffect(() => {
     const v = window.visualViewport;
-    if (!v || !(anchor || top)) return;
+    if (!v || !(anchor || inChat)) return;
     const keep = () => { const a = document.activeElement as HTMLElement | null; if (a && a !== ref.current && ref.current?.contains(a)) requestAnimationFrame(() => a.scrollIntoView?.({ block: "nearest" })); };
     v.addEventListener("resize", keep); return () => v.removeEventListener("resize", keep);
-  }, [anchor, top]);
-  const style: React.CSSProperties | undefined = !anchor || top ? undefined : pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { top: 0, left: 0, visibility: "hidden" };
+  }, [anchor, inChat]);
+  const anchored = !!anchor && !inChat;
+  const style: React.CSSProperties | undefined = !anchored ? undefined : pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { top: 0, left: 0, visibility: "hidden" };
+  const overlay = anchored ? { className: "overlay anchored-overlay" as const, style: undefined } : cardOverlayProps(underHeader);
   return (
-    <div className={top ? "overlay top-overlay" : anchor ? "overlay anchored-overlay" : "overlay"} ref={layer} style={top ? { paddingTop: underHeader } : undefined} {...backdrop}>
-      <div className={anchor && !top ? "sheet anchored-card" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={style} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}>
+    <div className={overlay.className} ref={layer} style={overlay.style} {...backdrop}>
+      <div className={anchored ? "sheet anchored-card" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={style} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}>
         <div className="sheethead"><h2>{title}</h2><button type="button" className="icon" aria-label={lang === "da" ? "Luk" : "Close"} onClick={close}>✕</button></div>
         {children}
       </div>

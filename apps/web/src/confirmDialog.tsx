@@ -2,7 +2,7 @@ import type React from "react";
 import { useEffect, useRef, useState } from "react";
 import { useBackLayer } from "./backNavigation";
 import { CardHeader, closeLabel } from "./CardHeader";
-import { useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { cardOverlayProps, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
 
 // In-app replacement for window.confirm: Rolff-styled, aria-modal, focus-trapped,
 // Esc / Android back / ✕ = cancel. Promise-based so callers read like confirm().
@@ -52,7 +52,7 @@ function ConfirmView({ req, done }: { req: Req; done: (ok: ConfirmChoice) => voi
     e.preventDefault(); f[next].focus();
   };
   return (
-    <div className={underHeader !== null ? "overlay confirm-overlay top-overlay" : "overlay confirm-overlay"} ref={layer} style={underHeader !== null ? { paddingTop: underHeader } : undefined} {...backdrop}>
+    <div {...cardOverlayProps(underHeader, "confirm")} ref={layer} {...backdrop}>
       <div className="confirm-card" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby={req.body && req.points?.length ? "confirm-body confirm-points" : req.body ? "confirm-body" : req.points?.length ? "confirm-points" : undefined} ref={box} onKeyDown={trap}>
         <CardHeader title={req.title} titleId="confirm-title" onClose={() => done(false)} />
         {req.body && <p id="confirm-body">{req.body}</p>}

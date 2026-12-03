@@ -134,3 +134,27 @@ test('accepted conversation: contact nickname still works through the ordinary c
     assert.equal(d.querySelector('.convname').textContent, 'Kontakt');
     await e.close();
 });
+
+test('front page: the pending-invite menu and the nickname card sit at the top, like other full cards', async () => {
+    const e = await env(false, false, pending()); const { w, d } = e;
+    await longPress(w, d);
+    const menu = d.querySelector('dialog[open].pending-invite-menu');
+    assert.ok(menu, 'menu');
+    assert.equal(menu.style.top, '56px', 'same front-page top as .overlay.top-overlay');
+    assert.equal(menu.style.bottom, 'auto', 'not a bottom sheet');
+    assert.ok(menu.querySelector('button[aria-label="Luk"]'), 'X-only close');
+    await click(button(d, 'Ændr kaldenavn')); await delay(40);
+    const nick = d.querySelector('dialog[open].contact-alias-dialog');
+    assert.ok(nick && !nick.classList.contains('pending-invite-menu'));
+    assert.equal(nick.style.top, '56px');
+    assert.equal(nick.style.bottom, 'auto');
+    await click(nick.querySelector('button[aria-label="Luk"]')); await delay(40);
+    await click(d.querySelector('button.invite-btn:not(.webapp-btn)')); await delay(60);
+    const invite = d.querySelector('.sheet');
+    assert.ok(invite, 'Invitér til Rolff');
+    // The invite card is an icon-anchored dropdown, so it also sits near the top (not at the bottom).
+    const ir = invite.getBoundingClientRect();
+    assert.ok(ir.top < 120 && ir.top >= 0, 'invite card is near the top, got top=' + ir.top);
+    assert.ok(ir.bottom < 700, 'invite card is not docked at the bottom, got bottom=' + ir.bottom);
+    await e.close();
+});
