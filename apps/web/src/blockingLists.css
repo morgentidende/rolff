@@ -1,15 +1,13 @@
 /* Blokeringer: three calm cards (words, topics, attachments). The sheet title stays primary; card headings are secondary. */
-.blocking-lists{min-width:0;display:flex;flex-direction:column;gap:14px;margin-top:6px}
-.blocking-card{border:1px solid var(--border);border-radius:14px;padding:12px 14px 14px;background:color-mix(in srgb,var(--bg) 45%,var(--card));min-width:0}
-.blocking-heading{display:flex;align-items:center;gap:2px;min-height:44px}
+.blocking-lists{min-width:0;display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.blocking-card{border:1px solid var(--border);border-radius:14px;padding:10px 14px 10px;background:color-mix(in srgb,var(--bg) 45%,var(--card));min-width:0}
+.blocking-heading{display:flex;align-items:center;gap:8px;min-height:0}
 .blocking-heading h3{margin:0;font-size:16px;font-weight:650;line-height:1.3}
-.blocking-info{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;background:transparent;color:var(--muted);border:0;font-size:17px;padding:8px;touch-action:manipulation;border-radius:50%}
-.blocking-info:hover{color:var(--text)}
 .blocking-sort{margin:0 0 0 auto;flex:none}
 .blocking-sort select{width:auto;min-height:36px;padding:4px 44px 4px 10px;font-size:14px;border-radius:999px;color:var(--muted);background-position:right 14px center}
 .blocking-lead,.blocking-help,.blocking-empty{font-size:13.5px;line-height:1.4;color:var(--muted)}
-.blocking-lead{margin:0 0 10px}
-.blocking-empty{margin:4px 0 6px;font-style:italic}
+.blocking-lead{margin:2px 0 6px}
+.blocking-empty{margin:0 0 4px;font-style:italic}
 .blocking-entries{list-style:none;margin:0 0 4px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .blocking-entries li{display:inline-flex;align-items:center;max-width:100%;min-height:36px;padding:0 0 0 12px;border-radius:999px;background:color-mix(in srgb,var(--accent) 13%,var(--card));border:1px solid color-mix(in srgb,var(--accent) 28%,transparent)}
 .blocking-entries span{min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.3;padding:6px 0}
@@ -18,22 +16,23 @@
 .blocking-trash::after{content:"";position:absolute;inset:-4px}
 .blocking-trash:hover{color:var(--text);background:color-mix(in srgb,var(--text) 8%,transparent)}
 .blocking-trash svg{width:16px;height:16px}
-.blocking-add{margin-top:12px}
+.blocking-add{margin-top:8px}
 .blocking-add > label{margin:0 0 4px}
 .blocking-add-row{display:flex;gap:8px;align-items:stretch;min-width:0}
 .blocking-add-row input{flex:1;min-width:0;width:auto}
-.blocking-add-row input,.blocking-add-row button{min-height:44px}
-.blocking-add-row button{flex:none;white-space:nowrap;padding:8px 16px}
+.blocking-add-row input,.blocking-add-row button{height:44px;min-height:44px;box-sizing:border-box}
+.blocking-add-row button{flex:none;width:5.6em;min-width:5.6em;white-space:nowrap;padding:0 12px}
 /* Add stays full primary colour even when the form is incomplete; a tap explains what is missing. */
 .blocking-add-row button[aria-disabled=true]{opacity:1;background:var(--accent);color:var(--accent-text);border-color:var(--accent)}
-.blocking-ack{margin:8px 0 0;font-size:14px;line-height:1.4;color:var(--text);padding:4px 0}
+.blocking-ack{align-items:flex-start;gap:8px;margin:6px 0 0;font-size:14px;line-height:1.4;color:var(--text);padding:2px 0;min-height:44px}
+.blocking-ack input.check{margin-top:1px}
 .blocking-ack span,.check-row.blocking-ack span{color:var(--muted);font-size:14px;line-height:1.4}
 /* Keep the short hint under the checkbox; only a subtle outline on the box itself, no filled red row. */
 .blocking-lists .blocking-ack.needs-attention,
 [data-theme=dark] .blocking-lists .blocking-ack.needs-attention{background:transparent;box-shadow:none}
 .blocking-ack.needs-attention input.check{border-color:#b42318;box-shadow:0 0 0 1px color-mix(in srgb,#b42318 45%,transparent)}
 [data-theme=dark] .blocking-ack.needs-attention input.check{border-color:#ffb4ab;box-shadow:0 0 0 1px color-mix(in srgb,#ffb4ab 50%,transparent)}
-.blocking-help{margin:6px 0 0}
+.blocking-help{margin:4px 0 0}
 .blocking-foot{margin-top:4px;display:flex;justify-content:flex-start}
 button.blocking-reset{background:transparent;border:0;color:var(--muted);font-size:13px;font-weight:500;min-height:44px;padding:8px 2px;border-radius:8px}
 button.blocking-reset:hover{background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text)}
