@@ -1,11 +1,10 @@
 const assert = (value: boolean, label: string) => { if (!value) throw new Error(label); };
-Deno.test("Real composer has paperclip/camera and a right-hand send plane", async () => {
+Deno.test("Real composer has a paperclip and a right-hand send plane, and no camera", async () => {
  const s=await Deno.readTextFile("apps/web/src/ComposerInput.tsx");
- assert(s.indexOf('choose("file")') < s.indexOf('<textarea'),"paperclip is before textarea");
- assert(s.indexOf('choose("camera")') > s.indexOf('<textarea') && s.indexOf('choose("camera")') < s.indexOf('composer-send'),"camera follows text inside writing surface, before send plane");
+ assert(s.indexOf("chooseFile") < s.indexOf("<textarea"),"paperclip is before textarea");
+ assert(!s.includes('choose("camera")') && !s.includes("showCamera") && !s.includes('capture='),"no in-app camera control or capture input");
  assert(s.includes("composer-entry") && s.includes("composer-entry-row"),"text and attachment icons share one writing surface");
  assert(s.indexOf('composer-send') > s.indexOf('<textarea'),"plane is to right of textarea");
- assert(s.includes('capture="environment"'),"mobile camera capture");
  assert(s.indexOf('if (plan !== "text_attachments")') < s.indexOf('input.click()'),"upgrade before picker");
  assert(!s.includes('getUserMedia'),"no proactive webcam permission");
 });

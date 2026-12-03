@@ -24,8 +24,9 @@ test('da: uncertain shows the fixed Rolff text, highlights the span and offers B
   const f = await env(); const { d } = f; try {
     const box = await send(f, { ...RES, explanation: DA });
     assert.ok(box); assert.equal(box.querySelector('.blockbox-head strong').textContent, 'Ikke sendt');
-    const reason = box.querySelector('.blockbox-reason'); assert.equal(reason.textContent, `Beskeden blev ikke sendt. ${DA}`);
+    const reason = box.querySelector('.blockbox-reason'); assert.equal(reason.textContent, 'Beskeden blev ikke sendt, fordi Rolff er i tvivl om, hvordan den vil blive opfattet: “skodbøger”.');
     assert.ok(!reason.textContent.includes('Ret den og prøv igen'));
+    assert.ok(!reason.textContent.includes('et ord i beskeden'));
     assert.equal(box.querySelector('.blockbox-flag mark').textContent, 'skodbøger');
     assert.equal(box.querySelector('.blockbox-quote').textContent, 'Hvorfor tog du ikke bøgerne med?');
     const use = box.querySelector('.blockbox-use'); assert.equal(use.textContent, 'Brug forslag');
@@ -38,7 +39,7 @@ test('da: the client shows the fixed Rolff text when the server explanation is m
   for (const explanation of [undefined]) {
     const f = await env(); try {
       const r = { ...RES }; if (explanation) r.explanation = explanation;
-      const box = await send(f, r); assert.equal(box.querySelector('.blockbox-reason').textContent, `Beskeden blev ikke sendt. ${DA}`);
+      const box = await send(f, r); assert.equal(box.querySelector('.blockbox-reason').textContent, 'Beskeden blev ikke sendt, fordi Rolff er i tvivl om, hvordan den vil blive opfattet: “skodbøger”.');
     } finally { await f.close(); }
   }
 });
@@ -46,7 +47,7 @@ test('da: the client shows the fixed Rolff text when the server explanation is m
 test('da: no span/suggestion from the model -> still blocked with the Rolff text, no highlight, no button, no guidance', async () => {
   const f = await env(); try {
     const box = await send(f, { status: 'blocked', reason_code: 'uncertain', spans: [], suggestion: '', explanation: DA });
-    assert.ok(box); assert.match(box.textContent, /Rolff er lidt i tvivl/);
+    assert.ok(box); assert.match(box.textContent, /Rolff er i tvivl om, hvordan den vil blive opfattet/);
     assert.equal(box.querySelector('.blockbox-flag'), null); assert.equal(box.querySelector('.blockbox-use'), null); assert.equal(box.querySelector('.blockbox-guide'), null);
   } finally { await f.close(); }
 });
@@ -56,24 +57,25 @@ test('en: uncertain shows the English Rolff text with highlight and Use suggesti
     await setEnglish(d);
     const box = await send(f, { ...RES, explanation: EN }, true);
     assert.ok(box); assert.equal(box.querySelector('.blockbox-head strong').textContent, 'Not sent');
-    assert.equal(box.querySelector('.blockbox-reason').textContent, `The message was not sent. ${EN}`);
+    assert.equal(box.querySelector('.blockbox-reason').textContent, 'The message was not sent because Rolff is unsure how it will come across: “skodbøger”.');
     assert.equal(box.querySelector('.blockbox-flag mark').textContent, 'skodbøger');
     assert.ok(box.querySelector('.blockbox-use')); assert.ok(noPronoun(box.textContent), box.textContent);
   } finally { await f.close(); }
 });
 
-test('other reasons are unchanged (explanation + retry line)', async () => {
+test('other reasons use the same short structured sentence', async () => {
   const f = await env(); try {
     const box = await send(f, { status: 'blocked', reason_code: 'personal_attack', spans: [], suggestion: '', explanation: 'Tonen kan virke hård.' });
-    assert.equal(box.querySelector('.blockbox-reason').textContent, 'Beskeden blev ikke sendt. Tonen kan virke hård. Ret den og prøv igen.');
+    assert.equal(box.querySelector('.blockbox-reason').textContent, 'Beskeden blev ikke sendt, fordi den indeholder et personangreb.');
     assert.equal(box.querySelector('.blockbox-guide'), null); assert.ok(!/Vejledning/.test(box.textContent));
   } finally { await f.close(); }
 });
 
-test('da: a detailed uncertain explanation (words + role of the earlier conversation) is shown, with the retry line', async () => {
+test('da: a detailed uncertain model explanation is not shown; the short structured reason is used', async () => {
   const f = await env(); try {
     const DET = 'Rolff er i tvivl om „skodbøger“. Beskeden kan læses som et svar på en tidligere besked om bøger.';
     const box = await send(f, { ...RES, explanation: DET });
-    assert.equal(box.querySelector('.blockbox-reason').textContent, `Beskeden blev ikke sendt. ${DET} Ret den og prøv igen.`);
+    assert.equal(box.querySelector('.blockbox-reason').textContent, 'Beskeden blev ikke sendt, fordi Rolff er i tvivl om, hvordan den vil blive opfattet: “skodbøger”.');
+    assert.ok(!box.textContent.includes('Ret den og prøv igen'));
   } finally { await f.close(); }
 });

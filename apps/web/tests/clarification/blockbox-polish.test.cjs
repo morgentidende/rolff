@@ -28,7 +28,7 @@ test('da swear word: short reason in full, marked word, Forslag + Brug forslag p
     const box = await send(f, msg, { status: 'blocked', reason_code: 'other_harmful', spans: ['lort'], suggestion: 'Sikke noget at fyre af', explanation: SWEAR_DA, house: 'profanity' });
     assert.ok(box); assert.ok(box.classList.contains('blockbox-house'));
     assert.equal(box.querySelector('.blockbox-head strong').textContent, 'Ikke sendt');
-    assert.equal(reasonText(box), `Beskeden blev ikke sendt. ${SWEAR_DA}`);
+    assert.equal(reasonText(box), 'Beskeden blev ikke sendt, fordi den indeholder et bandeord: “lort”.');
     assert.ok(box.querySelector('.blockbox-reason').classList.contains('open'), 'not clamped');
     assert.equal(box.querySelector('.blockbox-more'), null); assert.equal(box.querySelector('.blockbox-guide'), null);
     assert.equal(box.querySelector('.blockbox-flag-k').textContent, 'Markeret:');
@@ -48,7 +48,7 @@ test('da swear word: short reason in full, marked word, Forslag + Brug forslag p
 test('da exclamation mark: short reason, suggestion row, no guidance', async () => {
   const f = await env(); try {
     const box = await send(f, 'Det har jeg sagt!', { status: 'blocked', reason_code: 'other_harmful', spans: ['!'], suggestion: 'Det har jeg sagt.', explanation: EXCL_DA, house: 'exclamation' });
-    assert.equal(reasonText(box), `Beskeden blev ikke sendt. ${EXCL_DA}`);
+    assert.equal(reasonText(box), 'Beskeden blev ikke sendt, fordi den indeholder udråbstegn: “!”.');
     assert.equal(box.querySelector('.blockbox-flag mark').textContent, '!');
     assert.equal(box.querySelector('.blockbox-quote').textContent, 'Det har jeg sagt.'); assert.equal(box.querySelector('.blockbox-use').textContent, 'Brug forslag');
     assert.equal(box.querySelector('.blockbox-guide'), null); assert.equal(box.querySelector('.blockbox-more'), null);
@@ -83,26 +83,13 @@ test('an unknown "house" value is ignored (treated as a conflict-type block)', a
   } finally { await f.close(); }
 });
 
-function fakeLayout(w, clamped) {
-  Object.defineProperty(w.HTMLElement.prototype, 'scrollHeight', { configurable: true, get() { return this.classList?.contains('blockbox-reason') && !this.classList.contains('open') && clamped ? 80 : 20; } });
-  Object.defineProperty(w.HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return 20; } });
-}
-test('"Mere" appears only when a long model explanation is really clamped, and expands it', async () => {
-  const f = await env(); const { w } = f; try {
-    fakeLayout(w, true);
+test('short structured reasons and house-rule blocks do not offer "Mere"', async () => {
+  const f = await env(); try {
     const box = await send(f, 'Opdigtet blokeret testbesked.', { status: 'blocked', reason_code: 'controlling_demand', spans: [], suggestion: 'Opdigtet venligt forslag.', explanation: LONG });
-    const more = box.querySelector('.blockbox-more'); assert.ok(more); assert.equal(more.textContent, 'Mere'); assert.equal(more.getAttribute('aria-expanded'), 'false');
-    await click(more); assert.equal(more.getAttribute('aria-expanded'), 'true'); assert.ok(box.querySelector('.blockbox-reason.open'));
-  } finally { await f.close(); }
-});
-test('no "Mere" for a short reason even with a suggestion, and never for house-rule blocks (even if they would clamp)', async () => {
-  const f = await env(); const { w } = f; try {
-    fakeLayout(w, false);
-    const box = await send(f, 'Opdigtet blokeret testbesked.', { status: 'blocked', reason_code: 'controlling_demand', spans: [], suggestion: 'Opdigtet venligt forslag.', explanation: 'Tonen kan virke hård.' });
+    assert.equal(reasonText(box), 'Beskeden blev ikke sendt, fordi den kan unødigt provokere til vrede.');
     assert.equal(box.querySelector('.blockbox-more'), null);
   } finally { await f.close(); }
   const g = await env(); try {
-    fakeLayout(g.w, true);
     const box = await send(g, 'Sikke noget lort at fyre af', { status: 'blocked', reason_code: 'other_harmful', spans: ['lort'], suggestion: 'Sikke noget at fyre af', explanation: SWEAR_DA, house: 'profanity' });
     assert.equal(box.querySelector('.blockbox-more'), null); assert.ok(box.querySelector('.blockbox-reason').classList.contains('open'));
   } finally { await g.close(); }
@@ -116,7 +103,9 @@ for (const [name, text, res, reason] of [
     await setEnglish(d);
     const box = await send(f, text, { status: 'blocked', reason_code: 'other_harmful', ...res }, true);
     assert.equal(box.querySelector('.blockbox-head strong').textContent, 'Not sent');
-    assert.equal(reasonText(box), `The message was not sent. ${reason}`);
+    assert.equal(reasonText(box), name === 'swear word'
+      ? 'The message was not sent because it contains a swear word: “shit”.'
+      : 'The message was not sent because it contains exclamation marks: “!”.');
     assert.equal(box.querySelector('.blockbox-flag-k').textContent, 'Flagged:');
     assert.equal(box.querySelector('.blockbox-sugg-k').textContent, 'Suggestion');
     assert.equal(box.querySelector('.blockbox-use').textContent, 'Use suggestion');

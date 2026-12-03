@@ -23,7 +23,7 @@ Deno.test("slet-konto.html and the policy date match the new default", () => {
   assertStringIncludes(gone, "som standard gemmes beskederne, indtil du selv sletter dem");
   assertStringIncludes(gone, "by default, messages are kept until you delete them");
   assert(!/vælge 1 år, 5 år eller ubegrænset|choose 1 year, 5 years or unlimited/.test(gone));
-  assertStringIncludes(policy, "Sidst opdateret: 28. november 2026.");
+  assertStringIncludes(policy, "Sidst opdateret: 3. december 2026.");
 });
 
 Deno.test("sweep function: warning step runs after retention_sweep, uses the same allow-list rule as account mail, never blocks the sweep", async () => {

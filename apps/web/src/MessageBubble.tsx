@@ -13,6 +13,7 @@ const icons = {
   resume: <path d="M7 4.5v15l12-7.5Z" />,
   trash: <><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 14h10l1-14" /></>,
   block: <><circle cx="12" cy="12" r="9" /><path d="M7.2 7.2l9.6 9.6" /></>,
+  report: <><path d="M4 21V4" /><path d="M4 4h12l-2 4 2 4H4" /></>,
 };
 
 export type Message = { id: string; sender_id: string | null; sender_name: string | null; sender_email?: string | null; body: string; created_at: string; mine: boolean; att_mime?: string | null; att_name?: string | null; att_alt?: string | null; att_pages?: number | null; reply_to_id?: string | null; reply_body?: string | null; has_reply?: boolean; deliver_after?: string | null; held?: boolean; thumb_count?: number; i_thumbed?: boolean };
@@ -47,7 +48,7 @@ function capturedPrefill(body: string): string {
   if ([...compact].length < 2) return "";
   return [...compact].slice(0, 240).join("");
 }
-export function MessageBubble({ m, lang, children, onReply, canReply = true, onThumb, canReact = true, hit = false, index, tailed = false, flash = false, pendingSec = null, onEdit, onDelete, onResume, onBlock }: { m: Message; lang: string; children?: React.ReactNode; onReply: (m: Message) => void; canReply?: boolean; onThumb?: (m: Message) => void; canReact?: boolean; hit?: boolean; index?: number; tailed?: boolean; flash?: boolean; pendingSec?: number | null; onEdit?: (m: Message) => void; onDelete?: (m: Message) => void; onResume?: (m: Message) => void; onBlock?: (prefill: string) => void }) {
+export function MessageBubble({ m, lang, children, onReply, canReply = true, onThumb, canReact = true, hit = false, index, tailed = false, flash = false, pendingSec = null, onEdit, onDelete, onResume, onBlock, onReport }: { m: Message; lang: string; children?: React.ReactNode; onReply: (m: Message) => void; canReply?: boolean; onThumb?: (m: Message) => void; canReact?: boolean; hit?: boolean; index?: number; tailed?: boolean; flash?: boolean; pendingSec?: number | null; onEdit?: (m: Message) => void; onDelete?: (m: Message) => void; onResume?: (m: Message) => void; onBlock?: (prefill: string) => void; onReport?: (m: Message) => void }) {
   // held = the sender tapped Ret: the server keeps the message back (no countdown) until it is saved, resumed or deleted.
   const held = m.mine && !!m.held;
   const pending = m.mine && (held || (pendingSec != null && pendingSec > 0));
@@ -205,6 +206,7 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
           <button type="button" role="menuitem" disabled={!canReply || pending} onClick={guarded(() => { close(); onReply(m); })}><ActionIcon d={icons.reply} /><span>{da ? "Besvar" : "Reply"}</span></button>
           <button type="button" role="menuitem" onClick={guarded(copy)}><ActionIcon d={icons.copy} /><span>{da ? "Kopiér" : "Copy"}</span></button>
           {!pending && !m.mine && onBlock && <button type="button" role="menuitem" onClick={guarded(() => { const prefill = blockPrefill.current; close(); onBlock(prefill); })}><ActionIcon d={icons.block} /><span>{da ? "Blokér ord eller emne" : "Block word or topic"}</span></button>}
+          {!pending && !m.mine && onReport && <button type="button" role="menuitem" onClick={guarded(() => { close(); onReport(m); })}><ActionIcon d={icons.report} /><span>{da ? "Send til Rolff-teamet" : "Send to the Rolff team"}</span></button>}
           <button type="button" role="menuitem" onClick={guarded(() => setPanel("info"))}><ActionIcon d={icons.info} /><span>Information</span></button>
         </> : <>
           <h2>Information</h2>

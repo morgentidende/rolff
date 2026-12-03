@@ -22,11 +22,11 @@ Deno.test("composer accept list hides the declined type and both controls when b
   assertEquals(recipientAttachHint("en", { photos: false, files: false }), null);
 });
 
-Deno.test("composer hides camera when photos are blocked and both icons when both types are blocked", async () => {
+Deno.test("composer has no camera control; paperclip hides when both attachment types are blocked", async () => {
   const s = await Deno.readTextFile("apps/web/src/ComposerInput.tsx");
   assert(s.includes("recipientBlocks"));
-  assert(s.includes("{showCamera &&") && s.includes("{showPaperclip &&"));
-  assert(s.includes('choose("camera")') && s.includes('choose("file")'));
+  assert(!s.includes("showCamera") && !s.includes('choose("camera")') && !s.includes("capture="));
+  assert(s.includes("{showPaperclip &&") && s.includes("chooseFile"));
   const app = await Deno.readTextFile("apps/web/src/App.tsx");
   assert(app.includes("blocked_photos") && app.includes("blockedAttachmentNotice"));
   assert(app.includes("blocked_files"));
