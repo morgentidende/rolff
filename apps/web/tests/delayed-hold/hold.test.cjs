@@ -121,7 +121,7 @@ test('Resume (Genoptag) re-moderates the stored text on the server first: the re
     await e.close();
 });
 
-for (const [mode, re] of [['blocked', /anklagende/], ['blocked_word', /blokeret ordet\/sætningen "syntetisk"/], ['private_boundary', /blokeret et emne|privat modtagerindstilling/], ['technical', /./]]) {
+for (const [mode, re] of [['blocked', /personangreb/], ['blocked_word', /blokeret ordet\/sætningen "syntetisk"/], ['private_boundary', /blokeret et emne|privat modtagerindstilling/], ['technical', /./]]) {
     test(`Resume that now hits a block (${mode}): stays paused, no bubble, normal block reply is shown, editor stays, nothing is sent`, async () => {
         const e = await env(); const { w, d } = e;
         w.__QA_RESUME_RESULT = mode;
@@ -146,7 +146,7 @@ test('Blocked on resume from Genoptag: editor stays open with the sender\'s own 
     w.__QA_RESUME_RESULT = 'blocked';
     await click(bannerBtn(d, 'Genoptag')); await delay(100);
     assert.ok(banner(d), 'editor still open');
-    assert.match(d.body.textContent, /anklagende/);
+    assert.match(d.body.textContent, /personangreb/);
     assert.equal(mineBubbles(d).length, 0);
     assert.equal(composer(d).value, 'Godmorgen hej');
     w.__QA_RESUME_RESULT = 'accepted';
