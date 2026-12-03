@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useBackLayer } from "./backNavigation";
 import { CardHeader } from "./CardHeader";
-import { useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { cardOverlayProps, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
 import { MUTE_DURATIONS, type MuteDuration } from "./muteModel";
 import type { Lang } from "./i18n";
 
@@ -31,7 +31,7 @@ export function MuteDialog({ lang, done }: { lang: Lang; done: (d: MuteDuration 
     e.preventDefault(); f[next].focus();
   };
   return (
-    <div className={underHeader !== null ? "overlay confirm-overlay top-overlay" : "overlay confirm-overlay"} ref={layer} style={underHeader !== null ? { paddingTop: underHeader } : undefined} {...backdrop}>
+    <div {...cardOverlayProps(underHeader, "confirm")} ref={layer} {...backdrop}>
       <div className="confirm-card mute-card" role="dialog" aria-modal="true" aria-labelledby="mute-title" ref={box} onKeyDown={trap}>
         <CardHeader title={da ? "Slå notifikationer fra" : "Mute notifications"} titleId="mute-title" lang={lang} onClose={() => done(null)} />
         <div className="mute-options" role="radiogroup" aria-label={da ? "Hvor længe?" : "For how long?"}>

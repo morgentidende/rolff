@@ -33,7 +33,7 @@ test('every card from the in-chat ⋮ menu uses the same top offset under the ch
     if (!d.querySelector('.topbar.chat')) { await click(d.querySelector('.convbtn')); await delay(60); }
     assert.ok(d.querySelector('.topbar.chat'), 'chat open');
     const tops = {};
-    for (const item of ['Slå notifikationer fra', 'Modtagetider', 'Beskedfrekvens', 'Kontaktens kaldenavn', 'Eksportér samtale', 'Rapportér', 'Blokér samtale']) {
+    for (const item of ['Slå notifikationer fra', 'Modtagetider', 'Beskedfrekvens', 'Kontaktens kaldenavn', 'Eksportér samtale', 'Rapportér', 'Blokér samtale', 'Forlad samtalen']) {
       await openMenuItem(d, item);
       tops[item] = cardTop(d);
       await closeCard(w, d);
@@ -44,7 +44,7 @@ test('every card from the in-chat ⋮ menu uses the same top offset under the ch
   } finally { await fx.close(); }
 });
 
-test('front-page cards keep their usual place (no in-chat offset)', { timeout: 10000 }, async () => {
+test('front-page icon-anchored cards stay under the menu (no top-overlay)', { timeout: 10000 }, async () => {
   const fx = await env(false); const { d } = fx;
   try {
     await openMenuItem(d, 'App-sprog');
@@ -57,8 +57,10 @@ test('keyboard open: the shared top moves up only as much as needed to keep a us
   assert.match(m, /export const CHAT_CARD_GAP = 8;/);
   assert.match(m, /export const CARD_MIN_HEIGHT = 180;/);
   assert.match(m, /Math\.max\(8, Math\.min\(want, vh - CARD_MIN_HEIGHT - 12\)\)/);
-  assert.match(m, /maxHeight: `max\(\$\{CARD_MIN_HEIGHT\}px, calc\(var\(--vv-h, 100dvh\) - \$\{top \+ 12\}px\)\)`/);
-  for (const f of ['MuteDialog.tsx', 'confirmDialog.tsx', 'App.tsx']) assert.match(src(f), /paddingTop: underHeader \}/, f + ' uses the shared top as is');
+  assert.match(m, /export const FRONT_CARD_TOP = 56;/);
+  assert.match(m, /maxHeight: `max\(\$\{CARD_MIN_HEIGHT\}px, calc\(var\(--vv-h, 100dvh\) - \$\{t \+ 12\}px\)\)`/);
+  assert.match(m, /paddingTop: underHeader \}/, 'shared overlay helper uses the in-chat top as is');
+  for (const f of ['MuteDialog.tsx', 'confirmDialog.tsx', 'App.tsx']) assert.match(src(f), /cardOverlayProps\(underHeader/, f + ' uses the shared overlay helper');
   assert.doesNotMatch(src('MuteDialog.tsx'), /underHeader \+ 8/);
   assert.match(src('ContactAlias.tsx'), /style=\{chatDialogStyle\(underHeader\)\}/);
   // --vv-h is already the height ABOVE the keyboard: subtracting --kbd-inset again gave a negative max-height (the strip bug).
@@ -81,8 +83,11 @@ test('chatCardTop clamps on a short viewport (behaviour)', async () => {
     assert.equal(chatCardTop(420), 64, 'keyboard, enough room: unchanged');
     assert.equal(chatCardTop(230), 38, 'very short: moves up to keep 180px');
     assert.equal(chatCardTop(100), 8, 'never above 8px');
-    assert.equal(chatDialogStyle(null), undefined);
+    const front = chatDialogStyle(null);
+    assert.equal(front.top, 56);
+    assert.equal(front.bottom, 'auto');
     assert.equal(chatDialogStyle(64).top, 64);
+    assert.equal(chatDialogStyle(64).bottom, 'auto');
     dom.window.document.querySelector('.topbar').remove();
     assert.equal(chatCardTop(844), null, 'front page');
   } finally { g.window = keep.window; g.document = keep.document; }

@@ -27,7 +27,7 @@ import { activeMute, muteMenuLabel, muteUntilText, type MuteDuration, type MuteR
 import { onDeepLink } from "./native/deepLinks";
 import { isNative } from "./native/platform";
 import { afterSettle } from "./viewportSettle";
-import { useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { cardOverlayProps, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
 import { isContactPickInFlight } from "./native/contactPicker";
 import { playPage, preparePage, whenPageSettled, type PendingPage } from "./pageTransition";
 import { fetchCard, peekCard, prefetchCard, setCardCacheOwner } from "./cardCache";
@@ -39,7 +39,8 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import type { Session } from "@supabase/supabase-js";
 import { callFn, supabase } from "./supabase";
 import { detectLang, logoutConfirmCopy, strings, type Lang } from "./i18n";
-import { passwordPairState, passwordsMatch, pwText, toggleLabel } from "./pw";
+import { passwordMeetsRules, passwordPairState, passwordsMatch, pwText, toggleLabel } from "./pw";
+import { PasswordRulesList } from "./passwordRules";
 import { cacheClear, cacheGet, cacheSet, cacheSetPrefs, clearCachedMessages, loadCachedMessages, peekCachedMessages, pruneCached } from "./localStore";
 import { LunaIndicator } from "./LunaRobot";
 import { applySuggestion } from "./suggestion";
@@ -47,6 +48,7 @@ import { BlockedNotice, cleanHouse, type HouseKind } from "./BlockedNotice";
 import { KEY as A2HS_KEY, platform as a2hsPlatform, shouldAsk } from "./install";
 import { makeZip, myDataFiles, findHits } from "./exportUtil";
 import { ConversationExport, fetchMyPlan, PLAN_TIMEOUT_MS, withTimeout } from "./ConversationExport";
+import { LeaveCard } from "./LeaveCard";
 import { EventNotice, eventsBefore, useConversationEvents } from "./ConversationEvents";
 import { dayLabel, groupMessagesByDay } from "./daySeparator";
 
@@ -58,7 +60,7 @@ import { attachmentMedia, blockedNoticeText } from "./blockedCopy";
 
 /** `pending` = a person who has not accepted yet: user_id then holds the INVITATION id (the nickname follows them once they accept). */
 type Other = { user_id: string; email: string; alias: string | null; pending?: boolean };
-type Conv = { id: string; role: string; members: number; others: Other[]; color: string | null; pending_invitee?: string | null; pending_invitation_id?: string | null; pending_alias?: string | null };
+type Conv = { id: string; role: string; members: number; others: Other[]; color: string | null; pending_invitee?: string | null; pending_invitation_id?: string | null; pending_alias?: string | null; left_at?: string | null };
 const convLabel = (c: Conv, da: boolean) => convDisplay(c, da).title;
 /** Who can be given a private nickname in this conversation: the members, or - before anyone accepted - the invitation. */
 const renameTargets = (c: Conv): Other[] => c.others?.length ? c.others
@@ -307,27 +309,30 @@ function SheetView({ title, close, lang, children, anchor }: { title: string; cl
     if (!isContactPickInFlight()) return false;
     return true;
   });
-  // Inside a conversation every card hangs directly under the chat header (see useUnderChatHeader).
+  // Full cards sit at the top (under the chat header in a conversation, or FRONT_CARD_TOP
+  // on the front page). Icon-anchored dropdowns on the front page stay under their icon.
   const underHeader = useUnderChatHeader();
-  const top = underHeader !== null;
+  const inChat = underHeader !== null;
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   // Anchored variant: a dropdown card right under its top-bar icon, kept inside
   // the visible viewport (visualViewport shrinks when the mobile keyboard opens).
-  const { pos } = useAnchoredPlacement(!!anchor && !top, () => {
+  const { pos } = useAnchoredPlacement(!!anchor && !inChat, () => {
     const r = rectOf(anchor?.current);
     if (r && r.right > r.left) return r;
     const v = visibleViewport(); return { top: v.top + 48, bottom: v.top + 48, left: v.left + v.width - 12, right: v.left + v.width - 12 };
   }, ref, { align: "end", flip: false, gap: 6, margin: 12, minVisible: 120 });
   useEffect(() => {
     const v = window.visualViewport;
-    if (!v || !(anchor || top)) return;
+    if (!v || !(anchor || inChat)) return;
     const keep = () => { const a = document.activeElement as HTMLElement | null; if (a && a !== ref.current && ref.current?.contains(a)) requestAnimationFrame(() => a.scrollIntoView?.({ block: "nearest" })); };
     v.addEventListener("resize", keep); return () => v.removeEventListener("resize", keep);
-  }, [anchor, top]);
-  const style: React.CSSProperties | undefined = !anchor || top ? undefined : pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { top: 0, left: 0, visibility: "hidden" };
+  }, [anchor, inChat]);
+  const anchored = !!anchor && !inChat;
+  const style: React.CSSProperties | undefined = !anchored ? undefined : pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { top: 0, left: 0, visibility: "hidden" };
+  const overlay = anchored ? { className: "overlay anchored-overlay" as const, style: undefined } : cardOverlayProps(underHeader);
   return (
-    <div className={top ? "overlay top-overlay" : anchor ? "overlay anchored-overlay" : "overlay"} ref={layer} style={top ? { paddingTop: underHeader } : undefined} {...backdrop}>
-      <div className={anchor && !top ? "sheet anchored-card" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={style} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}>
+    <div className={overlay.className} ref={layer} style={overlay.style} {...backdrop}>
+      <div className={anchored ? "sheet anchored-card" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={style} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}>
         <div className="sheethead"><h2>{title}</h2><button type="button" className="icon" aria-label={lang === "da" ? "Luk" : "Close"} onClick={close}>✕</button></div>
         {children}
       </div>
@@ -350,7 +355,7 @@ function Faq({ lang }: { lang: Lang }) {
     ["Hvad er modtagetider?", "I hver samtale kan du under ⋮ → Modtagetider vælge, hvornår på ugen nye beskeder i den samtale når frem til dig. Tiderne gælder kun den samtale. Beskeder uden for tiderne venter, til næste modtagetid – eller til du i samtalen trykker “Modtag beskeder nu”."],
     ["Hvordan kommer man ind i en samtale?", "Kun via invitation på e-mail. Når du inviterer til en ny samtale, oprettes den mellem jer to, og den inviterede ser kun beskeder fra efter, vedkommende er kommet med. Ekstra deltagere (fx advokat eller sagsbehandler) får først adgang, når alle i samtalen har godkendt, og de ser ingen beskeder fra før, de kom med."],
     ["Hvad er et kaldenavn?", "Et kaldenavn er et navn, du selv giver en person, så du kan genkende vedkommende. Kun du kan se det – personens profil og navn hos andre ændres ikke. Hold fingeren på en samtale for at ændre det. Du kan også give et kaldenavn, før personen har accepteret din invitation: det følger med, når invitationen tages imod, og personen kan aldrig se det. En invitation, der venter på accept, har ingen samtale at åbne endnu. Tryk eller hold fingeren på den for at ændre kaldenavn eller annullere invitationen."],
-    ["Hvem kan se og skrive i samtalen?", "Under ⋮ → “Beskedfrekvens” ser du alle deltagere og deres rolle: Part, Læse og skrive eller Kun læse. Parterne kan fjerne ekstra deltagere eller gøre en skrivende deltager til kun læse. Skriveadgang kræver en ny invitation, som alle parter godkender. Alle kan forlade samtalen."],
+    ["Hvem kan se og skrive i samtalen?", "Under ⋮ → “Beskedfrekvens” ser du alle deltagere og deres rolle: Part, Læse og skrive eller Kun læse. Parterne kan fjerne ekstra deltagere eller gøre en skrivende deltager til kun læse. Skriveadgang kræver en ny invitation, som alle parter godkender. Du forlader samtalen under ⋮ → “Forlad samtalen”. Du kan udskrive samtalen først. Sætter du flueben i “Fjern samtalen helt fra min Rolff”, forsvinder den kun fra din liste – de andre har den stadig."],
     ["Hvad bliver blokeret?", "Rolff stopper beskeder, der kan opfattes som sårende eller unødigt kan provokere til vrede (tjekket af AI), beskeder med emojis eller tekst-smileys som :-) og :( (de misforstås let eller kan bruges til sarkasme – skriv det med ord; et 👍 på en besked er et fast svar, ikke tekst, og er tilladt), beskeder skrevet med store bogstaver (opleves som råb) og den samme besked sendt igen. Ved AI-/tone-afvisning kan du få et valgfrit, konkret omformuleringsforslag, når der er et relevant og roligt forslag («Brug forslag» kopierer det til skrivefeltet; du redigerer og sender selv, og det tjekkes igen). Hvis der ikke er et godt forslag, vises intet forslag. Forslag erstatter ikke ordblokliste, længde- eller frekvensgrænser. Stavefejl og ukendte egenavne er ikke i sig selv et problem. Hvis AI er usikker på beskedens afgørende mening, bliver du bedt om at præcisere den, før den kan sendes. Store begyndelsesbogstaver gør ikke krænkende ord til tilladte navne."],
     ["Hvordan blokerer jeg en samtale?", "Tryk ⋮ i samtalen → “Blokér samtale”. Så kan de andre ikke længere sende beskeder i samtalen; de får kun at vide, at beskeden ikke kan sendes – ikke hvem eller hvornår. Blokeringen udløber aldrig af sig selv. Den ophører kun, når du selv trykker “Afblokér”."],
     ["Hvad er “Blokerede ord”?", "Et valgfrit filter (slået fra som standard): Under ⋮ → “Blokerede ord” kan du tilføje enkeltord, udtryk på flere ord eller hele sætninger (op til 120 tegn), som ikke må nå frem til dig. Store/små bogstaver og accenter er ligegyldige (fx matcher “dårlig far” også “DÅRLIG FAR” og “darlig far”), og ordene skal stå i samme rækkefølge. Afslutter du med * (fx “pis*”), rammes også ord, der begynder sådan. Listen gælder den samtale, du står i, og er privat. Rammer en besked noget på listen, bliver den ikke leveret – afsenderen får at vide præcis hvilket ord eller udtryk, og at modtageren har blokeret det, og kan omformulere. Derfor skal du bekræfte det for hvert ord. Du kan fjerne ord igen når som helst."],
@@ -375,7 +380,7 @@ function Faq({ lang }: { lang: Lang }) {
     ["What are receive times?", "In each conversation you can choose, under ⋮ → Receive times, when during the week new messages in that conversation reach you. The times apply only to that conversation. Messages arriving outside your times wait until the next receive time – or until you tap “Receive messages now” in the conversation."],
     ["How do people join a conversation?", "Only by e-mail invitation. When you invite someone to a new conversation, it is created for the two of you, and the invitee only sees messages from after joining. Extra participants (e.g. a lawyer or caseworker) only get access when everyone in the conversation has approved, and they see no messages from before they joined."],
     ["What is a nickname?", "A nickname is a name you give a person so you can recognise them. Only you can see it – their profile and their name for others are unchanged. Press and hold a conversation to change it. You can also give a nickname before the person has accepted your invitation: it carries over when the invitation is accepted, and the person can never see it. An invitation that is waiting for acceptance has no conversation to open yet. Tap or press and hold it to change the nickname or cancel the invitation."],
-    ["Who can read and write in the conversation?", "Under ⋮ → “Message frequency” you see everyone and their role: Party, Read and write or Read only. Parties can remove extra participants or make a writer read only. Write access needs a new invitation approved by all parties. Anyone can leave."],
+    ["Who can read and write in the conversation?", "Under ⋮ → “Message frequency” you see everyone and their role: Party, Read and write or Read only. Parties can remove extra participants or make a writer read only. Write access needs a new invitation approved by all parties. You leave from ⋮ → “Leave conversation”. You can export a transcript first. Ticking “Remove the conversation completely from my Rolff” hides it only on your list – the others still have it."],
     ["What gets blocked?", "Rolff stops messages that may come across as hurtful or needlessly provoke anger (checked by AI), messages with emojis or text emoticons such as :-) and :( (easily misread or used for sarcasm – use words; a 👍 on a message is a fixed reply, not text, and is allowed), messages in all caps (reads as shouting) and the same message sent twice. On AI/tone blocks you may get an optional concrete rewrite when there is a relevant, calm suggestion (“Use suggestion” copies it into the composer; you edit and send yourself, and it is checked again). If there is no good suggestion, none is shown. Suggestions do not override blocked words, length or frequency limits. Spelling errors and unfamiliar proper names alone are not a problem. If AI cannot understand the core meaning sufficiently, you are asked to clarify before sending. Capitalizing offensive words does not exempt them as names."],
     ["How do I block a conversation?", "Tap ⋮ in the conversation → “Block conversation”. The others can then no longer send messages there; they are only told the message cannot be sent – not who or when. A block never expires by itself. It only ends when you tap “Unblock”."],
     ["What are “Blocked words”?", "An optional filter (off by default): under ⋮ → “Blocked words” you can add single words, multi-word expressions or whole sentences (up to 120 characters) that must not reach you. Case and accents are ignored, and words must appear in the same order. Ending with * (e.g. “pis*”) also matches words starting that way. The list applies to the current conversation and is private. If a message hits it, it is not delivered – the sender is told exactly which word or phrase and that the recipient blocked it, and can rephrase. That is why you confirm each word. You can remove words at any time."],
@@ -736,6 +741,7 @@ function Auth({ lang, peek, onForgot }: { lang: Lang; peek?: Peek | null; onForg
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr("");
     if (mode === "signup" && !passwordsMatch(pw, pw2)) return;
+    if (mode === "signup" && !passwordMeetsRules(pw, email)) return;
     if (mode === "signup" && !(demoOk && ageOk && ai)) { setErr(t.signupChecks); return; }
     setBusy(true);
     const r = mode === "login" ? await supabase.auth.signInWithPassword({ email, password: pw })
@@ -757,7 +763,8 @@ function Auth({ lang, peek, onForgot }: { lang: Lang; peek?: Peek | null; onForg
         <label htmlFor="p">{t.password}</label>
         {mode === "login"
           ? <CurrentPasswordField id="p" lang={lang} value={pw} onChange={(v) => { setPw(v); setErr(""); }} email={email} onForgot={onForgot} minLength={1} />
-          : <PasswordInput id="p" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" />}
+          : <PasswordInput id="p" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" describedBy="pwrules" />}
+        {mode === "signup" && <PasswordRulesList lang={lang} password={pw} email={email} id="pwrules" />}
         {mode === "signup" && <><label htmlFor="p2">{pwText[lang].repeat}</label>
           <PasswordInput id="p2" lang={lang} value={pw2} onChange={(v) => { setPw2(v); setErr(""); }} minLength={8} autoComplete="new-password" invalid={pair === "mismatch"} describedBy="pwerr" /></>}
         {mode === "signup" && <PasswordPairStatus lang={lang} a={pw} b={pw2} id="pwerr" />}
@@ -769,7 +776,7 @@ function Auth({ lang, peek, onForgot }: { lang: Lang; peek?: Peek | null; onForg
         {err ? <p className="err" id="autherr" role="alert">{err}</p> : null}
         <div className="row end">
           <button type="button" className="ghost" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setPw2(""); setErr(""); }}>{mode === "login" ? t.signup : t.login}</button>
-          <button type="submit" disabled={busy}>{mode === "login" ? t.login : t.signup}</button>
+          <button type="submit" disabled={busy || (mode === "signup" && (!passwordMeetsRules(pw, email) || !passwordsMatch(pw, pw2)))}>{mode === "login" ? t.login : t.signup}</button>
         </div>
       </form>
     </div>
@@ -783,7 +790,7 @@ function PasswordInput(p: { id: string; lang: Lang; value: string; onChange: (v:
     <div className="pw">
       <input id={p.id} name={p.id === "p" || p.autoComplete === "current-password" ? "password" : "new-password"} type={show ? "text" : "password"} required minLength={p.minLength} autoComplete={p.autoComplete}
         autoCapitalize="none" autoCorrect="off" spellCheck={false} value={p.value} onChange={(e) => p.onChange(e.target.value)}
-        aria-invalid={p.invalid || undefined} aria-describedby={p.invalid ? p.describedBy : undefined} />
+        aria-invalid={p.invalid || undefined} aria-describedby={p.describedBy || undefined} />
       <button type="button" className="eye" aria-label={label} title={label} aria-pressed={show} aria-controls={p.id} onClick={() => setShow(!show)}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false">
           <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" /><circle cx="12" cy="12" r="3" />{show && <line x1="3" y1="3" x2="21" y2="21" />}
@@ -909,7 +916,7 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
             <ColorDot lang={lang} conv={c} label={d.title} initial={d.initial} changed={(col) => setConvs((convs ?? []).map((x) => x.id === c.id ? { ...x, color: col } : x))} />
             <ContactButton open={() => (isPendingOnly(c) ? setPendingMenu(c) : open(c))} onPrime={isPendingOnly(c) ? undefined : () => { void loadCachedMessages(uid, c.id); }} rename={() => { dropHint(); if (isPendingOnly(c)) setPendingMenu(c); else rename(renameTargets(c)); }}>
               <span className="convtop"><span className="convname">{d.title}</span>{time && <span className="convtime">{time}</span>}</span>
-              <span className="convmeta"><span className={prev ? "convprev" : "convprev empty"}>{prev ?? d.status ?? (c.last_at === undefined ? "" : (da ? "Ingen beskeder endnu" : "No messages yet"))}</span>{activeMute(mutes, c.id, muteNow) && <span className="convmuted" role="img" aria-label={da ? "Lydløs" : "Muted"}><MutedBellIcon /></span>}</span>
+              <span className="convmeta"><span className={prev ? "convprev" : "convprev empty"}>{prev ?? d.status ?? (c.last_at === undefined ? "" : (da ? "Ingen beskeder endnu" : "No messages yet"))}</span>{c.left_at && <span className="convleft">{da ? "Forladt" : "Left"}</span>}{activeMute(mutes, c.id, muteNow) && <span className="convmuted" role="img" aria-label={da ? "Lydløs" : "Muted"}><MutedBellIcon /></span>}</span>
             </ContactButton>
           </li>); })}
       </ul>}
@@ -1096,6 +1103,21 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     const r = await supabase.rpc(on ? "block_conversation" : "unblock_conversation", { conv: conv.id });
     if (r.error) { showToast(da ? "Det lykkedes ikke. Prøv igen." : "That didn't work. Try again.", { at: "top", ms: 3000 }); return; }
     setBlocked(on); showToast(on ? (da ? "Samtalen er blokeret" : "Conversation blocked") : (da ? "Samtalen er afblokeret" : "Conversation unblocked"), { tone: "success", at: "top", ms: 3000 });
+  };
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [leaveBusy, setLeaveBusy] = useState(false);
+  const left = !!conv.left_at;
+  const confirmLeave = async (hide: boolean) => {
+    if (leaveBusy) return;
+    setLeaveBusy(true);
+    const r = await supabase.rpc("leave_conversation", { conv: conv.id, p_hide: hide });
+    setLeaveBusy(false);
+    if (r.error) { showToast(da ? "Det lykkedes ikke. Prøv igen." : "That didn't work. Try again.", { at: "top", ms: 3000 }); return; }
+    setLeaveOpen(false);
+    showToast(hide
+      ? (da ? "Samtalen er fjernet fra din Rolff" : "The conversation was removed from your Rolff")
+      : (da ? "Du har forladt samtalen" : "You left the conversation"), { tone: "success", at: "top", ms: 3000 });
+    back();
   };
   const [sheet, setSheet, resetSheet] = usePanelState<Sheet>(null);
   const [blockIntent, setBlockIntent] = useState<{ focus: "words" | "topics"; prefill: string } | null>(null);
@@ -1378,11 +1400,14 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
       <header className="topbar chat">
         <button className="icon" onClick={back} aria-label={t.back}><Icon d={<path d="M15 18l-6-6 6-6" />} /></button>
         <ColorDot lang={lang} conv={{ ...conv, color }} label={label} initial={d.initial} changed={setColor} />
-        <div role="heading" aria-level={2} className="chattitle">{others.length ? others.map((o) => <button key={o.user_id} type="button" className="contact-heading" title={da ? "Privat kaldenavn" : "Private nickname"} onClick={() => rename([o])}>{labelOf(o)}</button>) : <>{conv.pending_invitation_id ? <button type="button" className="contact-heading" title={da ? "Privat kaldenavn" : "Private nickname"} onClick={() => rename(renameTargets(conv))}>{d.title}</button> : <span className="convname">{d.title}</span>}{d.status && <span className="meta convstatus"> · {d.status}</span>}</>}</div>
+        <div role="heading" aria-level={2} className="chattitle">{others.length ? others.map((o) => <button key={o.user_id} type="button" className="contact-heading" title={da ? "Privat kaldenavn" : "Private nickname"} onClick={() => rename([o])}>{labelOf(o)}</button>) : <>{conv.pending_invitation_id ? <button type="button" className="contact-heading" title={da ? "Privat kaldenavn" : "Private nickname"} onClick={() => rename(renameTargets(conv))}>{d.title}</button> : <span className="convname">{d.title}</span>}{d.status && <span className="meta convstatus"> · {d.status}</span>}</>}{left && <span className="meta convstatus"> · {da ? "du har forladt samtalen" : "you have left this conversation"}</span>}</div>
         <button ref={searchBtnRef} className="icon" aria-label={da ? "Søg i samtalen" : "Search conversation"} aria-pressed={q !== null} onClick={() => { setQ(q === null ? "" : null); setCur(0); }}><Icon d={<><circle cx="11" cy="11" r="7" /><path d="M21 21l-4.3-4.3" /></>} /></button>
-        {conv.role === "parent" && <button ref={addPersonRef} className="icon" aria-label={da ? "Invitér person til denne samtale" : "Invite person to this conversation"} aria-haspopup="dialog" aria-expanded={sheet === "addMember"} onClick={() => setSheet("addMember")}><Icon d={<><circle cx="9" cy="8" r="4" /><path d="M2 21c0-4 3-6 7-6s7 2 7 6" /><path d="M19 8v6M16 11h6" /></>} /></button>}
+        {conv.role === "parent" && !left && <button ref={addPersonRef} className="icon" aria-label={da ? "Invitér person til denne samtale" : "Invite person to this conversation"} aria-haspopup="dialog" aria-expanded={sheet === "addMember"} onClick={() => setSheet("addMember")}><Icon d={<><circle cx="9" cy="8" r="4" /><path d="M2 21c0-4 3-6 7-6s7 2 7 6" /><path d="M19 8v6M16 11h6" /></>} /></button>}
         {/* Conversation-only actions; app-wide settings live on the front-page menu. */}
-        <Menu lang={lang} buttonRef={menuButtonRef} items={[
+        <Menu lang={lang} buttonRef={menuButtonRef} items={left ? [
+          ...(renameTargets({ ...conv, others }).length ? [{ label: da ? "Kontaktens kaldenavn" : "Contact nickname", run: () => rename(renameTargets({ ...conv, others })) }] : []),
+          { label: da ? "Eksportér samtale" : "Export conversation", run: () => setSheet("export"), divider: !!renameTargets({ ...conv, others }).length },
+        ] : [
           ...(renameTargets({ ...conv, others }).length ? [{ label: da ? "Kontaktens kaldenavn" : "Contact nickname", run: () => rename(renameTargets({ ...conv, others })) }] : []),
           { label: muteMenuLabel(mute, da), run: mute ? () => { void unmute(); } : () => setMuteOpen(true), divider: !!renameTargets({ ...conv, others }).length },
           { label: da ? "Forsinkede beskeder" : "Delayed messages", checked: delayedOn, run: () => { void (async () => { const next = !delayedOn; const { error } = await supabase.rpc("set_delayed_send", { conv: conv.id, p_enabled: next }); if (error) { showToast(da ? "Kunne ikke gemme indstillingen. Prøv igen." : "Could not save the setting. Try again.", { at: "top", ms: 3000 }); return; } setDelayedOn(next); showToast(next ? (da ? "Forsinkede beskeder er slået til" : "Delayed messages are on") : (da ? "Forsinkede beskeder er slået fra" : "Delayed messages are off"), { tone: "success", at: "top", ms: 2500 }); })(); } },
@@ -1391,7 +1416,8 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
           { label: da ? "Blokeringer" : "Blocking lists", run: () => { setBlockIntent(null); setSheet("words"); } },
           { label: da ? "Eksportér samtale" : "Export conversation", run: () => setSheet("export"), divider: true },
           { label: da ? "Rapportér" : "Report", run: () => setSheet("report"), divider: true },
-          blocked ? { label: da ? "Afblokér samtale" : "Unblock conversation", run: () => { void askBlock(false); } } : { label: da ? "Blokér samtale" : "Block conversation", run: () => { void askBlock(true); }, danger: true }]} />
+          blocked ? { label: da ? "Afblokér samtale" : "Unblock conversation", run: () => { void askBlock(false); } } : { label: da ? "Blokér samtale" : "Block conversation", run: () => { void askBlock(true); }, danger: true },
+          { label: da ? "Forlad samtalen" : "Leave conversation", run: () => { setLeaveOpen(true); }, danger: true, divider: true }]} />
         {/* Search overlays the header row (no layout shift: the invite card and messages stay put). */}
           {q !== null && <div className="searchbar" role="search">
           <input type="search" name="conversation-search" autoComplete="off" enterKeyHint="search" ref={searchRef} aria-label={da ? "Søg i viste beskeder" : "Search visible messages"} placeholder={da ? "Søg i viste beskeder" : "Search visible messages"} value={q} onChange={(e) => { setQ(e.target.value); setCur(0); }}
@@ -1408,7 +1434,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
         {groupMessagesByDay(timelineMsgs).map((g) => <section className="day-group" key={g.key}>
           <div className="day-sep" role="separator" aria-label={dayLabel(g.msgs[0].created_at, lang)}><span>{dayLabel(g.msgs[0].created_at, lang)}</span></div>
-          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} canReply={conv.role !== "reader" && !sending} canReact={conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow)} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && isPendingSend(m.deliver_after, tickNow) && !m.att_mime ? beginEdit : undefined} onDelete={m.mine && isPendingSend(m.deliver_after, tickNow) ? askCancelDelayed : undefined} onBlock={!m.mine ? (prefill) => { setBlockIntent(null); setSheet("blockPick"); blockPrefillRef.current = prefill; } : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
+          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} canReply={!left && conv.role !== "reader" && !sending} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow)} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && isPendingSend(m.deliver_after, tickNow) && !m.att_mime ? beginEdit : undefined} onDelete={m.mine && isPendingSend(m.deliver_after, tickNow) ? askCancelDelayed : undefined} onBlock={!m.mine ? (prefill) => { setBlockIntent(null); setSheet("blockPick"); blockPrefillRef.current = prefill; } : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
         </section>)}
         {eventsBefore(events, timelineMsgs, timelineMsgs.length).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}
         <div ref={endRef} />
@@ -1419,7 +1445,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
       {status && status.kind !== "blocked" && status.kind !== "note" && status.kind !== "clarification" && status.kind !== "accepted" && <div className="err" role="status">{(t as any)[status.kind]}</div>}
       {/* Approval is shown visually by the bubble flash; screen readers get a polite, visually hidden announcement. */}
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{status?.kind === "accepted" && <span key={acceptedSeq}>{t.accepted}</span>}</div>
-      {conv.role !== "reader" ? (
+      {!left && conv.role !== "reader" ? (
         <div className="card composer" ref={composerRootRef}><fieldset className="composer-fields" disabled={sending}>
           <ComposerInput lang={lang} text={text} onText={setText} textareaRef={composerRef} plan={plan} cap={cap} busy={sending} file={file} onFile={setFile} openPlans={openPlans} retry={!!retryKey} canSend={!!file || !!text.trim()} onSend={() => { if (file) attachmentSend.current?.(); else send(); }} countdownUntil={!file && !text.trim() && !editId && pendingSend ? pendingSend.deliver_after : null} onSendNow={() => { if (pendingSend) void releaseNow(pendingSend.id); }} leading={editId ? <EditComposer lang={lang} onResume={() => { const id = editId; if (!id) return; void resumeHeld(id).then((ok) => { if (ok) composerRef.current?.focus(); }); }} onDelete={() => { const m = msgs.find((x) => x.id === editId); if (m) void askCancelDelayed(m); }} /> : reply ? <ReplyComposer who={replyWho(reply)} body={reply.body} unavailable={reply.body == null} lang={lang} onCancel={() => { setReply(null); composerRef.current?.focus(); }} /> : null} statusSlot={<LunaIndicator checking={sending} accepted={status?.kind === "accepted"} label={t.sending} pendingText={sending ? (file ? (text.trim() || file.name) : text) : undefined} />} recipientBlocks={recipientBlocks} />
           <AttachBar lang={lang} conv={conv.id} plan={plan} openPlans={openPlans} caption={text} file={file} setFile={setFile} sendRef={attachmentSend} cap={cap} replyTo={reply?.id ?? null} onBusy={setAttachmentBusy} limitMsg={limitMsg} sent={(messageId) => { setText(""); setReply(null); localStorage.removeItem(draftKey); localStorage.removeItem(replyKey); setStatus({ kind: "accepted" }); setAcceptedSeq((x) => x + 1); armFlash(messageId); load(); loadLim(); }} />
@@ -1435,7 +1461,9 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         </div>
       </SheetView>}
       {sheet === "words" && <SheetView title={da ? "Blokeringer" : "Blocking lists"} close={() => { setSheet(null); setBlockIntent(null); }} lang={lang}><BlockingLists key={`${session.user.id}:${conv.id}:${blockIntent?.focus ?? ""}:${blockIntent?.prefill ?? ""}`} session={session} lang={lang} conv={conv.id} draftWord={blockIntent?.focus === "words" ? blockIntent.prefill : undefined} draftTopic={blockIntent?.focus === "topics" ? blockIntent.prefill : undefined} focus={blockIntent?.focus} /></SheetView>}
-      {sheet === "members" && <SheetView title={da ? "Beskedfrekvens" : "Message frequency"} close={() => setSheet(null)} lang={lang}><Members lang={lang} conv={conv.id} isParent={conv.role === "parent"} left={back} openWords={() => setSheet("words")} /></SheetView>}
+      {sheet === "members" && <SheetView title={da ? "Beskedfrekvens" : "Message frequency"} close={() => setSheet(null)} lang={lang}><Members lang={lang} conv={conv.id} isParent={conv.role === "parent"} openWords={() => setSheet("words")} /></SheetView>}
+      {left && <div className="notice" role="status">{da ? "Du har forladt samtalen. Du kan læse det, der blev skrevet, mens du var med." : "You have left the conversation. You can read what was written while you were in it."}</div>}
+      {leaveOpen && <LeaveCard lang={lang} group={(conv.others?.length ?? 0) > 1} hidden={sheet === "export"} busy={leaveBusy} onClose={() => { if (!leaveBusy) setLeaveOpen(false); }} onExport={() => setSheet("export")} onConfirm={(hide) => { void confirmLeave(hide); }} />}
       {sheet === "export" && <SheetView title={da ? "Udskrift af samtale" : "Conversation transcript"} close={() => setSheet(null)} lang={lang}><ConversationExport lang={lang} conv={conv.id} plan={plan} onPlan={setPlan} ownEmail={session.user.email ?? ""} openPlans={() => { setSheet(null); openPlans(); }} /></SheetView>}
       {sheet === "addMember" && <SheetView title={da ? "Invitér person til denne samtale" : "Invite person to this conversation"} close={() => setSheet(null)} lang={lang} anchor={addPersonRef}><AddMember lang={lang} conv={conv.id} done={(toast, tone = "success") => { load(); setSheet(null); showToast(toast, { tone, ms: tone === "success" ? 4000 : 9000, at: "top" }); }} openPlans={openPlans} /></SheetView>}
       {muteOpen && <MuteDialog lang={lang} done={(d) => { setMuteOpen(false); if (d) void applyMute(d); }} />}
@@ -1446,7 +1474,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
 
 type Member = { user_id: string; label: string; role: string; me: boolean };
 export const roleName = (r: string, da: boolean) => r === "parent" ? (da ? "Part" : "Party") : r === "writer" ? (da ? "Læse og skrive" : "Read and write") : (da ? "Kun læse" : "Read only");
-function Members({ lang, conv, isParent, left, openWords }: { lang: Lang; conv: string; isParent: boolean; left: () => void; openWords: () => void }) {
+function Members({ lang, conv, isParent, openWords }: { lang: Lang; conv: string; isParent: boolean; openWords: () => void }) {
   const [open, setOpen] = useState<string | null>(null);
   const da = lang === "da";
   const [ms, setMs] = useState<Member[] | null>(() => peekCard<Member[]>(`members:${conv}`) ?? null); const [err, setErr] = useState("");
@@ -1458,10 +1486,9 @@ function Members({ lang, conv, isParent, left, openWords }: { lang: Lang; conv: 
     const { error } = await supabase.rpc(fn, { conv, ...args });
     if (error) { setErr(da ? "Handlingen mislykkedes." : "The action failed."); return; }
     if (done) showToast(done, { tone: "success", at: "top", ms: 3000 });
-    if (fn === "leave_conversation") left(); else load();
+    load();
   };
-  if (!ms) return err ? <p className="meta" role="status">{err}</p> : <CardSkeleton lang={lang} minHeight={300} rows={[35, 25, "gap", 45, 25, "gap", 95, 90, 70, "gap", "button"]} />;
-  const me = ms.find((m) => m.me);
+  if (!ms) return err ? <p className="meta" role="status">{err}</p> : <CardSkeleton lang={lang} minHeight={300} rows={[35, 25, "gap", 45, 25, "gap", 95, 90, 70]} />;
   return (
     <div>
       <ul className="member-list">{ms.map((m) => { const name = m.me ? (da ? "Dig" : "You") : m.label; return <li key={m.user_id}>
@@ -1476,7 +1503,6 @@ function Members({ lang, conv, isParent, left, openWords }: { lang: Lang; conv: 
         {open === m.user_id && <PersonSettings lang={lang} sender={m.user_id} label={m.label} openWords={openWords} />}
       </li>; })}</ul>
       <p className="meta member-note">{da ? "Parterne kan fjerne ekstra deltagere eller gøre en skrivende deltager til kun læse. At give skriveadgang kræver en ny invitation, som alle parter skal godkende." : "Parties can remove extra participants or make a writer read only. Granting write access needs a new invitation that all parties approve."}</p>
-      {me && <div className="member-leave"><button type="button" className="danger-outline" onClick={() => act("leave_conversation", {}, { title: da ? "Forlad samtalen?" : "Leave the conversation?", body: da ? "Du kan kun komme ind igen via en ny invitation. Det, du har skrevet, bliver hos de andre." : "You can only return with a new invitation. What you wrote stays with the others.", confirm: da ? "Forlad" : "Leave", danger: true, done: da ? "Du har forladt samtalen" : "You left the conversation" })}>{da ? "Forlad samtalen" : "Leave conversation"}</button></div>}
       {err && <p className="err" role="alert">{err}</p>}
     </div>);
 }
@@ -1566,22 +1592,26 @@ function AddMember({ lang, conv, done, openPlans }: { lang: Lang; conv: string; 
 
 function NewPassword({ lang, done }: { lang: Lang; done: () => void }) {
   const da = lang === "da";
+  const [email, setEmail] = useState("");
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? "")); }, []);
   const [pw, setPw] = useState(""); const [pw2, setPw2] = useState(""); const [msg, setMsg] = useState(""); const [ok, setOk] = useState(false);
   const pair = passwordPairState(pw, pw2);
+  const ready = passwordMeetsRules(pw, email) && passwordsMatch(pw, pw2);
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); if (!passwordsMatch(pw, pw2)) return;
+    e.preventDefault(); if (!ready) return;
     const r = await supabase.auth.updateUser({ password: pw });
-    if (r.error) setMsg(da ? "Adgangskoden kunne ikke gemmes. Den skal være mindst 8 tegn." : "The password could not be saved. It must be at least 8 characters.");
+    if (r.error) setMsg(da ? "Adgangskoden kunne ikke gemmes." : "The password could not be saved.");
     else { setOk(true); setMsg(da ? "Ny adgangskode gemt." : "New password saved."); }
   };
   if (ok) return <><p className="notice" role="status">{msg}</p><div className="row end"><button type="button" onClick={done}>OK</button></div></>;
   return (<form onSubmit={submit}>
-    <label htmlFor="np">{da ? "Ny adgangskode" : "New password"}</label><PasswordInput id="np" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" />
+    <label htmlFor="np">{da ? "Ny adgangskode" : "New password"}</label><PasswordInput id="np" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" describedBy="nprules" />
+    <PasswordRulesList lang={lang} password={pw} email={email} id="nprules" />
     <label htmlFor="np2">{pwText[lang].repeat}</label>
     <PasswordInput id="np2" lang={lang} value={pw2} onChange={(v) => { setPw2(v); setMsg(""); }} minLength={8} autoComplete="new-password" invalid={pair === "mismatch"} describedBy="nperr" />
     <PasswordPairStatus lang={lang} a={pw} b={pw2} id="nperr" />
     {msg && <p className="err" role="alert">{msg}</p>}
-    <div className="row end"><button type="submit">{da ? "Gem" : "Save"}</button></div>
+    <div className="row end"><button type="submit" disabled={!ready}>{da ? "Gem" : "Save"}</button></div>
   </form>);
 }
 
@@ -1593,12 +1623,12 @@ function AccountPanel({ lang, openPlans, onForgot }: { lang: Lang; openPlans: ()
   const [ne, setNe] = useState(""); const [ep, setEp] = useState(""); const [eMsg, setEMsg] = useState<[boolean, string] | null>(null); const [busy, setBusy] = useState(false);
   const changePw = async (e: React.FormEvent) => {
     e.preventDefault(); setPwMsg(null);
-    if (!passwordsMatch(pw, pw2)) return;
+    if (!passwordsMatch(pw, pw2) || !passwordMeetsRules(pw, email)) return;
     setBusy(true);
     const re = await supabase.auth.signInWithPassword({ email, password: cur });
     if (re.error) { setBusy(false); setPwMsg([false, wrongPasswordLabel(lang)]); return; }
     const r = await supabase.auth.updateUser({ password: pw }); setBusy(false);
-    setPwMsg(r.error ? [false, da ? "Kunne ikke gemme. Mindst 8 tegn, og den skal være ny." : "Could not save. At least 8 characters, and it must be new."] : [true, da ? "Adgangskoden er skiftet." : "Password changed."]);
+    setPwMsg(r.error ? [false, da ? "Kunne ikke gemme. Den skal være ny og opfylde kravene." : "Could not save. It must be new and meet the requirements."] : [true, da ? "Adgangskoden er skiftet." : "Password changed."]);
     if (!r.error) { setCur(""); setPw(""); setPw2(""); }
   };
   const changeEmail = async (e: React.FormEvent) => {
@@ -1622,12 +1652,13 @@ function AccountPanel({ lang, openPlans, onForgot }: { lang: Lang; openPlans: ()
       <h2>{da ? "Skift adgangskode" : "Change password"}</h2>
       <label htmlFor="cp">{da ? "Nuværende adgangskode" : "Current password"}</label>
       <CurrentPasswordField id="cp" lang={lang} value={cur} onChange={(v) => { setCur(v); if (pwMsg && !pwMsg[0]) setPwMsg(null); }} email={email} onForgot={onForgot} wrong={!!(pwMsg && !pwMsg[0] && /forkert|wrong/i.test(pwMsg[1]))} errorId="cp-err" />
-      <label htmlFor="cp1">{da ? "Ny adgangskode" : "New password"}</label><PasswordInput id="cp1" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" />
+      <label htmlFor="cp1">{da ? "Ny adgangskode" : "New password"}</label><PasswordInput id="cp1" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" describedBy="cprules" />
+      <PasswordRulesList lang={lang} password={pw} email={email} id="cprules" />
       <label htmlFor="cp2">{pwText[lang].repeat}</label>
       <PasswordInput id="cp2" lang={lang} value={pw2} onChange={setPw2} minLength={8} autoComplete="new-password" invalid={passwordPairState(pw, pw2) === "mismatch"} describedBy="cperr" />
       <PasswordPairStatus lang={lang} a={pw} b={pw2} id="cperr" />
       {pwMsg && !(!pwMsg[0] && /forkert|wrong/i.test(pwMsg[1])) && <p className={pwMsg[0] ? "notice" : "err"} role={pwMsg[0] ? "status" : "alert"}>{pwMsg[1]}</p>}
-      <div className="row end"><button type="submit" disabled={busy}>{da ? "Skift adgangskode" : "Change password"}</button></div>
+      <div className="row end"><button type="submit" disabled={busy || !passwordMeetsRules(pw, email) || !passwordsMatch(pw, pw2)}>{da ? "Skift adgangskode" : "Change password"}</button></div>
     </form>
     <form onSubmit={changeEmail} style={{ marginTop: 24 }}>
       <h2>{da ? "Skift e-mail" : "Change email"}</h2>
