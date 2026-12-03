@@ -59,8 +59,11 @@ test('message menu lists 👍 first, and a reacted bubble shows the pill', { tim
         theirs.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
         await delay(30);
         const items = [...d.querySelectorAll('.message-panel [role=menuitem]')].map((b) => (b.querySelector('span:last-child') || b).textContent.trim());
-        assert.deepEqual(items, ['Svar med 👍', 'Besvar', 'Kopiér', 'Blokér ord eller emne', 'Rapportér til Rolff-teamet', 'Information']);
-        const thumb = menuButton(d, 'Svar med 👍');
+        assert.deepEqual(items, ['Svar med', 'Besvar', 'Kopiér', 'Blokér ord eller emne', 'Rapportér til Rolff-teamet', 'Information']);
+        const thumb = menuButton(d, 'Svar med');
+        assert.equal(thumb.querySelector('.message-thumb-emoji').textContent, '👍');
+        assert.equal(thumb.querySelector('.message-thumb-emoji').getAttribute('aria-hidden'), 'true');
+        assert.equal(thumb.querySelector('span:last-child').textContent, 'Svar med');
         assert.equal(thumb.getAttribute('aria-pressed'), 'false');
         assert.equal(thumb.getAttribute('aria-label'), 'Svar på beskeden med 👍');
         await click(thumb);

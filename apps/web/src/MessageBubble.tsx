@@ -149,9 +149,10 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
   const thumbs = m.thumb_count ?? 0;
   const iThumbed = !!m.i_thumbed;
   const canToggleThumb = !!onThumb && (iThumbed || canReact);
+  // Visible label has no 👍: the emoji already sits in the icon slot, aligned with the other menu icons.
   const thumbLabel = iThumbed
     ? (da ? "Fjern" : "Remove")
-    : (da ? "Svar med 👍" : "Reply with 👍");
+    : (da ? "Svar med" : "Reply with");
   const thumbAria = iThumbed
     ? (da ? "Fjern dit 👍" : "Remove your 👍")
     : (da ? "Svar på beskeden med 👍" : "Reply to the message with 👍");
