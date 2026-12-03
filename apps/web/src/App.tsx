@@ -14,7 +14,7 @@ import { MessageBubble, ReplyComposer, type Message } from "./MessageBubble";
 import { MessageReportForm, messageReportTitle, type MessageReportDraft } from "./MessageReport";
 import { EditComposer } from "./EditComposer";
 import { DELAYED_SEND_SECONDS, isHeldMessage, isPendingSend, pendingSeconds, soonestPending } from "./delayedSend";
-import { invActions, invText, type PendingInv } from "./inviteText";
+import { invActions, invBarTitle, invProgress, invText, type PendingInv } from "./inviteText";
 import { useInviteContactPick } from "./InviteContactPick";
 import { clearInviteEmailDrafts, getInviteEmailDraft, setInviteEmailDraft, shouldIgnoreInviteSubmit } from "./native/contactPicker";
 import { Toast, showToast } from "./toast";
@@ -132,7 +132,7 @@ export function App() {
   }, []);
   useEffect(() => {
     let uid:string|null=null, active=true, observed=0;
-    const apply=(s:Session|null)=>{if(!active)return;const next=s?.user.id??null;setReceiveTimezoneUser(next);setPushOwner(s?{id:s.user.id,token:s.access_token}:null);if(uid!==next){homeCache.clear(); chatCache.clear();clearCachedMessages();if(uid&&next)void cacheClear();setCardCacheOwner(next);resetBackNavigation();clearInviteEmailDrafts();setConv(null);resetSheet();setRenameContacts(null);uid=next;}setSession(s);};
+    const apply=(s:Session|null)=>{if(!active)return;const next=s?.user.id??null;setReceiveTimezoneUser(next);setPushOwner(s?{id:s.user.id,token:s.access_token}:null);if(uid!==next){homeCache.clear(); chatCache.clear(); inviteCache.clear();clearCachedMessages();if(uid&&next)void cacheClear();setCardCacheOwner(next);resetBackNavigation();clearInviteEmailDrafts();setConv(null);resetSheet();setRenameContacts(null);uid=next;}setSession(s);};
     const { data } = supabase.auth.onAuthStateChange((event, s) => {if(event==="INITIAL_SESSION"&&observed)return;observed++;apply(s);});
     const start=observed;
     supabase.auth.getSession().then(({ data }) => {if(observed===start)apply(data.session);});
@@ -215,7 +215,7 @@ export function App() {
       const copy = logoutConfirmCopy(lang);
       const ok = await confirmDialog({ title: copy.title, body: copy.body, dismiss: copy.dismiss, confirm: copy.confirm, danger: true, actionsEnd: true });
       if (!ok) return;
-      homeCache.clear(); chatCache.clear(); setCardCacheOwner(null); setPushOwner(null); resetBackNavigation(); clearInviteEmailDrafts(); setConv(null); resetSheet(); cacheClear().finally(() => supabase.auth.signOut());
+      homeCache.clear(); chatCache.clear(); inviteCache.clear(); setCardCacheOwner(null); setPushOwner(null); resetBackNavigation(); clearInviteEmailDrafts(); setConv(null); resetSheet(); cacheClear().finally(() => supabase.auth.signOut());
     })(); }, danger: true, divider: true },
   ];
   const close = () => {
@@ -860,7 +860,30 @@ const homeCache = new Map<string, { convs: ConvRow[]; mutes: MuteRow[]; blocks: 
 // Last loaded messages per conversation for this signed-in user (cleared on user switch and logout, like homeCache):
 // a chat opened again slides in with its messages already in place instead of filling in mid-slide.
 const chatCache = new Map<string, Msg[]>();
+const inviteCache = new Map<string, PendingInv[]>();
 const SLIDE_TAIL = 24;
+
+/** Seed the pending-invite bar from the conversation list (or a previous visit) so it is in place on the first slide frame. */
+function seedInvites(c: Conv): PendingInv[] {
+  if (!(c.pending_invitation_id || c.pending_invitee)) return [];
+  const cached = inviteCache.get(c.id);
+  if (cached) return cached;
+  return [{
+    id: c.pending_invitation_id || `seed:${c.id}`,
+    role: "reader",
+    invitee_email: c.pending_invitee ?? null,
+    consents: 1,
+    required: 1,
+    i_consented: true,
+    mine: true,
+  }];
+}
+function prefetchInvites(id: string) {
+  void supabase.rpc("list_pending_invitations", { conv: id }).then(({ data, error }: { data: unknown; error: unknown }) => {
+    if (!error && Array.isArray(data)) inviteCache.set(id, data as PendingInv[]);
+  }, () => {});
+}
+
 function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; lang: Lang; open: (c: Conv) => void; invite: () => void; rename: (contacts: Other[]) => void; refreshKey: number }) {
   const t = strings[lang]; const da = lang === "da";
   const [convs, setConvs] = useState<ConvRow[] | null>(() => homeCache.get(uid)?.convs ?? null);
@@ -883,7 +906,10 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
     void supabase.from("conversation_blocks").select("conversation_id").then(async ({ data, error }: { data: { conversation_id: string }[] | null; error: unknown }) => { if (!error) { await whenPageSettled(); setBlocks((data ?? []).map((r) => r.conversation_id)); } }, () => {});
     const v2 = await supabase.rpc("list_my_conversations_v2");
     // Unchanged list (e.g. back from a chat, rendered from homeCache): keep the current array, nothing re-renders.
-    const put = (rows: ConvRow[]) => setConvs((cur) => cur && JSON.stringify(cur) === JSON.stringify(rows) ? cur : rows);
+    const put = (rows: ConvRow[]) => {
+      for (const c of rows) if (c.pending_invitation_id || c.pending_invitee) prefetchInvites(c.id);
+      setConvs((cur) => cur && JSON.stringify(cur) === JSON.stringify(rows) ? cur : rows);
+    };
     if (!v2.error) { await whenPageSettled(); put((v2.data as ConvRow[]) ?? []); return; }
     const { data } = await supabase.rpc("list_my_conversations"); await whenPageSettled(); put((data as ConvRow[]) ?? []);
   }, []);
@@ -920,7 +946,7 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
         {convs.map((c) => { const d = convDisplay(c, da); const prev = previewText(c, da); const time = listTime(c.last_at, lang, now); const blockedRow = blocks.includes(c.id); const mutedRow = !!activeMute(mutes, c.id, muteNow); return (
           <li key={c.id} className="convrow">
             <ColorDot lang={lang} conv={c} label={d.title} initial={d.initial} changed={(col) => setConvs((convs ?? []).map((x) => x.id === c.id ? { ...x, color: col } : x))} />
-            <ContactButton open={() => (isPendingOnly(c) ? setPendingMenu(c) : open(c))} onPrime={isPendingOnly(c) ? undefined : () => { void loadCachedMessages(uid, c.id); }} rename={() => { dropHint(); if (isPendingOnly(c)) setPendingMenu(c); else rename(renameTargets(c)); }}>
+            <ContactButton open={() => (isPendingOnly(c) ? setPendingMenu(c) : open(c))} onPrime={isPendingOnly(c) ? undefined : () => { void loadCachedMessages(uid, c.id); prefetchInvites(c.id); }} rename={() => { dropHint(); if (isPendingOnly(c)) setPendingMenu(c); else rename(renameTargets(c)); }}>
               <span className="convtop"><span className="convname">{d.title}</span>{time && <span className="convtime">{time}</span>}</span>
               <span className="convmeta"><span className={prev ? "convprev" : "convprev empty"}>{prev ?? d.status ?? (c.last_at === undefined ? "" : (da ? "Ingen beskeder endnu" : "No messages yet"))}</span>{c.left_at && <span className="convleft">{da ? "Forladt" : "Left"}</span>}{(blockedRow || mutedRow) && <span className="convflags">{blockedRow && <span className="convmuted" role="img" aria-label={da ? "Blokeret" : "Blocked"}><BlockedConvIcon /></span>}{mutedRow && <span className="convmuted" role="img" aria-label={da ? "Lydløs" : "Muted"}><MutedBellIcon /></span>}</span>}</span>
             </ContactButton>
@@ -1021,7 +1047,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   const [reply, setReply] = useState<ReplyTarget | null>(() => { const id = localStorage.getItem(replyKey); return id && /^[0-9a-f-]{36}$/i.test(id) ? { id, body: null, mine: false, sender_id: null, sender_name: null } : null; });
   const composerRef = useRef<HTMLTextAreaElement>(null); const composerRootRef = useRef<HTMLDivElement>(null);
   const [replyFocus, setReplyFocus] = useState(0);
-  const [invs, setInvs] = useState<Pending[]>([]);
+  const [invs, setInvs] = useState<Pending[]>(() => seedInvites(conv));
   const [text, setText] = useState(localStorage.getItem(draftKey) ?? "");
   const [status, setStatus] = useState<{ kind: string; spans?: string[]; blockedText?: string; suggestion?: string; reason?: string; explanation?: string; house?: HouseKind; fixed?: boolean } | null>(null);
   const [acceptedSeq, setAcceptedSeq] = useState(0);
@@ -1147,7 +1173,12 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     if (data) { const rows = data as Msg[], same = (cur: Msg[]) => cur.length === rows.length && JSON.stringify(cur) === JSON.stringify(rows); fullMsgs.current = true; setMsgs((cur) => same(cur) ? cur : rows); setReply(r => { if (!r) return null; const m = (data as Msg[]).find(x => x.id === r.id); return m ? { id: m.id, body: m.body ?? null, mine: m.mine, sender_id: m.sender_id, sender_name: m.sender_name, sender_email: m.sender_email } : { ...r, body: null }; }); if (uid) cacheSet(uid, conv.id, data); }
     else if (error && uid) { const c = await cacheGet<Msg[]>(uid, conv.id); if (c) { fullMsgs.current = true; setMsgs(c); } }
     const p = await supabase.rpc("my_pending_count", { p_conv: conv.id }); setPending((p.data as number) ?? 0);
-    const i = await supabase.rpc("list_pending_invitations", { conv: conv.id }); setInvs((i.data as Pending[]) ?? []);
+    const i = await supabase.rpc("list_pending_invitations", { conv: conv.id });
+    const rows = (i.data as Pending[]) ?? [];
+    inviteCache.set(conv.id, rows);
+    // Already seeded from the list/cache on first paint; apply the network result after the slide so it cannot jerk the messages.
+    await whenPageSettled();
+    setInvs(rows);
     const d = await supabase.rpc("delayed_send_enabled", { conv: conv.id }); if (!d.error) setDelayedOn(!!d.data);
   }, [conv.id]);
   useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
@@ -1301,7 +1332,6 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     catch { return link; }
   };
   const d = convDisplay({ others, pending_invitee: conv.pending_invitee, pending_alias: conv.pending_alias }, da); const label = d.title;
-  const roleTxt = (r: string) => r === "reader" ? (da ? "kun læse" : "read only") : (da ? "læse og skrive" : "read and write");
   const replyWho = (m: Pick<ReplyTarget, "mine" | "sender_id" | "sender_name" | "sender_email">) => {
     if (m.mine) return da ? "dig selv" : "yourself";
     const o = (others ?? []).find((x) => x.user_id === m.sender_id);
@@ -1436,7 +1466,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
           <button className="icon" aria-label={da ? "Luk søgning" : "Close search"} onClick={closeSearch}>✕</button>
         </div>}
       </header>
-      <PendingBar lang={lang} invs={invs} answer={answer} manage={manageInv} roleTxt={roleTxt} />
+      <PendingBar lang={lang} invs={invs} answer={answer} manage={manageInv} />
       {pending > 0 && <div className="notice row"><span>{t.pending(pending)}</span><span className="spacer" /><button onClick={receiveNow}>{t.receiveNow}</button></div>}
       <div className="msgs" aria-live="polite" ref={listRef}>
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
@@ -1514,25 +1544,52 @@ function Members({ lang, conv, isParent, openWords }: { lang: Lang; conv: string
 }
 
 /** Compact, collapsed-by-default bar for pending invitations (one thin line; tap to expand a short list). */
-function PendingBar({ lang, invs, answer, manage, roleTxt }: { lang: Lang; invs: Pending[]; answer: (id: string, action: "consent" | "decline") => void; manage: (id: string, kind: "resend" | "link" | "remove") => Promise<string | null>; roleTxt: (r: string) => string }) {
+function PendingBar({ lang, invs, answer, manage }: { lang: Lang; invs: Pending[]; answer: (id: string, action: "consent" | "decline") => void; manage: (id: string, kind: "resend" | "link" | "remove") => Promise<string | null> }) {
   const da = lang === "da"; const tx = invText(lang);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<{ id: string; link: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const listId = useId();
-  if (!invs.length) return null;
+  const seeded = invs.length > 0;
+  const [held, setHeld] = useState<Pending[]>(invs);
+  const [inFlow, setInFlow] = useState(seeded);
+  const [expanded, setExpanded] = useState(seeded);
+  useLayoutEffect(() => {
+    if (invs.length) {
+      setHeld(invs);
+      if (!inFlow) {
+        setInFlow(true);
+        setExpanded(false);
+        const id = requestAnimationFrame(() => requestAnimationFrame(() => setExpanded(true)));
+        return () => cancelAnimationFrame(id);
+      }
+    } else if (inFlow) {
+      setExpanded(false);
+    }
+  }, [invs, inFlow]);
+  useEffect(() => {
+    if (expanded || invs.length) return;
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const ms = reduce ? 0 : 280;
+    const t = setTimeout(() => { setInFlow(false); setHeld([]); }, ms);
+    return () => clearTimeout(t);
+  }, [expanded, invs.length]);
+  if (!inFlow && !held.length) return null;
+  const rows = held;
   const mail = (iv: Pending) => iv.invitee_email ?? (da ? "(ukendt e-mail)" : "(unknown email)");
-  const live = invs.filter((iv) => !iv.expired);
+  const live = rows.filter((iv) => !iv.expired);
   const needMe = live.filter((iv) => !iv.i_consented).length;
-  const one = invs[0];
-  const summary = invs.length === 1
-    ? (one.expired ? tx.expiredSummary(mail(one)) : one.mail_failed ? tx.failedSummary(mail(one)) : needMe ? (da ? `Venter på din godkendelse: ${mail(one)}` : `Needs your approval: ${mail(one)}`) : (da ? `Afventer godkendelse: ${mail(one)}` : `Awaiting approval: ${mail(one)}`))
-    : (da ? `${invs.length} afventer godkendelse` : `${invs.length} awaiting approval`) + (needMe ? (da ? ` · ${needMe} venter på dig` : ` · ${needMe} need you`) : "");
+  const summary = invBarTitle(lang, rows.length);
   const run = async (id: string, kind: "resend" | "link" | "remove") => {
     if (busyId) return; setBusyId(id);
     try { const link = await manage(id, kind); setShown(link ? { id, link } : null); } finally { setBusyId(null); }
   };
+  const withdrawBtn = (iv: Pending, busy?: boolean) => (
+    <button type="button" className="pendbar-btn" disabled={busy} onClick={() => answer(iv.id, "decline")}>{da ? "Træk tilbage" : "Withdraw"}</button>
+  );
   return (
+    <div className={`pendbar-slot${expanded ? " is-in" : ""}`}>
+      <div className="pendbar-slot-inner">
     <div className={`pendbar${open ? " is-open" : ""}${needMe ? " needs-me" : ""}`}>
       <button type="button" className="pendbar-head" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)}>
         <span className="pendbar-dot" aria-hidden="true" />
@@ -1541,17 +1598,17 @@ function PendingBar({ lang, invs, answer, manage, roleTxt }: { lang: Lang; invs:
       </button>
       <div className="pendbar-body" id={listId} inert={!open} aria-hidden={!open}><div className="pendbar-inner">
         <ul className="pendbar-list">
-          {invs.map((iv) => { const can = invActions(iv); const busy = busyId === iv.id; return <li key={iv.id} className="pendrow">
+          {rows.map((iv) => { const can = invActions(iv); const busy = busyId === iv.id; return <li key={iv.id} className="pendrow">
             <div className="pendrow-main">
               <div className="pendrow-who"><strong>{mail(iv)}</strong>{iv.expired && <span className="pend-tag">{tx.expired}</span>}</div>
-              <div className="meta">{roleTxt(iv.role)} · {iv.consents >= iv.required ? (da ? "Alle har godkendt – venter på, at personen tager imod." : "Everyone approved – awaiting acceptance.") : (da ? `${iv.consents} af ${iv.required} har godkendt` : `${iv.consents} of ${iv.required} approved`)}</div>
+              <div className="meta">{invProgress(lang, iv.role, iv.consents, iv.required)}</div>
               {iv.mail_failed && !iv.expired && <div className="err pendrow-err" role="status">{tx.mailFailed}</div>}
             </div>
             {can.approve ? <div className="pendrow-act"><button type="button" className="textbtn" onClick={() => answer(iv.id, "decline")}>{da ? "Afvis" : "Reject"}</button><button type="button" className="textbtn strong" onClick={() => answer(iv.id, "consent")}>{da ? "Godkend" : "Approve"}</button></div>
-              : can.withdraw && !can.resend ? <div className="pendrow-act"><button type="button" className="textbtn" onClick={() => answer(iv.id, "decline")}>{da ? "Træk tilbage" : "Withdraw"}</button></div> : null}
+              : can.withdraw && !can.resend ? <div className="pendrow-act">{withdrawBtn(iv)}</div> : null}
             {(can.resend || can.copyLink || can.remove) && <div className="pendrow-act pendrow-act-wide">
               {can.remove && <button type="button" className="textbtn" disabled={busy} onClick={() => run(iv.id, "remove")}>{tx.remove}</button>}
-              {can.withdraw && can.resend && <button type="button" className="textbtn" disabled={busy} onClick={() => answer(iv.id, "decline")}>{da ? "Træk tilbage" : "Withdraw"}</button>}
+              {can.withdraw && can.resend && withdrawBtn(iv, busy)}
               {can.copyLink && <button type="button" className="textbtn" disabled={busy} onClick={() => run(iv.id, "link")}>{tx.copyLink}</button>}
               {can.resend && <button type="button" className="textbtn strong" disabled={busy} onClick={() => run(iv.id, "resend")}>{tx.resend}</button>}
             </div>}
@@ -1560,6 +1617,8 @@ function PendingBar({ lang, invs, answer, manage, roleTxt }: { lang: Lang; invs:
         </ul>
         {live.some((iv) => !iv.i_consented) && <p className="meta pendbar-note">{da ? "Ét afslag stopper invitationen." : "One rejection stops the invitation."}</p>}
       </div></div>
+    </div>
+      </div>
     </div>
   );
 }

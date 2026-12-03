@@ -159,7 +159,7 @@ test('Day separators: I dag / I går / weekday / date, in da and en; tail stays 
   assert.match(css, /\.day-sep\{[^}]*position:sticky/);
   assert.match(css, /\.day-sep span\{[^}]*background:#e8eceb/);
   assert.match(css, /\[data-theme=dark\] \.day-sep span\{background:#1b2629/);
-  assert.match(css, /\.chat-wrap > \.pendbar,\.chat-wrap > \.notice\.row\{position:relative;z-index:3\}/);
+  assert.match(css, /\.chat-wrap > \.pendbar-slot,\.chat-wrap > \.pendbar,\.chat-wrap > \.notice\.row\{position:relative;z-index:3\}/);
   assert.doesNotMatch(css, /\.msgs > \.day-sep/);
   assert.match(css, /\.msg\.mine \.message-time\{opacity:1;color:var\(--mine-time\)\}/);
   assert.match(css, /\.composer-send:disabled\{opacity:1;background:/);

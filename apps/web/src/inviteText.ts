@@ -15,6 +15,21 @@ export function invActions(iv: PendingInv) {
   };
 }
 
+/** Collapsed bar title: the e-mail stays in the expanded rows, so it is not repeated here. */
+export function invBarTitle(lang: InvLang, n: number): string {
+  return lang === "en" ? `Pending approval (${n})` : `Afventer godkendelse (${n})`;
+}
+
+/** One-line status under the invitee e-mail. */
+export function invProgress(lang: InvLang, role: string, consents: number, required: number): string {
+  const da = lang !== "en";
+  if (consents >= required) return da ? "Alle har godkendt – venter på, at personen tager imod." : "Everyone approved – awaiting acceptance.";
+  const n = da ? `${consents} af ${required}` : `${consents} of ${required}`;
+  if (role === "writer") return da ? `Kan læse og skrive, når alle har godkendt (${n})` : `Can read and write once everyone has approved (${n})`;
+  return da ? `Kan kun læse, indtil alle har godkendt (${n})` : `Can only read until everyone has approved (${n})`;
+}
+
+
 const T = {
   da: {
     expired: "Udløbet",
