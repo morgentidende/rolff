@@ -48,11 +48,11 @@ test('Beskedfrekvens: one-line name + role line, compact Indstillinger, separate
   } finally { await fx.close(); }
 });
 
-test('CSS: composer hidden behind any modal; sheets and dialogs sit above the keyboard; buttons never wrap', () => {
+test('CSS: composer hidden behind any modal; sheets and dialogs stay in the visible area above the keyboard; buttons never wrap', () => {
   assert.match(css, /:root:has\(dialog\[open\]\) \.chat-wrap \.card\.composer,:root:has\(\.overlay\) \.chat-wrap \.card\.composer\{visibility:hidden\}/);
   assert.match(css, /\.chat-wrap \.card\.composer dialog\[open\]\{visibility:visible\}/, 'dialogs inside the composer stay visible');
   assert.match(css, /\.overlay\{bottom:var\(--kbd-inset,0px\)\}/);
-  assert.match(css, /\.contact-alias-dialog\{bottom:var\(--kbd-inset,0px\);max-height:min\(88dvh,calc\(var\(--vv-h,100dvh\)/);
+  assert.match(css, /\.contact-alias-dialog\{bottom:auto;max-height:min\(88dvh,calc\(var\(--vv-h,100dvh\) - 68px\)\)/);
   assert.match(css, /dialog\.composer-upgrade,dialog\.blocking-dialog\{bottom:var\(--kbd-inset,0px\)/);
   assert.match(css, /\.dialog-actions button\{[^}]*white-space:nowrap/);
   assert.match(css, /\.member-name\{white-space:nowrap;overflow:hidden;text-overflow:ellipsis/);
