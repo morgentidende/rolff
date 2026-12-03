@@ -4,13 +4,28 @@ const citiesDa: Record<string,string> = { Copenhagen:"København", Godthab:"Nuuk
 export function detectTimezone(): string | null {
   try { const zone=Intl.DateTimeFormat().resolvedOptions().timeZone; if (!zone) return null; new Intl.DateTimeFormat("en",{timeZone:zone}); return zone; } catch { return null; }
 }
+// Intl objects are expensive to construct (one DateTimeFormat per zone, one DisplayNames per lookup used to run on every
+// render of the Modtagetider card). Build each once and reuse it.
+const displayNames=new Map<string,Intl.DisplayNames|null>();
+function regionNames(lang: string): Intl.DisplayNames | null {
+  if (!displayNames.has(lang)) { try { displayNames.set(lang,new Intl.DisplayNames([lang],{type:"region"})); } catch { displayNames.set(lang,null); } }
+  return displayNames.get(lang)!;
+}
 function countryNames(zone: string, lang: string): string {
-  try { const names=new Intl.DisplayNames([lang],{type:"region"}); return (timezoneCountries[zone]??[]).map(c=>names.of(c)??c).join(", "); } catch { return (timezoneCountries[zone]??[]).join(", "); }
+  const names=regionNames(lang);
+  return (timezoneCountries[zone]??[]).map(c=>{ try { return names?.of(c)??c; } catch { return c; } }).join(", ");
+}
+const zoneFormatters=new Map<string,Intl.DateTimeFormat|null>();
+function zoneFormatter(zone: string): Intl.DateTimeFormat | null {
+  if (!zoneFormatters.has(zone)) {
+    try { zoneFormatters.set(zone,new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"})); } catch { zoneFormatters.set(zone,null); }
+  }
+  return zoneFormatters.get(zone)!;
 }
 /** Minutes ahead of UTC at `at` (DST-aware). */
 export function timezoneOffsetMinutes(zone: string, at=new Date()): number | null {
   try {
-    const dtf=new Intl.DateTimeFormat("en-US",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+    const dtf=zoneFormatter(zone); if (!dtf) return null;
     const parts=Object.fromEntries(dtf.formatToParts(at).filter(p=>p.type!=="literal").map(p=>[p.type,p.value]));
     const asUTC=Date.UTC(+parts.year,+parts.month-1,+parts.day,+parts.hour,+parts.minute,+parts.second);
     return Math.round((asUTC-at.getTime())/60000);
@@ -44,26 +59,51 @@ function isListedZone(zone: string): boolean {
   if (zone==="Factory" || zone.startsWith("Etc/") || zone.startsWith("SystemV/") || zone.startsWith("posix/") || zone.startsWith("right/")) return false;
   return true;
 }
+let listed:string[]|null=null;
 function allZones(current: string): string[] {
-  const intl=Intl as typeof Intl & {supportedValuesOf?: (key:string)=>string[]};
-  let supported:string[]=[]; try { supported=intl.supportedValuesOf?.("timeZone")??[]; } catch { /* Static public-domain fallback below. */ }
-  const raw=supported.length?supported:Object.keys(timezoneCountries);
-  const set=new Set(raw.filter(isListedZone));
+  if (!listed) {
+    const intl=Intl as typeof Intl & {supportedValuesOf?: (key:string)=>string[]};
+    let supported:string[]=[]; try { supported=intl.supportedValuesOf?.("timeZone")??[]; } catch { /* Static public-domain fallback below. */ }
+    listed=(supported.length?supported:Object.keys(timezoneCountries)).filter(isListedZone);
+  }
+  const set=new Set(listed);
   if (current && current!=="UTC" && current!=="Etc/UTC") set.add(current);
   return [...set];
 }
-function compareZones(a: string, b: string, lang: Lang, at: Date): number {
-  const oa=timezoneOffsetMinutes(a,at)??0, ob=timezoneOffsetMinutes(b,at)??0;
-  if (oa!==ob) return oa-ob;
-  return placeName(a,lang).localeCompare(placeName(b,lang),lang);
+/** One precomputed row per zone: offset, label and folded search text are worked out once, not on every render or keystroke. */
+type ZoneRow = { zone: string; offset: number; place: string; label: string; text: string };
+const indexes=new Map<string,ZoneRow[]>();
+const collators=new Map<string,Intl.Collator>();
+const collator=(lang: Lang)=>{ let c=collators.get(lang); if (!c) { c=new Intl.Collator(lang); collators.set(lang,c); } return c; };
+function buildRow(zone: string, lang: Lang, at: Date): ZoneRow {
+  const offset=timezoneOffsetMinutes(zone,at);
+  const place=placeName(zone,lang);
+  const label=zone==="UTC"?"UTC":(offset===null?"":`${formatUtcOffset(offset)} · `)+place;
+  const text=fold([zone,label,countryNames(zone,"da"),countryNames(zone,"en")].join(" "));
+  return { zone, offset: offset??0, place, label, text };
 }
-function matchesQuery(zone: string, terms: string[], lang: Lang, at: Date): boolean {
-  const text=fold([zone,timezoneLabel(zone,lang,at),countryNames(zone,"da"),countryNames(zone,"en")].join(" "));
-  return terms.every(term=>text.includes(term));
+/** Sorted rows (UTC pinned first), cached per language and hour, since the offsets only change with daylight saving. */
+function zoneIndex(current: string, lang: Lang, at: Date): ZoneRow[] {
+  const zones=allZones(current), key=`${lang}|${Math.floor(at.getTime()/3600000)}|${zones.length}|${current}`;
+  const hit=indexes.get(key); if (hit) return hit;
+  if (indexes.size>=6) indexes.clear();
+  const col=collator(lang);
+  const rows=zones.map(z=>buildRow(z,lang,at)).sort((a,b)=>a.offset-b.offset||col.compare(a.place,b.place));
+  const built=[buildRow("UTC",lang,at),...rows];
+  indexes.set(key,built); return built;
+}
+/** Build the list in advance (call when idle) so the first tap on "Brug en fast tidszone" has nothing left to compute. */
+export function warmTimezones(current: string, lang: Lang): void { try { zoneIndex(current,lang,new Date()); } catch { /* optional */ } }
+/** Matching rows with their ready-made labels, so rendering the list does no per-row work. */
+export function searchTimezoneRows(query: string, current: string, lang: Lang, at=new Date()): { zone: string; label: string }[] {
+  const terms=fold(query.trim()).split(/\s+/).filter(Boolean);
+  return zoneIndex(current,lang,at).filter(r=>!terms.length||terms.every(t=>r.text.includes(t)));
 }
 export function searchTimezones(query: string, current: string, lang: Lang, at=new Date()): string[] {
-  const terms=fold(query.trim()).split(/\s+/).filter(Boolean);
-  const rest=allZones(current).filter(z=>!terms.length||matchesQuery(z,terms,lang,at)).sort((a,b)=>compareZones(a,b,lang,at));
-  const includeUtc=!terms.length||matchesQuery("UTC",terms,lang,at);
-  return includeUtc?["UTC",...rest]:rest;
+  return searchTimezoneRows(query,current,lang,at).map(r=>r.zone);
+}
+/** The zone itself when it is not one of the regular list entries (e.g. an unusual stored zone), else "". */
+export function unlistedZone(zone: string): string {
+  if (!zone || zone==="UTC" || zone==="Etc/UTC") return "";
+  allZones(""); return listed!.includes(zone) ? "" : zone;
 }
