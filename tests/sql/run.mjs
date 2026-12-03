@@ -752,6 +752,8 @@ const {testConversationExports}=await import('./conversation-exports.mjs');
 await testConversationExports({db,as,svc,hash,t,assert});
 const {testConversationList}=await import('./conversation-list.mjs');
 await testConversationList({db,as,svc,hash,t,assert});
+const {testLeaveConversation}=await import('./leave-conversation.mjs');
+await testLeaveConversation({db,as,svc,t,assert});
 const {testReplyContext}=await import('./reply-context.mjs');
 const {testRemovePublicName}=await import('./remove-public-name.mjs');
 await testReplyContext({db,as,svc,hash,t,assert});

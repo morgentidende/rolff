@@ -25,7 +25,7 @@ input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 .invite-email-head .contact-pick{flex:none;white-space:nowrap;min-height:44px;padding:6px 4px}
 .contact-emails{display:flex;flex-direction:column;gap:6px;margin:8px 0 4px}
 .contact-emails .meta{margin:0}
-.contact-vcf-row{margin:4px 0 2px}.contact-vcf-row .contact-vcf{min-height:44px;padding:6px 0;font-size:14px}.contact-empty-hint{margin:8px 0 4px}
+.contact-empty-hint{margin:8px 0 4px}
 .contact-email-opt{width:100%;justify-content:flex-start;text-align:left}
 input:where(:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file])):focus,select:focus,textarea:focus{border-color:var(--field-focus);outline:2px solid var(--field-focus);outline-offset:1px}
 /* Chrome/Safari paint a light yellow/white :-webkit-autofill background that overrides the field colour, including in dark theme. An inset box-shadow and a very long background-color transition keep the app's field tokens; the focus ring stays on outline and border (not box-shadow). .is-autofilled is a QA hook that shares this exact paint. */
@@ -261,9 +261,9 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 /* Contact names remain private; native dialog supplies focus trapping/restoration. */
 .contact-button{touch-action:pan-y;-webkit-touch-callout:none;user-select:none}
 .contact-heading{font:inherit;color:inherit;background:transparent;border:0;min-height:44px;padding:0;max-width:100%;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.contact-alias-dialog{position:fixed;inset:auto auto 0 50%;transform:translateX(-50%);margin:0;width:min(100%,560px);max-height:88dvh;overflow:auto;border:1px solid var(--border);border-radius:18px 18px 0 0;background:var(--card);color:var(--text);padding:8px 18px max(18px,env(safe-area-inset-bottom));box-shadow:0 -6px 30px #0003}
+/* Full cards on the front page sit at the top (56px = FRONT_CARD_TOP / .overlay.top-overlay padding-top). In a conversation, JS sets top from chatCardTop(). */
+.contact-alias-dialog{position:fixed;inset:56px auto auto 50%;bottom:auto;transform:translateX(-50%);margin:0;width:min(calc(100% - 24px),560px);max-height:min(88dvh,calc(var(--vv-h,100dvh) - 68px));overflow:auto;overscroll-behavior:contain;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--text);padding:8px 18px 16px;box-shadow:0 12px 36px rgba(0,0,0,.3);box-sizing:border-box}
 .contact-alias-dialog::backdrop{background:#0008}.contact-alias-dialog input{font:inherit}.msg.mine .message-time{opacity:.8}
-@media(min-width:640px){.contact-alias-dialog{inset:50% auto auto 50%;transform:translate(-50%,-50%);border-radius:18px}}
 
 .receive-fields{border:0;padding:0;margin:0;min-width:0}.timezone-choices{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin:8px 0;min-width:0}.timezone-choices legend{font-size:14px}.timezone-choices select{font:inherit;width:100%;max-width:100%}.timezone-choices .notice p{margin:0 0 8px}.timezone-detected{margin:0 0 8px 0;padding-left:2px}
 
@@ -310,6 +310,12 @@ button.danger{background:#c0392b;color:#fff;border-color:#c0392b}button.danger:d
 .bullet-list li:last-child{margin:0}
 .bullet-list li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
 .bullet-list.check li::before{width:12px;height:12px;border-radius:0;top:.35em;background-color:var(--accent);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat}
+
+/* Live password checklist: unmet stays a muted dot; met uses the shared teal check. */
+.bullet-list.check li.met{color:var(--text)}
+.bullet-list.check li.unmet{color:var(--muted)}
+.bullet-list.check li.unmet::before{width:7px;height:7px;border-radius:50%;top:.55em;background-color:var(--muted);-webkit-mask:none;mask:none}
+.bullet-list.pw-rules{margin:8px 0 12px}
 
 .privacy form{margin:0}
 .danger-card{border:1.5px solid #c0392b;border-radius:14px;padding:12px 14px 14px;background:color-mix(in srgb,#c0392b 5%,var(--card))}
@@ -417,11 +423,11 @@ textarea.fixed-text{font:inherit;font-size:16px;line-height:1.4;resize:none;heig
    visibility keeps the layout stable; dialogs rendered inside the composer stay visible. */
 :root:has(dialog[open]) .chat-wrap .card.composer,:root:has(.overlay) .chat-wrap .card.composer{visibility:hidden}
 .chat-wrap .card.composer dialog[open]{visibility:visible}
-/* Keyboard: bottom sheets/dialogs end at the top of the keyboard and never grow taller than the visible area. */
+/* Keyboard: overlays end at the top of the keyboard; top-positioned cards never grow taller than the visible area. */
 .overlay{bottom:var(--kbd-inset,0px)}
 .overlay:not(.anchored-overlay) .sheet{max-height:min(88dvh,calc(var(--vv-h,100dvh) - 16px - env(safe-area-inset-top)))}
 :root[data-keyboard] .overlay:not(.anchored-overlay) .sheet{padding-bottom:12px}
-.contact-alias-dialog{bottom:var(--kbd-inset,0px);max-height:min(88dvh,calc(var(--vv-h,100dvh) - 16px - env(safe-area-inset-top)))}
+.contact-alias-dialog{bottom:auto;max-height:min(88dvh,calc(var(--vv-h,100dvh) - 68px))}
 :root[data-keyboard] .contact-alias-dialog{padding-bottom:12px}
 dialog.composer-upgrade,dialog.blocking-dialog{bottom:var(--kbd-inset,0px);max-height:min(85dvh,calc(var(--vv-h,100dvh) - 32px));overflow:auto}
 .contact-alias-dialog::backdrop,.composer-upgrade::backdrop{background:#000b}
@@ -445,9 +451,6 @@ button.text-link,button.text-danger{background:transparent;border:0;min-height:4
 button.text-link{color:var(--accent)}
 button.text-danger{color:#c0392b}[data-theme=dark] button.text-danger{color:#ff8a80}
 button.text-link:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}button.text-danger:hover{background:color-mix(in srgb,#c0392b 10%,transparent)}
-button.danger-outline{background:transparent;color:#c0392b;border:1.5px solid color-mix(in srgb,#c0392b 70%,transparent);width:100%;font-weight:600}
-[data-theme=dark] button.danger-outline{color:#ff8a80;border-color:color-mix(in srgb,#ff8a80 60%,transparent)}
-button.danger-outline:hover{background:color-mix(in srgb,#c0392b 8%,transparent)}
 .sheet-danger-zone{margin-top:22px;padding-top:14px;border-top:1px solid var(--border);display:flex;justify-content:center}
 /* Primary action row (Gem, and similar). Close is the ✕, so a single full-width button. */
 .dialog-actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
@@ -467,7 +470,6 @@ button.danger-outline:hover{background:color-mix(in srgb,#c0392b 8%,transparent)
 .member-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .member-actions button{min-height:36px;padding:4px 12px;font-size:14px}
 .member-note{margin:14px 0 0;font-size:13px;line-height:1.45}
-.member-leave{margin-top:22px;padding-top:16px;border-top:1px solid var(--border)}
 /* Settings rows with a switch (Notifikationer) */
 .push-lead{margin:2px 0 14px;font-size:15px;line-height:1.45;color:var(--text)}
 .setting-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--bg) 45%,var(--card))}
@@ -489,40 +491,46 @@ details.more summary::after{content:"";margin-left:auto;margin-right:4px;width:8
 details.more[open] summary::after{transform:rotate(-135deg)}
 details.more p{font-size:13.5px;line-height:1.5;color:var(--muted);margin:0 0 10px}
 /* Modtagetider */
-.times .wrow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 12px minmax(0,1fr) 44px;gap:6px;border-radius:10px}
-.times .wrow{padding:3px}
-.times .wrow.needs-attention{padding:3px;margin:0}
-.wrow button.rm{width:44px;min-width:44px;min-height:44px;border-radius:50%}
 .wnote{margin:0 0 8px}
 .field-hint-block{margin:4px 0 10px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .field-hint-block .field-hint{margin:0}
-.times-actions{display:grid;grid-template-columns:1fr;gap:10px;margin-top:6px}
-
+/* Primary action sits on the right, at its natural width; the "Gemt" / copy note takes the space on the left. */
+.times-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;margin-top:6px}
 .times-actions.sheet-actions,.sheet:not(.anchored-card) .times-actions.sheet-actions{
-  position:sticky;bottom:0;margin:8px -18px 0;padding:8px 18px 12px;border-top:1px solid var(--border);
+  position:sticky;bottom:0;margin:8px -18px 0;padding:8px 18px 12px;border-top:1px solid var(--border);background:var(--card);
 }
-.times-actions.sheet-actions button{min-height:44px}
-
-.times-actions button{min-height:48px;width:100%;white-space:nowrap;font-weight:600}
-.times-saved{text-align:right;margin:6px 0 0}
-/* Per-day receive times, Google Business-style: one fixed row per weekday. */
+.times-actions button{min-height:44px;width:auto;min-width:112px;padding:8px 24px;white-space:nowrap;font-weight:600;flex:none;margin-left:auto}
+.times-actions .times-saved{flex:1;min-width:0;text-align:left;margin:0;font-size:13.5px}
 .times .switch{margin:2px 0 6px}
-.daylist{display:flex;flex-direction:column;gap:0;margin:2px 0 0}
-.dayrow{padding:2px 0}
-.dayrow{display:flex;align-items:flex-start;gap:4px;padding:1px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 80%,transparent)}
+/* Timezone choice: the chosen zone sits under its option in a larger, readable line (also after reopening the card). */
+.tz-option{align-items:flex-start;margin:4px 0 8px}
+.tz-option input{margin-top:1px}
+.tz-text{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tz-title{font-size:16px}
+.tz-value{font-size:16px;font-weight:650;line-height:1.3;color:var(--accent);overflow-wrap:anywhere}
+.tz-picker{margin-top:4px}
+.tz-picker-wait{min-height:316px}
+/* A multi-row list has no dropdown chevron. */
+.timezone-choices select[size]:not([size="1"]){background-image:none;padding-right:10px}
+/* Per-day receive times, Google Business-style: one row per weekday with Åben/Lukket, from–to windows, add and copy. */
+.days-title{font-size:16px;margin:14px 0 2px}
+.days-hint{margin:0 0 8px;font-size:13.5px;line-height:1.4}
+.daylist{display:flex;flex-direction:column;gap:0;margin:2px 0 0;transition:opacity .15s}
+.daylist.is-off{opacity:.5;pointer-events:none;user-select:none}
+.dayrow{padding:8px 0;border-bottom:1px solid color-mix(in srgb,var(--border) 80%,transparent)}
 .dayrow:last-child{border-bottom:0}
-.dayrow-main{flex:1;min-width:0;display:grid;grid-template-columns:36px 40px minmax(0,1fr);gap:6px;align-items:center}
-.day-label{font-weight:650;font-size:13.5px;letter-spacing:.01em}
-.dayrow .toggle-switch{width:40px;min-width:40px;height:24px;min-height:24px}
-.dayrow .toggle-switch .switch-knob{width:18px;height:18px;top:3px;left:3px}
-.dayrow .toggle-switch[aria-checked=true] .switch-knob{transform:translateX(16px)}
-.day-closed{color:var(--muted);font-size:13.5px;line-height:1.2}
-.day-ranges{display:flex;flex-direction:column;gap:4px;min-width:0}
-.times .day-ranges .wrow{display:grid;grid-template-columns:minmax(0,1fr) 10px minmax(0,1fr) 32px;gap:4px;align-items:center;padding:0;margin:0}
-.times .day-ranges .wrow select.tsel{min-height:32px;padding:2px 44px 2px 2px;font-size:13.5px}
-.times .day-ranges .wrow button.rm{width:32px;min-width:32px;min-height:32px}
-.dayrow-actions{display:flex;flex-direction:column;gap:0;flex:none;padding-top:0}
-.dayrow-actions .icon{width:32px;min-width:32px;min-height:32px;color:var(--muted);border-radius:8px;font-size:18px;line-height:1}
+.dayrow-head{display:flex;align-items:center;gap:10px;min-height:32px}
+.day-label{flex:1;min-width:0;font-weight:650;font-size:16px}
+.day-open,.day-closed{font-size:14px;color:var(--muted)}
+.day-open{color:var(--text)}
+button.toggle-switch[aria-checked=false]{background:color-mix(in srgb,var(--muted) 45%,var(--card))}
+.day-ranges{display:flex;flex-direction:column;gap:8px;margin-top:8px;min-width:0}
+.times .wrow{display:grid;grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr) 44px;gap:6px;align-items:center;padding:0;margin:0}
+.times .wrow select.tsel{min-height:44px;padding:8px 44px 8px 12px;text-align:left;text-align-last:left;font-size:16px}
+.wrow .dash{text-align:center;color:var(--muted)}
+.wrow button.icon{width:44px;min-width:44px;min-height:44px;padding:0;color:var(--muted);border-radius:50%;display:inline-grid;place-items:center;background:transparent;border:0}
+.wrow button.day-add{color:var(--accent)}
+.day-copy{align-self:flex-start;min-height:36px;padding:4px 2px;border:0;background:transparent;color:var(--accent);font-size:14px;font-weight:600;text-align:left;width:auto}
 .dayrow.needs-attention{border-radius:8px;box-shadow:inset 0 0 0 1.5px var(--warn-b, #c47b00)}
 /* Front page: two pills on one row (Download webapp = outlined secondary, Invitér til Rolff = primary). */
 .convlist-head{justify-content:flex-end;flex-wrap:nowrap;gap:8px;padding:2px 16px 6px}
@@ -728,9 +736,9 @@ html.modal-open,html.modal-open body,:root:has(dialog[open]),:root:has(dialog[op
 }
 .topbar.chat:has(.menu){pointer-events:none}.topbar.chat:has(.menu) .menu{pointer-events:auto}
 
-/* Cards opened from inside a conversation: anchored top, directly under the chat header (padding-top is the header's
-   bottom edge, set from JS), scrollable, never taller than the visible area above the keyboard (the overlay ends at
-   --kbd-inset). Front-page cards keep their usual position. */
+/* Full cards sit at the top: under the chat header in a conversation (padding-top is the header's bottom edge, set
+   from JS), or 56px below the top on the front page (same margin as below the status bar). Scrollable, never taller
+   than the visible area above the keyboard (the overlay ends at --kbd-inset). Icon-anchored dropdowns are unchanged. */
 .overlay.top-overlay{align-items:flex-start;justify-content:center;padding:56px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));box-sizing:border-box}
 .overlay.top-overlay .sheet{width:100%;max-width:560px;max-height:100%;border:1px solid var(--border);border-radius:16px;padding:8px 16px 16px;box-shadow:0 12px 36px rgba(0,0,0,.3);overflow-y:auto;overscroll-behavior:contain;animation:anchored-in .14s ease-out}
 .overlay.top-overlay .confirm-card{max-height:100%;overflow-y:auto;overscroll-behavior:contain}
@@ -792,6 +800,13 @@ dialog[open]::backdrop{animation:rolff-fade-in var(--card-in-ms) ease-out both}
 /* Long-press "Blokér ord eller emne" chooser: two equal destinations, not a primary/secondary pair. */
 .block-pick{display:flex;flex-direction:column;gap:8px;margin:4px 0 8px}
 .block-pick button{width:100%;min-height:48px;border-radius:10px;font-weight:600;justify-content:center}
+
+.convleft{margin-left:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.leave-card .leave-export{width:100%;margin:0 0 14px}
+.leave-card .check-row{align-items:flex-start}
+.leave-card .check-row span{line-height:1.35}
+.leave-card .leave-hide-note{margin:0 0 16px;padding-left:36px}
+.leave-card .field-hint{margin:-4px 0 10px 36px}
 
 /* Filter report sheet (long-press / blocked-notice). */
 .msg-report{display:flex;flex-direction:column;gap:8px}
