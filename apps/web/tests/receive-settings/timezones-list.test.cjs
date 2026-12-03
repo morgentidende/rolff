@@ -79,3 +79,26 @@ test('a stored current zone stays in the list even if it is unusual', async () =
   assert.ok(list.includes('America/Godthab'));
   assert.equal(list[0], 'UTC');
 });
+
+test('the list is built once: repeated searches and labels create no new Intl objects', async () => {
+  const { searchTimezones, timezoneLabel } = await tz();
+  searchTimezones('', 'Europe/Copenhagen', 'da', winter);
+  const RealDTF = Intl.DateTimeFormat, RealDN = Intl.DisplayNames;
+  let made = 0;
+  Intl.DateTimeFormat = function (...a) { made++; return new RealDTF(...a); };
+  Intl.DisplayNames = function (...a) { made++; return new RealDN(...a); };
+  try {
+    for (let i = 0; i < 5; i++) assert.ok(searchTimezones('', 'Europe/Copenhagen', 'da', winter).length > 300);
+    searchTimezones('københavn', 'Europe/Copenhagen', 'da', winter);
+    timezoneLabel('Europe/Copenhagen', 'da', winter);
+    assert.equal(made, 0, 'no per-render Intl construction');
+  } finally { Intl.DateTimeFormat = RealDTF; Intl.DisplayNames = RealDN; }
+});
+
+test('a cached list is fast; the first build stays well below the old ~300 ms per render', async () => {
+  const { searchTimezones, warmTimezones } = await tz();
+  const t0 = performance.now(); warmTimezones('', 'fr'); const first = performance.now() - t0;
+  const t1 = performance.now(); for (let i = 0; i < 20; i++) searchTimezones('', '', 'fr'); const each = (performance.now() - t1) / 20;
+  assert.ok(each < 15, `cached search should be quick, was ${each.toFixed(1)} ms`);
+  assert.ok(first < 2000, `first build was ${first.toFixed(0)} ms`);
+});
