@@ -28,7 +28,8 @@ test('Ikke sendt box can send the blocked text to the Rolff team with a comment'
         assert.ok(sheet);
         assert.ok(sheet.querySelector('button[aria-label="Luk"]'));
         assert.match(sheet.textContent, /Opdigtet blokeret testbesked\./);
-        assert.match(sheet.textContent, /Beskeden blev blokeret ved en fejl/);
+        assert.doesNotMatch(sheet.textContent, /Beskeden blev blokeret ved en fejl/);
+        assert.equal(sheet.querySelector('.notice.compact'), null);
         assert.match(sheet.textContent, /Ikke sendt \(blokeret\)/);
         const ta = sheet.querySelector('#mrc');
         Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(ta, 'Det var roligt ment.');

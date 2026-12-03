@@ -24,8 +24,6 @@ const copy = {
     intro: "Det her sendes til Rolff-teamet:",
     received: "Modtaget besked",
     blocked: "Ikke sendt (blokeret)",
-    reasonReceived: "Beskeden er for grov",
-    reasonBlocked: "Beskeden blev blokeret ved en fejl",
     comment: "Kommentar (valgfrit)",
     commentHint: "Skriv gerne, hvorfor du mener, at filteret har taget fejl.",
     err: "Kunne ikke sende. Prøv igen senere.",
@@ -40,8 +38,6 @@ const copy = {
     intro: "This is what is sent to the Rolff team:",
     received: "Received message",
     blocked: "Not sent (blocked)",
-    reasonReceived: "The message is too harsh",
-    reasonBlocked: "The message was blocked by mistake",
     comment: "Comment (optional)",
     commentHint: "You can say why you think the filter got it wrong.",
     err: "Could not send. Try again later.",
@@ -75,7 +71,6 @@ export function MessageReportForm({
   const [busy, setBusy] = useState(false);
   const [ok, setOk] = useState(false);
   const [err, setErr] = useState<"" | "err" | "limit">("");
-  const reason = draft.kind === "received" ? t.reasonReceived : t.reasonBlocked;
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,7 +111,6 @@ export function MessageReportForm({
         </p>
         <p className="msg-report-body">{draft.messageText || "–"}</p>
       </div>
-      <p className="notice compact" role="note">{reason}</p>
       <label htmlFor="mrc">{t.comment}</label>
       <p className="meta" id="mrc-hint">{t.commentHint}</p>
       <textarea

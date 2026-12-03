@@ -817,7 +817,7 @@ dialog[open]::backdrop{animation:rolff-fade-in var(--card-in-ms) ease-out both}
 /* Filter report sheet (long-press / blocked-notice). */
 .msg-report{display:flex;flex-direction:column;gap:8px}
 .msg-report .meta{margin:0}
-.msg-report-quote{margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.msg-report-quote{margin:4px 0 6px;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
 .msg-report-meta{margin:0 0 6px;font-size:13px;color:var(--muted)}
 .msg-report-body{margin:0;font-size:15px;overflow-wrap:anywhere;white-space:pre-wrap}
 .blockbox-report{align-self:flex-start;min-height:36px;margin-top:2px;padding:4px 0;background:transparent;border:0;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
