@@ -343,9 +343,10 @@ export function focusAfterCardOpen(el: HTMLElement | null | undefined, live: { c
   const card = el.closest("dialog, .sheet") ?? el;
   let done = false;
   const once = () => { if (done || live.cancelled) return; done = true; card.removeEventListener("animationend", onEnd); go(); };
-  const onEnd = (e: AnimationEvent) => {
+  const onEnd = (e: Event) => {
     if (e.target !== card) return;
-    if (e.animationName && e.animationName !== "rolff-card-in") return;
+    const name = "animationName" in e ? String((e as AnimationEvent).animationName) : "";
+    if (name && name !== "rolff-card-in") return;
     once();
   };
   card.addEventListener("animationend", onEnd);
