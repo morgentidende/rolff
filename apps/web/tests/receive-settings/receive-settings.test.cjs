@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { env, delay, button, label, click, openConversation, openTimes, webRoot } = require('./support.cjs');
+const { env, delay, button, label, click, openConversation, openTimes, webRoot, AUTOSAVE_MS, waitUntil, waitSaved, closeTimes, toastPill } = require('./support.cjs');
 const label0 = label;
 // The long timezone list is built while the browser is idle (that is what keeps the card fast), so tests wait for it.
 async function zoneEl(d, sel = '#timezone-results') {
@@ -66,15 +66,16 @@ test('enabling modtagetider prefills Mon-Sun 18-19 as seven fixed day rows', { t
     assert.ok(on, 'all days on');
     const times = [...d.querySelectorAll('.dayrow')].map(row => [...row.querySelectorAll('select')].map(s => s.value));
     assert.ok(times.every(t => t[0] === String(18 * 60) && t[1] === String(19 * 60)), 'each day is 18:00–19:00');
-    assert.equal(button(d, 'Gem').disabled, false, 'Gem enabled with default windows');
-    assert.ok(![...d.querySelectorAll('.times-actions button')].some(b => /^(Annuller|Cancel)$/.test(b.textContent.trim())), 'no Annuller; the sheet ✕ closes');
+    assert.ok(![...d.querySelectorAll('button')].some(b => /^(Gem|Save)$/.test(b.textContent.trim())), 'no Gem button');
+    assert.ok(!d.querySelector('.times-save, .times-actions'), 'no sticky save footer');
+    assert.ok(![...d.querySelectorAll('button')].some(b => /^(Annuller|Cancel)$/.test(b.textContent.trim())), 'no Annuller; the sheet ✕ closes');
     assert.ok(d.querySelector('.sheethead button[aria-label="Luk"]'), 'sheet ✕ is present');
   } finally {
     await fixture.close();
   }
 });
 
-test('Gem explains when enabled with every day off; nothing is saved', { timeout: 10000 }, async () => {
+test('enabling with every day off is explained and nothing is saved', { timeout: 10000 }, async () => {
   const fixture = await env(false);
   const { d, w } = fixture;
   try {
@@ -85,15 +86,16 @@ test('Gem explains when enabled with every day off; nothing is saved', { timeout
     assert.ok([...d.querySelectorAll('.day-closed')].length === 7 && [...d.querySelectorAll('.day-closed')].every(n => /^Lukket$/.test(n.textContent || '')), 'off days say Lukket');
     const hint = [...d.querySelectorAll('.times .meta, .times [role=status]')].map(n => n.textContent || '').join(' ');
     assert.match(hint, /Tilføj mindst ét tidsrum|Add at least one time window/i);
-    const gem = button(d, 'Gem'); assert.equal(gem.disabled, false, 'still tappable'); assert.equal(gem.getAttribute('aria-disabled'), 'true');
-    const before = w.__receiveSaves ?? 0; await click(gem); assert.equal(w.__receiveSaves ?? 0, before, 'nothing saved');
-    assert.ok([...d.querySelectorAll('.times [role=alert]')].some(n => /Tilføj mindst ét tidsrum/.test(n.textContent)), 'tap shows why');
+    const before = w.__receiveSaves ?? 0;
+    await delay(AUTOSAVE_MS + 120);
+    assert.equal(w.__receiveSaves ?? 0, before, 'nothing saved');
+    assert.ok([...d.querySelectorAll('.times [role=alert]')].some(n => /Tilføj mindst ét tidsrum/.test(n.textContent)), 'autosave attempt shows why');
   } finally {
     await fixture.close();
   }
 });
 
-test('overlapping ranges on the same day are merged automatically on Gem', { timeout: 10000 }, async () => {
+test('overlapping ranges on the same day are merged automatically on autosave', { timeout: 10000 }, async () => {
   const fixture = await env(false);
   const { d, w } = fixture;
   try {
@@ -101,30 +103,31 @@ test('overlapping ranges on the same day are merged automatically on Gem', { tim
     const mon = d.querySelectorAll('.dayrow')[0];
     assert.equal(mon.querySelectorAll('.wrow').length, 2, 'Monday shows two ranges');
     const before = w.__receiveSaves ?? 0;
-    await click(button(d, 'Gem'));
-    assert.equal(w.__receiveSaves, before + 1, 'saved after auto-merge');
+    mon.querySelectorAll('select')[0].dispatchEvent(new w.Event('change', { bubbles: true }));
+    await waitSaved(w, before, 'saved after auto-merge');
     assert.deepEqual(JSON.parse(JSON.stringify(w.__receiveLastSave.windows)), [{ weekday: 1, start_minute: 1020, end_minute: 1200 }, { weekday: 3, start_minute: 1080, end_minute: 1140 }]);
     assert.equal(d.querySelectorAll('.dayrow')[0].querySelectorAll('.wrow').length, 1, 'Monday shows the merged range');
   } finally { await fixture.close(); }
 });
 
-test('start = end is explained on Gem; overnight windows are allowed and explained', { timeout: 10000 }, async () => {
+test('start = end is explained and not saved; overnight windows are allowed and explained', { timeout: 10000 }, async () => {
   const fixture = await env(false);
   const { d, w } = fixture;
   try {
     await openTimes(d, w, { enabled: true, windows: [{ weekday: 2, start_minute: 1200, end_minute: 1200 }, { weekday: 5, start_minute: 1320, end_minute: 120 }] });
     assert.match(d.querySelector('.times').textContent, /fortsætter det over midnat/);
     const before = w.__receiveSaves ?? 0;
-    await click(button(d, 'Gem'));
+    const tue = d.querySelectorAll('.dayrow')[1];
+    tue.querySelector('select').dispatchEvent(new w.Event('change', { bubbles: true }));
+    await delay(AUTOSAVE_MS + 120);
     assert.equal(w.__receiveSaves ?? 0, before);
     assert.match(d.querySelector('.times [role=alert]').textContent, /Start og slut er ens for tirsdag/);
-    await click(d.querySelectorAll('.dayrow')[1].querySelector('.toggle-switch'));
-    await click(button(d, 'Gem'));
-    assert.equal(w.__receiveSaves, before + 1, 'overnight window alone saves');
+    await click(tue.querySelector('.toggle-switch'));
+    await waitSaved(w, before, 'overnight window alone saves');
   } finally { await fixture.close(); }
 });
 
-test('timezone picker is always visible; Gem saves the zone right away', { timeout: 10000 }, async () => {
+test('timezone picker is always visible when a fixed zone is on', { timeout: 10000 }, async () => {
   const fixture = await env(false);
   const { d, w } = fixture;
   try {
@@ -139,9 +142,6 @@ test('timezone picker is always visible; Gem saves the zone right away', { timeo
     assert.equal(zoneValue(d), 'Europe/Copenhagen');
     assert.ok(list.querySelector('[aria-selected="true"] .tz-option-check svg'), 'selected row has a check icon');
     assert.ok(!/Opdateres, når du åbner/.test(d.querySelector('.times').textContent));
-    await click(button(d, 'Gem'));
-    assert.equal(w.__receiveLastSave.timezone, 'Europe/Copenhagen');
-    assert.equal(w.__receiveLastConv, '20000000-0000-4000-8000-000000000001');
   } finally { await fixture.close(); }
 });
 
@@ -160,8 +160,9 @@ test('timezone list starts with UTC, shows UTC offsets, and can save UTC', { tim
     const cph = labels[values.indexOf('Europe/Copenhagen')];
     assert.match(cph, /UTC[+-]\d/);
     assert.match(cph, /København/);
+    const before = w.__receiveSaves ?? 0;
     await pickZone(d, 'UTC');
-    await click(button(d, 'Gem'));
+    await waitSaved(w, before);
     assert.equal(w.__receiveLastSave.timezone, 'UTC');
   } finally { await fixture.close(); }
 });
@@ -197,8 +198,7 @@ test('plus adds a second range on one day; copy sends that day to all days', { t
     assert.equal(d.querySelectorAll('.day-closed').length, 0, 'copy turned other days on');
     assert.equal(d.querySelectorAll('.day-copy').length, 1, 'still only one copy link after every day is open');
     const before = w.__receiveSaves ?? 0;
-    await click(button(d, 'Gem'));
-    assert.equal(w.__receiveSaves, before + 1);
+    await waitSaved(w, before);
     const byDay = new Map();
     for (const wdw of w.__receiveLastSave.windows) {
       byDay.set(wdw.weekday, (byDay.get(wdw.weekday) || 0) + 1);
@@ -212,11 +212,14 @@ test('the week is collapsed and not saved over when receive times are off', { ti
   const fixture = await env(false);
   const { d, w } = fixture;
   try {
-    await openTimes(d, w, { enabled: false, windows: [{ weekday: 2, start_minute: 600, end_minute: 720 }] });
+    await openTimes(d, w, { enabled: true, windows: [{ weekday: 2, start_minute: 600, end_minute: 720 }] });
+    assert.ok(d.querySelector('.times-details').classList.contains('is-open'));
+    const before = w.__receiveSaves ?? 0;
+    await click(enableSwitch(d));
     assert.ok(!d.querySelector('.times-details').classList.contains('is-open'), 'days are collapsed while off');
     assert.match(d.querySelector('#days-hint').textContent, /Modtagetider er slået fra/);
-    // Untouched week + Gem while off: the server gets exactly what was saved, not a preview.
-    await click(button(d, 'Gem'));
+    // Turning off without editing the week keeps the stored windows, not a preview.
+    await waitSaved(w, before);
     assert.deepEqual(JSON.parse(JSON.stringify(w.__receiveLastSave.windows)), [{ weekday: 2, start_minute: 600, end_minute: 720 }]);
     assert.equal(w.__receiveLastSave.enabled, false);
     await turnOn(d);
@@ -249,7 +252,8 @@ test('the week is edited like Google Business: Åben/Lukket, from–to, extra wi
     assert.equal(rows()[0].querySelectorAll('select')[0].value, '540');
     await click(rows()[0].querySelector('.day-copy'));
     assert.ok([...rows()].every(r => [...r.querySelectorAll('select')].map(x => x.value).join() === '540,960'), 'Monday copied to every day');
-    await click(button(d, 'Gem'));
+    const before = w.__receiveSaves ?? 0;
+    await waitSaved(w, before);
     const saved = JSON.parse(JSON.stringify(w.__receiveLastSave.windows));
     assert.equal(saved.length, 7);
     assert.ok(saved.every(x => x.start_minute === 540 && x.end_minute === 960));
@@ -267,11 +271,12 @@ test('the chosen timezone is shown in the larger row text for fixed and for devi
     assert.ok(chosen.closest('label').textContent.includes('Brug en fast tidszone'), 'zone sits inside the fixed row');
     assert.ok(!d.querySelector('.timezone-detected'), 'no device line while fixed is chosen');
     await zoneEl(d);
+    const before = w.__receiveSaves ?? 0;
     await pickZone(d, 'Africa/Douala'); await delay(25);
     assert.match(d.querySelector('.tz-chosen').textContent, /Douala – Cameroun/);
-    await click(button(d, 'Gem'));
+    await waitSaved(w, before);
     // Close and reopen the card: the saved zone is shown again at once.
-    await click(d.querySelector('.sheethead button[aria-label="Luk"]'));
+    await closeTimes(d);
     await delay(300);
     await click(label0(d, 'Menu'));
     await click(button(d, 'Modtagetider'));
@@ -298,13 +303,10 @@ test('the long timezone list is not built or rendered until a fixed timezone is 
   } finally { await fixture.close(); }
 });
 
-test('Gem is right-aligned at its natural width and has no full-width rule (ROLFF button rule)', () => {
+test('the card has no Gem footer; time selects keep the shared chevron', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(webRoot, 'src/styles.css'), 'utf8');
-  const actions = css.match(/\.times-actions\{[^}]*\}/)[0];
-  assert.match(actions, /justify-content:flex-end/);
-  const btn = css.match(/\.times-actions button\{[^}]*\}/)[0];
-  assert.match(btn, /width:auto/);
-  assert.doesNotMatch(btn, /width:100%/);
+  assert.doesNotMatch(css, /\.times-save\{/);
+  assert.doesNotMatch(css, /\.times-actions\{/);
   // Dropdown selects keep the shared chevron: 16px from the right edge, 44px text padding.
   assert.match(css, /select\{appearance:none[^}]*padding-right:44px[^}]*background-position:right 16px center/);
   assert.match(css, /\.times \.wrow select\.tsel\{[^}]*padding:8px 44px 8px 12px/);
@@ -335,5 +337,88 @@ test('the timezone list is a custom listbox: keyboard, aria-selected and no nati
     assert.equal(zoneValue(d), 'UTC', 'Enter selects the active option');
     const css = require('node:fs').readFileSync(require('node:path').join(webRoot, 'src/styles.css'), 'utf8');
     assert.match(css, /\.tz-list::-webkit-scrollbar/);
+  } finally { await fixture.close(); }
+});
+
+
+test('a change is debounced and not saved immediately', { timeout: 10000 }, async () => {
+  const fixture = await env(false);
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
+    const before = w.__receiveSaves ?? 0;
+    await pickZone(d, 'UTC');
+    await delay(Math.max(200, AUTOSAVE_MS - 350));
+    assert.equal(w.__receiveSaves ?? 0, before, 'still waiting for the debounce');
+    await waitSaved(w, before);
+    assert.equal(w.__receiveLastSave.timezone, 'UTC');
+  } finally { await fixture.close(); }
+});
+
+test('closing the card flushes a pending save at once and shows the saved pill', { timeout: 10000 }, async () => {
+  const fixture = await env(false);
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
+    const before = w.__receiveSaves ?? 0;
+    await pickZone(d, 'UTC');
+    await closeTimes(d);
+    await waitSaved(w, before, 'close flushes without waiting for the debounce');
+    await waitUntil(() => toastPill(d)?.classList.contains('is-shown'), 'saved pill is shown');
+    const pill = toastPill(d);
+    assert.equal(pill.textContent, 'Indstillinger for Modtagetider er gemt');
+    assert.ok(pill.classList.contains('is-success'), 'check mark via is-success');
+  } finally { await fixture.close(); }
+});
+
+test('closing without a change shows no pill', { timeout: 10000 }, async () => {
+  const fixture = await env(false);
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
+    const before = w.__receiveSaves ?? 0;
+    await closeTimes(d);
+    await delay(200);
+    assert.equal(w.__receiveSaves ?? 0, before, 'nothing saved');
+    assert.equal(toastPill(d), null);
+  } finally { await fixture.close(); }
+});
+
+test('a failed save keeps the local state and shows an error pill on close', { timeout: 10000 }, async () => {
+  const fixture = await env(false);
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: false, mode: 'fixed', timezone: 'Europe/Copenhagen' });
+    w.__receiveSaveError = 'synthetic_save_failed';
+    const attempts = w.__receiveSaveAttempts ?? 0;
+    await turnOn(d);
+    assert.equal(enableSwitch(d).getAttribute('aria-checked'), 'true', 'local switch stays on');
+    await delay(AUTOSAVE_MS + 120);
+    assert.ok((w.__receiveSaveAttempts ?? 0) > attempts, 'save was attempted');
+    assert.equal(w.__receiveSaves ?? 0, 0, 'failed save is not counted as saved');
+    assert.match(d.querySelector('.times ~ .err, .times .err, .err')?.textContent || d.body.textContent, /Kunne ikke gemme Modtagetider/);
+    assert.equal(enableSwitch(d).getAttribute('aria-checked'), 'true', 'local state is kept');
+    await closeTimes(d);
+    await waitUntil(() => toastPill(d)?.textContent?.includes('Kunne ikke gemme Modtagetider'), 'error pill is shown');
+    const pill = toastPill(d);
+    assert.equal(pill.textContent, 'Kunne ikke gemme Modtagetider – prøv igen');
+    assert.ok(!pill.classList.contains('is-success'), 'error pill has no check');
+  } finally { await fixture.close(); }
+});
+
+test('English close pill uses the shared saved wording', { timeout: 10000 }, async () => {
+  const fixture = await env(false, false, { lang: 'en' });
+  const { d, w } = fixture;
+  try {
+    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
+    assert.equal(d.querySelector('.sheet h2')?.textContent, 'Receive times');
+    await zoneEl(d);
+    const before = w.__receiveSaves ?? 0;
+    await pickZone(d, 'UTC');
+    await closeTimes(d);
+    await waitSaved(w, before);
+    await waitUntil(() => toastPill(d)?.classList.contains('is-shown'), 'EN saved pill is shown');
+    assert.equal(toastPill(d).textContent, 'Receive time settings saved');
+    assert.ok(toastPill(d).classList.contains('is-success'));
   } finally { await fixture.close(); }
 });
