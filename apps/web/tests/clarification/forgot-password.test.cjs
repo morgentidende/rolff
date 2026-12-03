@@ -123,11 +123,12 @@ test('live match and mismatch on Konto and the reset page, independent of the ey
         assert.ok(dlg, 'new password card from recovery link');
         assert.ok(dlg.querySelector('button[aria-label="Luk"]'));
         assert.equal(d.querySelector('label[for=np2]').textContent, 'Gentag adgangskode');
-        fill(w, d.getElementById('np'), 'nytpass1');
-        fill(w, d.getElementById('np2'), 'nytpass2');
+        assert.ok(d.getElementById('nprules'));
+        fill(w, d.getElementById('np'), 'Solskov#42');
+        fill(w, d.getElementById('np2'), 'Solskov#43');
         await delay(20);
         assert.equal(d.querySelector('#nperr').textContent.trim(), 'Koderne er ikke ens');
-        fill(w, d.getElementById('np2'), 'nytpass1');
+        fill(w, d.getElementById('np2'), 'Solskov#42');
         await delay(20);
         assert.match(d.querySelector('#nperr').textContent, /Koderne er ens/);
         assert.equal(d.getElementById('np').type, 'password');
@@ -136,7 +137,7 @@ test('live match and mismatch on Konto and the reset page, independent of the ey
         assert.match(dlg.textContent, /Ny adgangskode gemt/);
         const upd = w.QA.calls.filter((c) => c.function === 'auth.updateUser');
         assert.equal(upd.length, 1);
-        assert.equal(upd[0].args.password, 'nytpass1');
+        assert.equal(upd[0].args.password, 'Solskov#42');
     } finally { await rec.close(); }
 });
 
