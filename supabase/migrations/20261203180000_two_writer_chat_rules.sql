@@ -304,7 +304,6 @@ declare me uuid:=auth.uid(); s public.conversation_receive_settings; had boolean
 begin
   if me is null then raise exception 'unauthenticated' using errcode='42501'; end if;
   if not public.is_active_member(p_conv, me) then raise exception 'not_member' using errcode='42501'; end if;
-  perform public._raise_if_not_two_writers(p_conv);
   perform pg_advisory_xact_lock(hashtextextended('rolff:receive:'||me::text,0));
   select * into s from public.conversation_receive_settings
     where user_id=me and conversation_id=p_conv for update;
