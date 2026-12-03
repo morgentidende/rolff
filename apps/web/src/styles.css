@@ -165,8 +165,12 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
 @keyframes search-in{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion:reduce){.searchbar{animation:none}}
 .searchbar input{border:0;min-width:0;flex:1;padding:6px 4px;background:transparent}.searchbar input:focus{outline:none}.searchbar .count{min-width:36px;text-align:right}
 .msg.hit{box-shadow:0 0 0 2px var(--accent)}mark.cur{background:var(--accent);color:var(--accent-text)}
-/* Pending invitations: one thin amber line, collapsed by default; expands smoothly (grid 0fr→1fr). */
-.pendbar{background:var(--warn);border:1px solid var(--warn-b);border-left-width:3px;border-radius:10px;font-size:14px;overflow:hidden}
+/* Pending invitations: one thin amber line, collapsed by default; expands smoothly (grid 0fr→1fr).
+   The outer slot also opens and closes on a 0fr↔1fr grid so the bar does not pop the message list when it arrives or leaves. */
+.pendbar-slot{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease}
+.pendbar-slot.is-in{grid-template-rows:1fr}
+.pendbar-slot-inner{min-height:0;overflow:hidden}
+.pendbar{background:var(--warn);border:1px solid var(--warn-b);border-radius:10px;font-size:14px;overflow:hidden}
 .pendbar-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:36px;padding:6px 10px;cursor:pointer;color:var(--text)}
 .pendbar-head:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:9px}
 .pendbar-dot{width:8px;height:8px;border-radius:50%;background:var(--warn-b);flex:none}
@@ -179,15 +183,21 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
 .pendbar-body{overflow:hidden}
 .pendbar-list{list-style:none;margin:0;padding:8px 8px 8px 10px;max-height:40vh;overflow-y:auto;border-radius:10px;}
 .pendbar.is-open .pendbar-list{padding-bottom:4px}
-.pendrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--warn-b) 35%,transparent)}
-.pendrow-main{flex:1;min-width:0}.pendrow-who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pendrow .meta{font-size:var(--type-meta-size);line-height:var(--type-meta-leading);margin:0}
-.pendrow-act{display:flex;gap:2px;flex:none}
+.pendrow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who act" "meta meta" "err err" "link link";align-items:start;column-gap:8px;row-gap:4px;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--warn-b) 35%,transparent)}
+.pendrow-main{display:contents}
+.pendrow-who{grid-area:who;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;padding-top:2px}
+.pendrow .meta{grid-area:meta;margin:0;font-size:var(--type-meta-size);line-height:var(--type-meta-leading)}
+.pendrow-err{grid-area:err}
+.pendrow-link{grid-area:link}
+.pendrow-act{grid-area:act;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.pendbar-btn{min-height:36px;min-width:44px;padding:6px 12px;font-size:14px;font-weight:600;border-radius:10px;border:1px solid var(--accent);background:transparent;color:var(--accent);text-decoration:none;flex:none}
+.pendbar-btn:disabled{opacity:.6}
+.pendbar-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .textbtn{background:none;border:0;color:var(--text);font:inherit;font-size:13px;padding:8px 8px;min-height:36px;border-radius:8px;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 .textbtn.strong{font-weight:700;color:var(--accent);text-decoration:none}
 .textbtn:focus-visible{outline:2px solid var(--accent)}
 .pendbar-note{font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted);margin:0;padding:0 10px 6px}
-@media (prefers-reduced-motion:reduce){.pendbar-body,.pendbar-chev{transition:none}}
+@media (prefers-reduced-motion:reduce){.pendbar-body,.pendbar-chev,.pendbar-slot{transition:none}}
 .field-msg{margin:4px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted)}
 .times select,.times input{font-size:16px}
 .switch{display:flex;align-items:center;gap:10px;color:var(--text);font-size:var(--type-body-size);margin:6px 0 10px}.switch input{width:22px;min-height:22px;accent-color:var(--accent)}
@@ -587,14 +597,16 @@ button.toggle-switch[aria-checked=false]{background:color-mix(in srgb,var(--mute
 .day-group:first-child > .day-sep{margin-top:4px}
 .day-sep + .msg.tailed{margin-top:2px}
 /* Keep the pending-approval banner above date pills; it lives outside the scroll area. */
-.chat-wrap > .pendbar,.chat-wrap > .notice.row{position:relative;z-index:3}
+.chat-wrap > .pendbar-slot,.chat-wrap > .pendbar,.chat-wrap > .notice.row{position:relative;z-index:3}
+/* Keep the message scrollbar below the banner and slightly inset, so it does not ride the banner's corner. */
+.chat-wrap:has(> .pendbar-slot.is-in) > .msgs,.chat-wrap:has(> .pendbar) > .msgs{margin-right:0;padding-right:16px;padding-top:2px}
 .msgs{gap:2px}
 .msg.tailed{margin-top:10px}
 :root{--mine:#c6ecdf;--mine-time:#36524d}
 [data-theme=dark]{--mine:#155545;--mine-time:#b8d4cc}
 .msg.mine .message-time{opacity:1;color:var(--mine-time)}
 .msg.theirs .message-time{opacity:1;color:var(--muted)}
-.pendbar{background:color-mix(in srgb,var(--warn) 65%,var(--card));border:1px solid color-mix(in srgb,var(--warn-b) 35%,transparent);border-left:3px solid var(--warn-b);border-radius:8px;font-size:13px}
+.pendbar{background:color-mix(in srgb,var(--warn) 65%,var(--card));border:1px solid color-mix(in srgb,var(--warn-b) 35%,transparent);border-radius:8px;font-size:13px}
 .pendbar-head{min-height:32px;padding:4px 10px}
 .pendbar.needs-me .pendbar-sum{font-weight:600}
 .pendbar-dot{width:6px;height:6px}

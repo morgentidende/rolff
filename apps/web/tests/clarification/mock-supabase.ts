@@ -17,7 +17,9 @@ let prefCloudSync = false;
 let prefRetention = 'unlimited'; // the server default since 2026-11-28 (keep until the user deletes)
 const fixtureInvite = { id: 'pending-invite-fixture', role: 'reader', invitee_email: 'advokat.test@example.invalid', consents: 1, required: 2, i_consented: true, mine: true };
 let pendingInvites: any[] = [fixtureInvite];
+let inviteDelayMs = 0;
 let memberInviteOk = false;
+export function setInviteDelay(ms: number) { inviteDelayMs = ms; }
 /** Replace the synthetic pending-invitation list (null restores the single default fixture). */
 export function setPendingInvites(list: any[] | null) { pendingInvites = list ?? [fixtureInvite]; }
 /** Let action:'member' invite-email calls succeed (pending approval) and append a pending row. */
@@ -42,7 +44,11 @@ const convOthers = () => {
     if (memberCount() >= 3) list.push({ user_id: '30000000-0000-4000-8000-000000000002', email: 'anden@example.invalid', alias: null });
     return list;
 };
-const conv = () => ({ id: cid, role: 'parent', members: memberCount(), others: convOthers(), color: 'teal' });
+const pendingHint = () => {
+    const one = pendingInvites.find((i) => !i.expired) ?? pendingInvites[0];
+    return one ? { pending_invitee: one.invitee_email ?? null, pending_invitation_id: one.id } : { pending_invitee: null, pending_invitation_id: null };
+};
+const conv = () => ({ id: cid, role: 'parent', members: memberCount(), others: convOthers(), color: 'teal', ...pendingHint() });
 function query() {
     const p: any = Promise.resolve({ data: [], error: null });
     for (const k of ['select', 'eq', 'order', 'maybeSingle', 'delete', 'update', 'insert'])
@@ -77,6 +83,11 @@ function rpc(name: string, args: any) {
         data = '60000000-0000-4000-8000-000000000099';
     if (name === 'list_conversation_members')
         data = [{ user_id: uid, label: 'Testperson', role: 'parent', me: true }, { user_id: other, label: 'Testkontakt', role: 'parent', me: false }];
+    if (name === 'list_pending_invitations' && inviteDelayMs > 0) {
+        const delayed: any = new Promise(resolve => setTimeout(() => resolve({ data, error: null }), inviteDelayMs));
+        delayed.setHeader = () => delayed;
+        return delayed;
+    }
     const result: any = name === 'set_contact_alias' && aliasPaused
         ? new Promise(resolve => { pendingAlias = () => resolve({ data, error: null }); })
         : name === 'list_my_conversations_v2'

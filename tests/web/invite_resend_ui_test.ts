@@ -1,6 +1,6 @@
 // Pending-invitation UI: resend, copy link, expired, mail failure. da + en, only "Rolff" as the assistant name.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { invActions, invText, type PendingInv } from "../../apps/web/src/inviteText.ts";
+import { invActions, invBarTitle, invProgress, invText, type PendingInv } from "../../apps/web/src/inviteText.ts";
 const base: PendingInv = { id: "i", role: "parent", invitee_email: "far@x.test", consents: 1, required: 1, i_consented: true, mine: true, expired: false, mail_failed: false, can_manage: true };
 
 Deno.test("approved invitation: parent can resend and copy link; withdraw stays available", () => {
@@ -36,4 +36,19 @@ Deno.test("App wires resend, link, remove and shows mail failures", async () => 
   assert(src.includes("navigator.clipboard.writeText(link)"));
   assert(src.includes("invText(lang).createdMailFailed") && src.includes("invText(lang).approvedMailFailed") && src.includes("invText(lang).sendFailed"));
   assert(src.includes("iv.mail_failed") && src.includes("tx.expired"));
+});
+
+Deno.test("collapsed title never repeats the e-mail and uses the same shape in da and en", () => {
+  assertEquals(invBarTitle("da", 1), "Afventer godkendelse (1)");
+  assertEquals(invBarTitle("en", 1), "Pending approval (1)");
+  assertEquals(invBarTitle("da", 3), "Afventer godkendelse (3)");
+  assertEquals(invBarTitle("en", 3), "Pending approval (3)");
+});
+Deno.test("progress line explains the role until everyone has approved, in da and en", () => {
+  assertEquals(invProgress("da", "reader", 1, 2), "Kan kun læse, indtil alle har godkendt (1 af 2)");
+  assertEquals(invProgress("en", "reader", 1, 2), "Can only read until everyone has approved (1 of 2)");
+  assertEquals(invProgress("da", "writer", 1, 2), "Kan læse og skrive, når alle har godkendt (1 af 2)");
+  assertEquals(invProgress("en", "writer", 1, 2), "Can read and write once everyone has approved (1 of 2)");
+  assertEquals(invProgress("da", "reader", 2, 2), "Alle har godkendt – venter på, at personen tager imod.");
+  assertEquals(invProgress("en", "writer", 2, 2), "Everyone approved – awaiting acceptance.");
 });

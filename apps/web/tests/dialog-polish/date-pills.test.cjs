@@ -60,7 +60,7 @@ test('Day groups wrap each sticky pill; pending banner stays outside the scroll 
     assert.ok(labels.includes('I dag') && labels.includes('I går') && labels.filter((l) => /dag$/.test(l) && l !== 'I dag').length === 2, labels.join(','));
     const pend = d.querySelector('.pendbar');
     assert.ok(pend, 'pending banner is shown');
-    assert.match(pend.textContent, /2 afventer godkendelse/);
+    assert.match(pend.textContent, /Afventer godkendelse \(2\)/);
     assert.ok(!msgs.contains(pend), 'banner is not inside the scrolling message list');
     assert.equal(pend.compareDocumentPosition(msgs) & 4, 4, 'banner sits above the messages');
   } finally { await fx.close(); }

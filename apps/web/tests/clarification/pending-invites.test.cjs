@@ -6,20 +6,23 @@ const put = async (w, el, v) => { Object.getOwnPropertyDescriptor(w.HTMLInputEle
 const enter = async (w, input) => { input.form.requestSubmit(); await delay(60); };
 const toastText = (d) => d.querySelector('.toast-region')?.textContent ?? '';
 
-test('one pending invite: single collapsed line with email; expands to row with progress and Træk tilbage', async () => {
-  const f = await env(); const { d } = f; try {
+test('one pending invite: collapsed title without email; expands to row with progress and Træk tilbage button', async () => {
+  const f = await env(); const { d, w } = f; try {
     await openChat(d);
     const bar = d.querySelector('.pendbar'); assert.ok(bar);
     assert.equal(d.querySelectorAll('.pendbar').length, 1);
     const head = bar.querySelector('.pendbar-head');
-    assert.equal(head.textContent, 'Afventer godkendelse: advokat.test@example.invalid');
+    assert.equal(head.textContent, 'Afventer godkendelse (1)');
     assert.equal(head.getAttribute('aria-expanded'), 'false'); assert.ok(!bar.classList.contains('is-open'));
     const body = d.getElementById(head.getAttribute('aria-controls')); assert.ok(body.hasAttribute('inert'), 'collapsed list not focusable');
     await click(head);
     assert.equal(head.getAttribute('aria-expanded'), 'true'); assert.ok(!body.hasAttribute('inert'));
     const row = bar.querySelector('.pendrow');
-    assert.match(row.textContent, /advokat\.test@example\.invalid/); assert.match(row.textContent, /kun læse · 1 af 2 har godkendt/); assert.match(row.textContent, /1 af 2 har godkendt/);
-    assert.ok([...row.querySelectorAll('button')].some(b => b.textContent === 'Træk tilbage'));
+    assert.match(row.textContent, /advokat\.test@example\.invalid/); assert.match(row.textContent, /Kan kun læse, indtil alle har godkendt \(1 af 2\)/); assert.ok(!head.textContent.includes('advokat.test@example.invalid'), 'email not repeated in the header');
+    const withdraw = [...row.querySelectorAll('button')].find(b => b.textContent === 'Træk tilbage');
+    assert.ok(withdraw); assert.ok(withdraw.classList.contains('pendbar-btn'));
+    const deco = w.getComputedStyle(withdraw).textDecorationLine || w.getComputedStyle(withdraw).textDecoration;
+    assert.ok(!/underline/.test(deco), 'Withdraw is a button, not an underlined link');
     await click(head); assert.equal(head.getAttribute('aria-expanded'), 'false');
   } finally { await f.close(); }
 });
@@ -32,12 +35,12 @@ test('several invites: "3 afventer godkendelse"; approver rows keep Godkend/Afvi
       { id: 'c', role: 'reader', invitee_email: 'c@example.invalid', consents: 2, required: 2, i_consented: true, mine: false }]);
     await openChat(d);
     const head = d.querySelector('.pendbar-head');
-    assert.equal(head.textContent, '3 afventer godkendelse · 1 venter på dig');
+    assert.equal(head.textContent, 'Afventer godkendelse (3)');
     assert.ok(d.querySelector('.pendbar').classList.contains('needs-me'));
     await click(head);
     const rows = [...d.querySelectorAll('.pendrow')]; assert.equal(rows.length, 3);
     assert.deepEqual([...rows[1].querySelectorAll('button')].map(b => b.textContent), ['Afvis', 'Godkend']);
-    assert.match(rows[2].textContent, /Alle har godkendt/);
+    assert.match(rows[2].textContent, /Alle har godkendt – venter på, at personen tager imod/);
     const before = w.QA.calls.filter(c => c.function === 'invite-email').length;
     await click([...rows[1].querySelectorAll('button')].find(b => b.textContent === 'Godkend')); await delay(40);
     const call = w.QA.calls.filter(c => c.function === 'invite-email').at(-1);
@@ -48,7 +51,7 @@ test('several invites: "3 afventer godkendelse"; approver rows keep Godkend/Afvi
 
 test('no pending invites: no bar', async () => {
   const f = await env(); const { w, d } = f; try {
-    w.QA.setPendingInvites([]); await openChat(d);
+    w.QA.setPendingInvites([]); await openChat(d); await delay(350);
     assert.equal(d.querySelector('.pendbar'), null);
   } finally { await f.close(); }
 });
@@ -77,7 +80,7 @@ test('Tilføj person: Enter with invalid email shows inline error and keeps the 
     assert.ok(d.activeElement !== input);
     assert.match(toastText(d), /Anmodning sendt for ny\.person@example\.invalid – afventer godkendelse\./);
     assert.ok(d.querySelector('.toast-region').style.top, 'toast placed at the top');
-    assert.equal(d.querySelector('.pendbar-head').textContent, '2 afventer godkendelse');
+    assert.equal(d.querySelector('.pendbar-head').textContent, 'Afventer godkendelse (2)');
   } finally { await f.close(); }
 });
 
@@ -90,5 +93,23 @@ test('Invitér til Rolff (front page): Enter validates inline; success closes th
     await put(w, input, 'ven@example.invalid'); await enter(w, input); await delay(60);
     assert.equal(d.getElementById('ie'), null, 'sheet closed');
     assert.match(toastText(d), /Invitation sendt til ven@example\.invalid/);
+  } finally { await f.close(); }
+});
+
+test('pending bar is already in the first paint, before the invite list returns, so the messages do not jump', async () => {
+  const f = await env(); const { w, d } = f; try {
+    w.QA.setInviteDelay(400);
+    d.querySelector('.convbtn').click();
+    await delay(20);
+    const bar = d.querySelector('.pendbar');
+    assert.ok(bar, 'bar present before list_pending_invitations resolves');
+    assert.equal(bar.querySelector('.pendbar-head').textContent, 'Afventer godkendelse (1)');
+    const afterHeader = d.querySelector('header.topbar.chat').nextElementSibling;
+    assert.ok(afterHeader.classList.contains('pendbar-slot') || afterHeader.classList.contains('pendbar'), 'bar sits under the header on the first paint');
+    const callsBefore = w.QA.calls.filter(c => c.name === 'list_pending_invitations').length;
+    assert.ok(callsBefore >= 1);
+    await delay(500);
+    assert.ok(d.querySelector('.pendbar'));
+    assert.equal(d.querySelector('.pendbar-head').textContent, 'Afventer godkendelse (1)');
   } finally { await f.close(); }
 });
