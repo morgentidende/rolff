@@ -63,8 +63,12 @@ export async function testConversationList({ db, as, svc, t, assert }) {
     const r = await as(L, `select * from list_my_conversations_v2()`);
     assert.equal(r.length, 1); assert.equal(r[0].id, c1); assert.equal(r[0].last_body, null); assert.equal(r[0].last_at, null);
   });
-  await t('Samtaleliste: efter udmeldelse forsvinder samtalen', async () => {
+  await t('Samtaleliste: efter udmeldelse bliver samtalen stående som forladt; hidden_at fjerner den kun for brugeren', async () => {
     await db.query(`update memberships set left_at=now() where conversation_id=$1 and user_id=$2`, [c1, L]);
+    const left = await as(L, `select * from list_my_conversations_v2()`);
+    assert.equal(left.length, 1); assert.equal(left[0].id, c1); assert.ok(left[0].left_at);
+    assert.equal((await as(L, `select * from list_my_conversations()`)).length, 0, 'v1 still hides left conversations');
+    await db.query(`update memberships set hidden_at=now() where conversation_id=$1 and user_id=$2`, [c1, L]);
     assert.equal((await as(L, `select * from list_my_conversations_v2()`)).length, 0);
   });
   await t('Samtaleliste: uvedkommende ser intet; anon og uden login afvises', async () => {

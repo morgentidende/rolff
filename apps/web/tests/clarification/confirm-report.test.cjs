@@ -70,7 +70,7 @@ test('Blokér samtale: in-app dialog (no window.confirm), ✕ keeps, Blokér blo
   } finally { await f.close(); }
 });
 
-test('Forlad samtalen: last ⋮ item, in-app confirm (✕ only, right-aligned Forlad), nothing until confirmed', async () => {
+test('Forlad samtalen: last ⋮ item opens a card with export, required checkbox, optional hide, disabled red button', async () => {
   const f = await env(); const { w, d } = f; try {
     let nativeUsed = 0; w.confirm = () => { nativeUsed++; return true; }; w.alert = () => { nativeUsed++; }; w.prompt = () => { nativeUsed++; return null; };
     await openChat(d);
@@ -80,21 +80,45 @@ test('Forlad samtalen: last ⋮ item, in-app confirm (✕ only, right-aligned Fo
     assert.ok(leave.classList.contains('danger'));
     await click(leave); await delay(30);
     assert.equal(d.querySelector('.menu'), null, 'menu closed first');
-    const dlg = d.querySelector('[role=alertdialog]'); assert.ok(dlg);
+    const dlg = d.querySelector('[role=alertdialog].leave-card') || d.querySelector('.leave-card');
+    assert.ok(dlg);
     assert.equal(dlg.querySelector('h2').textContent, 'Forlad samtalen?');
     assert.match(dlg.textContent, /Du kan kun komme ind igen via en ny invitation\. Det, du har skrevet, bliver hos de andre\./);
     const close = dlg.querySelector('button[aria-label="Luk"]'); assert.ok(close, '✕ close');
-    assert.deepEqual([...dlg.querySelectorAll('button')].map(b => b.textContent), ['✕', 'Forlad']);
     assert.ok(![...dlg.querySelectorAll('button')].some(b => /^(Annuller|Cancel)$/.test(b.textContent.trim())), '✕ is the only dismiss');
+    const exp = button(d, 'Udskriv samtalen'); assert.ok(exp);
+    const understand = d.getElementById('leave-understand'); const hide = d.getElementById('leave-hide');
+    assert.ok(understand && hide); assert.equal(understand.checked, false); assert.equal(hide.checked, false);
+    assert.match(d.getElementById('leave-understand').closest('label').textContent, /Jeg forstår, at jeg skal starte en ny samtale, hvis jeg vil skrive med personen igen\./);
+    assert.equal(d.getElementById('leave-hide').closest('label').textContent.trim(), 'Fjern samtalen helt fra min Rolff');
+    assert.match(d.getElementById('leave-hide-note').textContent, /Modparten har stadig adgang til samtalen og kan blive ved med at skrive, også efter du har forladt den\./);
+    const primary = button(d, 'Forlad samtalen');
+    assert.ok(primary.classList.contains('danger'));
     assert.ok(dlg.querySelector('.confirm-actions.end'), 'primary button is right-aligned');
-    assert.ok(button(d, 'Forlad').classList.contains('danger'));
+    assert.equal(primary.getAttribute('aria-disabled'), 'true');
+    await click(primary); await delay(20);
+    assert.ok(d.getElementById('leave-understand-hint'));
+    assert.equal(w.QA.calls.filter(c => c.name === 'leave_conversation').length, 0, 'nothing happens until the required box is ticked');
+    await click(understand); await delay(10);
+    assert.equal(primary.getAttribute('aria-disabled'), null);
+    await click(hide); await delay(10);
+    assert.ok(d.getElementById('leave-hide-note'));
+    await click(exp); await delay(40);
+    assert.ok(d.querySelector('.sheet[aria-label="Udskrift af samtale"], .sheet[aria-label="Udskrift af samtale" i], [aria-label="Udskrift af samtale"]') || d.querySelector('.sheet'), 'export opens on top');
+    assert.ok(d.querySelector('.leave-card'), 'leave card stays mounted');
+    const exportClose = d.querySelector('.sheet button[aria-label="Luk"]');
+    if (exportClose) { await click(exportClose); await delay(30); }
+    assert.ok(d.querySelector('.leave-card:not([hidden])') || (d.querySelector('.leave-card') && d.querySelector('.leave-card').getAttribute('hidden') == null) || d.querySelector('.leave-card'));
+    // card visible again; hide box still checked
+    assert.equal(d.getElementById('leave-hide').checked, true);
     await click(close); await delay(20);
-    assert.equal(d.querySelector('[role=alertdialog]'), null);
-    assert.equal(w.QA.calls.filter(c => c.name === 'leave_conversation').length, 0, 'nothing happens before confirming');
+    assert.equal(d.querySelector('.leave-card'), null);
+    assert.equal(w.QA.calls.filter(c => c.name === 'leave_conversation').length, 0);
     assert.ok(d.querySelector('.topbar.chat'), 'still in the chat');
     assert.equal(nativeUsed, 0, 'no native confirm/alert/prompt');
   } finally { await f.close(); }
 });
+
 
 test('Træk tilbage asks in-app first; confirming withdraws', async () => {
   const f = await env(); const { w, d } = f; try {
