@@ -27,7 +27,7 @@ import { activeMute, muteMenuLabel, muteUntilText, type MuteDuration, type MuteR
 import { onDeepLink } from "./native/deepLinks";
 import { isNative } from "./native/platform";
 import { afterSettle } from "./viewportSettle";
-import { useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { cardOverlayProps, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
 import { isContactPickInFlight } from "./native/contactPicker";
 import { playPage, preparePage, whenPageSettled, type PendingPage } from "./pageTransition";
 import { fetchCard, peekCard, prefetchCard, setCardCacheOwner } from "./cardCache";
@@ -39,7 +39,8 @@ import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import type { Session } from "@supabase/supabase-js";
 import { callFn, supabase } from "./supabase";
 import { detectLang, logoutConfirmCopy, strings, type Lang } from "./i18n";
-import { passwordPairState, passwordsMatch, pwText, toggleLabel } from "./pw";
+import { passwordMeetsRules, passwordPairState, passwordsMatch, pwText, toggleLabel } from "./pw";
+import { PasswordRulesList } from "./passwordRules";
 import { cacheClear, cacheGet, cacheSet, cacheSetPrefs, clearCachedMessages, loadCachedMessages, peekCachedMessages, pruneCached } from "./localStore";
 import { LunaIndicator } from "./LunaRobot";
 import { applySuggestion } from "./suggestion";
@@ -307,27 +308,30 @@ function SheetView({ title, close, lang, children, anchor }: { title: string; cl
     if (!isContactPickInFlight()) return false;
     return true;
   });
-  // Inside a conversation every card hangs directly under the chat header (see useUnderChatHeader).
+  // Full cards sit at the top (under the chat header in a conversation, or FRONT_CARD_TOP
+  // on the front page). Icon-anchored dropdowns on the front page stay under their icon.
   const underHeader = useUnderChatHeader();
-  const top = underHeader !== null;
+  const inChat = underHeader !== null;
   useEffect(() => { ref.current?.focus({ preventScroll: true }); }, []);
   // Anchored variant: a dropdown card right under its top-bar icon, kept inside
   // the visible viewport (visualViewport shrinks when the mobile keyboard opens).
-  const { pos } = useAnchoredPlacement(!!anchor && !top, () => {
+  const { pos } = useAnchoredPlacement(!!anchor && !inChat, () => {
     const r = rectOf(anchor?.current);
     if (r && r.right > r.left) return r;
     const v = visibleViewport(); return { top: v.top + 48, bottom: v.top + 48, left: v.left + v.width - 12, right: v.left + v.width - 12 };
   }, ref, { align: "end", flip: false, gap: 6, margin: 12, minVisible: 120 });
   useEffect(() => {
     const v = window.visualViewport;
-    if (!v || !(anchor || top)) return;
+    if (!v || !(anchor || inChat)) return;
     const keep = () => { const a = document.activeElement as HTMLElement | null; if (a && a !== ref.current && ref.current?.contains(a)) requestAnimationFrame(() => a.scrollIntoView?.({ block: "nearest" })); };
     v.addEventListener("resize", keep); return () => v.removeEventListener("resize", keep);
-  }, [anchor, top]);
-  const style: React.CSSProperties | undefined = !anchor || top ? undefined : pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { top: 0, left: 0, visibility: "hidden" };
+  }, [anchor, inChat]);
+  const anchored = !!anchor && !inChat;
+  const style: React.CSSProperties | undefined = !anchored ? undefined : pos ? { top: pos.top, left: pos.left, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { top: 0, left: 0, visibility: "hidden" };
+  const overlay = anchored ? { className: "overlay anchored-overlay" as const, style: undefined } : cardOverlayProps(underHeader);
   return (
-    <div className={top ? "overlay top-overlay" : anchor ? "overlay anchored-overlay" : "overlay"} ref={layer} style={top ? { paddingTop: underHeader } : undefined} {...backdrop}>
-      <div className={anchor && !top ? "sheet anchored-card" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={style} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}>
+    <div className={overlay.className} ref={layer} style={overlay.style} {...backdrop}>
+      <div className={anchored ? "sheet anchored-card" : "sheet"} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref} style={style} onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop > 2) el.dataset.scrolled = ""; else delete el.dataset.scrolled; }}>
         <div className="sheethead"><h2>{title}</h2><button type="button" className="icon" aria-label={lang === "da" ? "Luk" : "Close"} onClick={close}>✕</button></div>
         {children}
       </div>
@@ -736,6 +740,7 @@ function Auth({ lang, peek, onForgot }: { lang: Lang; peek?: Peek | null; onForg
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr("");
     if (mode === "signup" && !passwordsMatch(pw, pw2)) return;
+    if (mode === "signup" && !passwordMeetsRules(pw, email)) return;
     if (mode === "signup" && !(demoOk && ageOk && ai)) { setErr(t.signupChecks); return; }
     setBusy(true);
     const r = mode === "login" ? await supabase.auth.signInWithPassword({ email, password: pw })
@@ -757,7 +762,8 @@ function Auth({ lang, peek, onForgot }: { lang: Lang; peek?: Peek | null; onForg
         <label htmlFor="p">{t.password}</label>
         {mode === "login"
           ? <CurrentPasswordField id="p" lang={lang} value={pw} onChange={(v) => { setPw(v); setErr(""); }} email={email} onForgot={onForgot} minLength={1} />
-          : <PasswordInput id="p" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" />}
+          : <PasswordInput id="p" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" describedBy="pwrules" />}
+        {mode === "signup" && <PasswordRulesList lang={lang} password={pw} email={email} id="pwrules" />}
         {mode === "signup" && <><label htmlFor="p2">{pwText[lang].repeat}</label>
           <PasswordInput id="p2" lang={lang} value={pw2} onChange={(v) => { setPw2(v); setErr(""); }} minLength={8} autoComplete="new-password" invalid={pair === "mismatch"} describedBy="pwerr" /></>}
         {mode === "signup" && <PasswordPairStatus lang={lang} a={pw} b={pw2} id="pwerr" />}
@@ -769,7 +775,7 @@ function Auth({ lang, peek, onForgot }: { lang: Lang; peek?: Peek | null; onForg
         {err ? <p className="err" id="autherr" role="alert">{err}</p> : null}
         <div className="row end">
           <button type="button" className="ghost" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setPw2(""); setErr(""); }}>{mode === "login" ? t.signup : t.login}</button>
-          <button type="submit" disabled={busy}>{mode === "login" ? t.login : t.signup}</button>
+          <button type="submit" disabled={busy || (mode === "signup" && (!passwordMeetsRules(pw, email) || !passwordsMatch(pw, pw2)))}>{mode === "login" ? t.login : t.signup}</button>
         </div>
       </form>
     </div>
@@ -783,7 +789,7 @@ function PasswordInput(p: { id: string; lang: Lang; value: string; onChange: (v:
     <div className="pw">
       <input id={p.id} name={p.id === "p" || p.autoComplete === "current-password" ? "password" : "new-password"} type={show ? "text" : "password"} required minLength={p.minLength} autoComplete={p.autoComplete}
         autoCapitalize="none" autoCorrect="off" spellCheck={false} value={p.value} onChange={(e) => p.onChange(e.target.value)}
-        aria-invalid={p.invalid || undefined} aria-describedby={p.invalid ? p.describedBy : undefined} />
+        aria-invalid={p.invalid || undefined} aria-describedby={p.describedBy || undefined} />
       <button type="button" className="eye" aria-label={label} title={label} aria-pressed={show} aria-controls={p.id} onClick={() => setShow(!show)}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" focusable="false">
           <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" /><circle cx="12" cy="12" r="3" />{show && <line x1="3" y1="3" x2="21" y2="21" />}
@@ -1585,22 +1591,26 @@ function AddMember({ lang, conv, done, openPlans }: { lang: Lang; conv: string; 
 
 function NewPassword({ lang, done }: { lang: Lang; done: () => void }) {
   const da = lang === "da";
+  const [email, setEmail] = useState("");
+  useEffect(() => { supabase.auth.getUser().then(({ data }) => setEmail(data.user?.email ?? "")); }, []);
   const [pw, setPw] = useState(""); const [pw2, setPw2] = useState(""); const [msg, setMsg] = useState(""); const [ok, setOk] = useState(false);
   const pair = passwordPairState(pw, pw2);
+  const ready = passwordMeetsRules(pw, email) && passwordsMatch(pw, pw2);
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); if (!passwordsMatch(pw, pw2)) return;
+    e.preventDefault(); if (!ready) return;
     const r = await supabase.auth.updateUser({ password: pw });
-    if (r.error) setMsg(da ? "Adgangskoden kunne ikke gemmes. Den skal være mindst 8 tegn." : "The password could not be saved. It must be at least 8 characters.");
+    if (r.error) setMsg(da ? "Adgangskoden kunne ikke gemmes." : "The password could not be saved.");
     else { setOk(true); setMsg(da ? "Ny adgangskode gemt." : "New password saved."); }
   };
   if (ok) return <><p className="notice" role="status">{msg}</p><div className="row end"><button type="button" onClick={done}>OK</button></div></>;
   return (<form onSubmit={submit}>
-    <label htmlFor="np">{da ? "Ny adgangskode" : "New password"}</label><PasswordInput id="np" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" />
+    <label htmlFor="np">{da ? "Ny adgangskode" : "New password"}</label><PasswordInput id="np" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" describedBy="nprules" />
+    <PasswordRulesList lang={lang} password={pw} email={email} id="nprules" />
     <label htmlFor="np2">{pwText[lang].repeat}</label>
     <PasswordInput id="np2" lang={lang} value={pw2} onChange={(v) => { setPw2(v); setMsg(""); }} minLength={8} autoComplete="new-password" invalid={pair === "mismatch"} describedBy="nperr" />
     <PasswordPairStatus lang={lang} a={pw} b={pw2} id="nperr" />
     {msg && <p className="err" role="alert">{msg}</p>}
-    <div className="row end"><button type="submit">{da ? "Gem" : "Save"}</button></div>
+    <div className="row end"><button type="submit" disabled={!ready}>{da ? "Gem" : "Save"}</button></div>
   </form>);
 }
 
@@ -1612,12 +1622,12 @@ function AccountPanel({ lang, openPlans, onForgot }: { lang: Lang; openPlans: ()
   const [ne, setNe] = useState(""); const [ep, setEp] = useState(""); const [eMsg, setEMsg] = useState<[boolean, string] | null>(null); const [busy, setBusy] = useState(false);
   const changePw = async (e: React.FormEvent) => {
     e.preventDefault(); setPwMsg(null);
-    if (!passwordsMatch(pw, pw2)) return;
+    if (!passwordsMatch(pw, pw2) || !passwordMeetsRules(pw, email)) return;
     setBusy(true);
     const re = await supabase.auth.signInWithPassword({ email, password: cur });
     if (re.error) { setBusy(false); setPwMsg([false, wrongPasswordLabel(lang)]); return; }
     const r = await supabase.auth.updateUser({ password: pw }); setBusy(false);
-    setPwMsg(r.error ? [false, da ? "Kunne ikke gemme. Mindst 8 tegn, og den skal være ny." : "Could not save. At least 8 characters, and it must be new."] : [true, da ? "Adgangskoden er skiftet." : "Password changed."]);
+    setPwMsg(r.error ? [false, da ? "Kunne ikke gemme. Den skal være ny og opfylde kravene." : "Could not save. It must be new and meet the requirements."] : [true, da ? "Adgangskoden er skiftet." : "Password changed."]);
     if (!r.error) { setCur(""); setPw(""); setPw2(""); }
   };
   const changeEmail = async (e: React.FormEvent) => {
@@ -1641,12 +1651,13 @@ function AccountPanel({ lang, openPlans, onForgot }: { lang: Lang; openPlans: ()
       <h2>{da ? "Skift adgangskode" : "Change password"}</h2>
       <label htmlFor="cp">{da ? "Nuværende adgangskode" : "Current password"}</label>
       <CurrentPasswordField id="cp" lang={lang} value={cur} onChange={(v) => { setCur(v); if (pwMsg && !pwMsg[0]) setPwMsg(null); }} email={email} onForgot={onForgot} wrong={!!(pwMsg && !pwMsg[0] && /forkert|wrong/i.test(pwMsg[1]))} errorId="cp-err" />
-      <label htmlFor="cp1">{da ? "Ny adgangskode" : "New password"}</label><PasswordInput id="cp1" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" />
+      <label htmlFor="cp1">{da ? "Ny adgangskode" : "New password"}</label><PasswordInput id="cp1" lang={lang} value={pw} onChange={setPw} minLength={8} autoComplete="new-password" describedBy="cprules" />
+      <PasswordRulesList lang={lang} password={pw} email={email} id="cprules" />
       <label htmlFor="cp2">{pwText[lang].repeat}</label>
       <PasswordInput id="cp2" lang={lang} value={pw2} onChange={setPw2} minLength={8} autoComplete="new-password" invalid={passwordPairState(pw, pw2) === "mismatch"} describedBy="cperr" />
       <PasswordPairStatus lang={lang} a={pw} b={pw2} id="cperr" />
       {pwMsg && !(!pwMsg[0] && /forkert|wrong/i.test(pwMsg[1])) && <p className={pwMsg[0] ? "notice" : "err"} role={pwMsg[0] ? "status" : "alert"}>{pwMsg[1]}</p>}
-      <div className="row end"><button type="submit" disabled={busy}>{da ? "Skift adgangskode" : "Change password"}</button></div>
+      <div className="row end"><button type="submit" disabled={busy || !passwordMeetsRules(pw, email) || !passwordsMatch(pw, pw2)}>{da ? "Skift adgangskode" : "Change password"}</button></div>
     </form>
     <form onSubmit={changeEmail} style={{ marginTop: 24 }}>
       <h2>{da ? "Skift e-mail" : "Change email"}</h2>

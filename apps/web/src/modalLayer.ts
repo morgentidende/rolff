@@ -264,6 +264,8 @@ export function chatHeaderBottom(): number | null {
 }
 /** Gap (px) between the chat header and every card opened inside a conversation. One value for all cards. */
 export const CHAT_CARD_GAP = 8;
+/** Top offset (px) for full cards on the front page. Keep in sync with `.overlay.top-overlay` padding-top. */
+export const FRONT_CARD_TOP = 56;
 /** Smallest height (px) a card keeps on a short screen (keyboard open), so it can never fold into a strip. */
 export const CARD_MIN_HEIGHT = 180;
 /** Height (px) of the visible viewport: visualViewport shrinks when the mobile keyboard opens, innerHeight does not on Android. */
@@ -274,7 +276,7 @@ export function visibleHeight(): number {
 /**
  * The ONE top offset for cards opened inside a conversation: directly under the chat header (+ CHAT_CARD_GAP).
  * On a very short visible viewport (keyboard open) the card moves up just enough to keep CARD_MIN_HEIGHT above
- * the keyboard. Null on the front page (cards keep their usual place).
+ * the keyboard. Null on the front page (callers then use FRONT_CARD_TOP).
  */
 export function chatCardTop(vh: number = visibleHeight()): number | null {
   const b = chatHeaderBottom();
@@ -283,16 +285,29 @@ export function chatCardTop(vh: number = visibleHeight()): number | null {
   if (!(vh > 0)) return want;
   return Math.max(8, Math.min(want, vh - CARD_MIN_HEIGHT - 12));
 }
-/** Inline style for a native <dialog> card inside a conversation: same top as every other in-chat card, never taller
- *  than the visible area above the keyboard, never collapsed (the dialog scrolls inside). */
-export function chatDialogStyle(top: number | null): React.CSSProperties | undefined {
-  if (top === null) return undefined;
-  return { top, maxHeight: `max(${CARD_MIN_HEIGHT}px, calc(var(--vv-h, 100dvh) - ${top + 12}px))` };
+/** Inline style for a native <dialog> full card: under the chat header in a conversation, or FRONT_CARD_TOP
+ *  on the front page — same top spacing as `.overlay.top-overlay`. Never taller than the visible area, never
+ *  collapsed (the dialog scrolls inside). Always returns a style so the card cannot fall back to a bottom sheet. */
+export function chatDialogStyle(top: number | null): React.CSSProperties {
+  const t = top ?? FRONT_CARD_TOP;
+  return {
+    top: t,
+    bottom: "auto",
+    transform: "translateX(-50%)",
+    maxHeight: `max(${CARD_MIN_HEIGHT}px, calc(var(--vv-h, 100dvh) - ${t + 12}px))`,
+  };
+}
+
+/** Overlay class + style for a full card (not an icon-anchored dropdown). Always at the top. */
+export function cardOverlayProps(underHeader: number | null, variant: "sheet" | "confirm" = "sheet"): { className: string; style?: React.CSSProperties } {
+  const className = variant === "confirm" ? "overlay confirm-overlay top-overlay" : "overlay top-overlay";
+  return { className, style: underHeader !== null ? { paddingTop: underHeader } : undefined };
 }
 /**
  * Cards opened from inside a conversation sit directly under the chat header (anchored top, scrollable,
  * limited by the visible height above the keyboard) instead of at the bottom of the screen. Returns the
- * shared card top (chatCardTop) for the overlay's top padding / dialog top, or null on the front page.
+ * shared card top (chatCardTop) for the overlay's top padding / dialog top, or null on the front page
+ * (full cards then use FRONT_CARD_TOP).
  */
 export function useUnderChatHeader(): number | null {
   const [top, setTop] = useState<number | null>(() => chatCardTop());

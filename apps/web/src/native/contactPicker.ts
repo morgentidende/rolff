@@ -94,25 +94,6 @@ export function usableEmails(raw: unknown): string[] {
   return uniqueEmails(raw).filter(isUsableEmail);
 }
 
-/** Emails from a vCard / .vcf file the user picked. Not uploaded. */
-export function emailsFromVCard(text: string): string[] {
-  const unfolded = String(text || "").replace(/\r\n/g, "\n").replace(/\n[ \t]/g, "");
-  const acc: string[] = [];
-  const seen = new Set<string>();
-  for (const line of unfolded.split("\n")) {
-    const m = line.match(/^(?:item\d+\.)?EMAIL(?:;[^:]*)?:(.*)$/i);
-    if (!m) continue;
-    for (const email of uniqueEmails(m[1].replace(/\\,/g, ",").replace(/\\n/g, " "))) {
-      const key = email.toLocaleLowerCase();
-      if (seen.has(key) || !isUsableEmail(email)) continue;
-      seen.add(key);
-      acc.push(email);
-    }
-  }
-  return acc;
-}
-
-
 export type InviteDraftKey = "front" | "member";
 
 let submitQuietUntil = 0;

@@ -35,8 +35,8 @@ test('signup shows age, AI consent and a privacy-policy link, and sends metadata
     assert.equal(boxes.length, 3);
     for (const b of boxes) { b.click(); await delay(10); }
     await put(w, d.querySelector('#e'), 'ny@example.invalid');
-    await put(w, d.querySelector('#p'), 'correct-horse-1');
-    await put(w, d.querySelector('#p2'), 'correct-horse-1');
+    await put(w, d.querySelector('#p'), 'Correct-horse-1!');
+    await put(w, d.querySelector('#p2'), 'Correct-horse-1!');
     d.querySelector('form').requestSubmit();
     await delay(40);
     const up = w.QA.calls.find(c => c.auth === 'signUp');
