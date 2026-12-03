@@ -5,19 +5,23 @@ const openChat = async (d) => { await click(d.querySelector('.convbtn')); await 
 const menu = async (d) => { await click(label(d, 'Menu')); return [...d.querySelectorAll('[role=menuitem], [role=menuitemcheckbox]')]; };
 const put = async (w, el, v) => { Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new w.Event('input', { bubbles: true })); await delay(20); };
 
-test('conversation ⋮ menu is grouped: nickname | settings | export | report/block', async () => {
+test('conversation ⋮ menu is grouped: nickname | settings | export | report/block | leave', async () => {
   const f = await env(); const { d } = f; try {
     await openChat(d);
     const items = await menu(d);
-    assert.deepEqual(items.map(b => b.textContent), ['Kontaktens kaldenavn', 'Slå notifikationer fra', 'Forsinkede beskeder', 'Modtagetider', 'Beskedfrekvens', 'Blokeringer', 'Eksportér samtale', 'Rapportér', 'Blokér samtale']);
+    assert.deepEqual(items.map(b => b.textContent), ['Kontaktens kaldenavn', 'Slå notifikationer fra', 'Forsinkede beskeder', 'Modtagetider', 'Beskedfrekvens', 'Blokeringer', 'Eksportér samtale', 'Rapportér', 'Blokér samtale', 'Forlad samtalen']);
     const delayed = items.find(b => b.textContent === 'Forsinkede beskeder');
     assert.equal(delayed.getAttribute('role'), 'menuitemcheckbox');
     const seps = [...d.querySelectorAll('.menu [role=separator]')];
-    assert.equal(seps.length, 3);
+    assert.equal(seps.length, 4);
     assert.equal(seps[0].nextElementSibling.textContent, 'Slå notifikationer fra');
     assert.equal(seps[1].nextElementSibling.textContent, 'Eksportér samtale');
     assert.equal(seps[2].nextElementSibling.textContent, 'Rapportér');
-    assert.ok(items.at(-1).classList.contains('danger'));
+    assert.equal(seps[3].nextElementSibling.textContent, 'Forlad samtalen');
+    const leave = items.at(-1);
+    assert.equal(leave.textContent, 'Forlad samtalen');
+    assert.ok(leave.classList.contains('danger'));
+    assert.ok(items.find(b => b.textContent === 'Blokér samtale').classList.contains('danger'));
   } finally { await f.close(); }
 });
 
@@ -62,6 +66,32 @@ test('Blokér samtale: in-app dialog (no window.confirm), ✕ keeps, Blokér blo
     d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await delay(30);
     assert.equal(d.querySelector('[role=alertdialog]'), null, 'Esc closes');
     assert.equal(w.QA.calls.filter(c => c.name === 'unblock_conversation').length, 0);
+    assert.equal(nativeUsed, 0, 'no native confirm/alert/prompt');
+  } finally { await f.close(); }
+});
+
+test('Forlad samtalen: last ⋮ item, in-app confirm (✕ only, right-aligned Forlad), nothing until confirmed', async () => {
+  const f = await env(); const { w, d } = f; try {
+    let nativeUsed = 0; w.confirm = () => { nativeUsed++; return true; }; w.alert = () => { nativeUsed++; }; w.prompt = () => { nativeUsed++; return null; };
+    await openChat(d);
+    const items = await menu(d);
+    const leave = items.find(b => b.textContent === 'Forlad samtalen');
+    assert.ok(leave); assert.equal(items.at(-1), leave, 'standalone last item');
+    assert.ok(leave.classList.contains('danger'));
+    await click(leave); await delay(30);
+    assert.equal(d.querySelector('.menu'), null, 'menu closed first');
+    const dlg = d.querySelector('[role=alertdialog]'); assert.ok(dlg);
+    assert.equal(dlg.querySelector('h2').textContent, 'Forlad samtalen?');
+    assert.match(dlg.textContent, /Du kan kun komme ind igen via en ny invitation\. Det, du har skrevet, bliver hos de andre\./);
+    const close = dlg.querySelector('button[aria-label="Luk"]'); assert.ok(close, '✕ close');
+    assert.deepEqual([...dlg.querySelectorAll('button')].map(b => b.textContent), ['✕', 'Forlad']);
+    assert.ok(![...dlg.querySelectorAll('button')].some(b => /^(Annuller|Cancel)$/.test(b.textContent.trim())), '✕ is the only dismiss');
+    assert.ok(dlg.querySelector('.confirm-actions.end'), 'primary button is right-aligned');
+    assert.ok(button(d, 'Forlad').classList.contains('danger'));
+    await click(close); await delay(20);
+    assert.equal(d.querySelector('[role=alertdialog]'), null);
+    assert.equal(w.QA.calls.filter(c => c.name === 'leave_conversation').length, 0, 'nothing happens before confirming');
+    assert.ok(d.querySelector('.topbar.chat'), 'still in the chat');
     assert.equal(nativeUsed, 0, 'no native confirm/alert/prompt');
   } finally { await f.close(); }
 });

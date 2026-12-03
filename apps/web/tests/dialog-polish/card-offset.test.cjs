@@ -33,7 +33,7 @@ test('every card from the in-chat ⋮ menu uses the same top offset under the ch
     if (!d.querySelector('.topbar.chat')) { await click(d.querySelector('.convbtn')); await delay(60); }
     assert.ok(d.querySelector('.topbar.chat'), 'chat open');
     const tops = {};
-    for (const item of ['Slå notifikationer fra', 'Modtagetider', 'Beskedfrekvens', 'Kontaktens kaldenavn', 'Eksportér samtale', 'Rapportér', 'Blokér samtale']) {
+    for (const item of ['Slå notifikationer fra', 'Modtagetider', 'Beskedfrekvens', 'Kontaktens kaldenavn', 'Eksportér samtale', 'Rapportér', 'Blokér samtale', 'Forlad samtalen']) {
       await openMenuItem(d, item);
       tops[item] = cardTop(d);
       await closeCard(w, d);
