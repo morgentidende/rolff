@@ -10,7 +10,7 @@ import { authed, cors, json } from "../_shared/http.ts";
 import { approvalMail, copyMail, inviteMail, mailLang, memberInviteMail, sendMail, sendMailResult } from "../_shared/email.ts";
 import { appUrl, inviteLink } from "../_shared/links.ts";
 
-const errCode = (m: string) => /plan_required/.test(m) ? "plan_required" : /rate_limited/.test(m) ? "rate_limited" : /bad_email|bad_role/.test(m) ? "bad_input" : /forbidden/.test(m) ? "forbidden" : /stale/.test(m) ? "stale" : /not_ready/.test(m) ? "not_ready" : /not_found/.test(m) ? "not_found" : "invite_failed";
+const errCode = (m: string) => /own_block/.test(m) ? "own_block" : /cannot_deliver/.test(m) ? "cannot_deliver" : /plan_required/.test(m) ? "plan_required" : /rate_limited/.test(m) ? "rate_limited" : /bad_email|bad_role/.test(m) ? "bad_input" : /forbidden/.test(m) ? "forbidden" : /stale/.test(m) ? "stale" : /not_ready/.test(m) ? "not_ready" : /not_found/.test(m) ? "not_found" : "invite_failed";
 const errStatus = (code: string) => code === "plan_required" ? 402 : code === "rate_limited" ? 429 : 400;
 
 Deno.serve(async (req) => {

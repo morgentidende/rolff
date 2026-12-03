@@ -79,7 +79,7 @@ await t('Svar indeholder ingen kvitterings-/statusfelter', async () => {
 });
 
 // Receive windows
-const sendAs = async (from, text, key) => { const id = (await svc(`select test_issue_current_approval($1,$2,$3,'test','m') id`, [from, conv, await hash(text)]))[0].id; return svc(`select * from commit_message($1,$2,$3,$4,$5)`, [id, from, conv, text, key]); };
+const sendAs = async (from, text, key, cid = conv) => { const id = (await svc(`select test_issue_current_approval($1,$2,$3,'test','m') id`, [from, cid, await hash(text)]))[0].id; return svc(`select * from commit_message($1,$2,$3,$4,$5)`, [id, from, cid, text, key]); };
 await t('Modtagetid: besked uden for vindue holdes tilbage', async () => {
   // B only receives in a 1-minute window that is never "now": choose a weekday != today
   await db.query(`insert into receive_settings(user_id,timezone,enabled) values ($1,'Europe/Copenhagen',true)`, [B]);
@@ -362,11 +362,43 @@ await t('Blokér ord: direkte insert afvises', async () => rejects(as(A, `insert
 await t('Blokér ord: længde 2-120 (hele sætninger) og max 50', async () => { await rejects(as(A, `select add_blocked_word($1,'x',true)`, [conv]), /length/); await rejects(as(A, `select add_blocked_word($1,repeat('a',121),true)`, [conv]), /length/); for (let k = 0; k < 49; k++) await as(A, `select add_blocked_word($1,$2,true)`, [conv, 'ord' + k]); await rejects(as(A, `select add_blocked_word($1,'ord99',true)`, [conv]), /too_many/); await svc(`delete from conversation_blocked_words where word like 'ord%'`); });
 await t('Blokér ord: server henter kun modtagernes ord (ikke afsenderens egne)', async () => { assert.deepEqual((await svc(`select * from recipient_blocked_words($1,$2) w`, [conv, B])).map(r => r.w), ['pis hoved']); assert.equal((await svc(`select * from recipient_blocked_words($1,$2)`, [conv, A])).length, 0); });
 await t('Blokér ord: slettes ved kontosletning (cascade)', async () => { const [Z] = (await db.query(`insert into auth.users(email) values ('z@test.invalid') returning id`)).rows.map(r => r.id); const zc = (await as(Z, `select create_conversation('z') c`))[0].c; await as(Z, `select add_blocked_word($1,'hej',true)`, [zc]); await db.query(`delete from auth.users where id=$1`, [Z]); assert.equal((await svc(`select count(*)::int n from conversation_blocked_words where user_id=$1`, [Z]))[0].n, 0); });
-await t('Blokering: B kan ikke sende, mens A blokerer (server)', async () => { await as(A, `select block_conversation($1)`, [conv]); await rejects(sendAs(B, 'Hej fra B', 'key-blk00001'), /cannot_deliver/); });
-await t('Blokering: A (blokerende) kan stadig skrive', async () => { await sendAs(A, 'Hej fra A', 'key-blk00002'); });
-await t('Blokering: B kan ikke se eller fjerne blokeringen', async () => { assert.equal((await as(B, `select * from conversation_blocks`)).length, 0); await as(B, `select unblock_conversation($1)`, [conv]); await rejects(sendAs(B, 'Hej igen', 'key-blk00003'), /cannot_deliver/); });
+let directConv;
+await t('Blokering: opret 1:1-samtale til de følgende tests', async () => {
+  directConv = (await as(A, `select create_conversation('Direct') c`))[0].c;
+  const r = (await as(A, `select * from create_invitation($1,'parent')`, [directConv]))[0];
+  await as(B, `select accept_invitation($1)`, [r.token]);
+  assert.equal((await db.query(`select count(*)::int n from memberships where conversation_id=$1 and left_at is null`, [directConv])).rows[0].n, 2);
+});
+await t('Blokering: afvises i samtale med flere parter', async () => {
+  await rejects(as(A, `select block_conversation($1)`, [conv]), /not_direct/);
+  assert.equal((await as(A, `select count(*)::int n from conversation_blocks where conversation_id=$1`, [conv]))[0].n, 0);
+});
+await t('Blokering: afvises i samtale med kun én part', async () => {
+  const solo = (await as(A, `select create_conversation('Solo') c`))[0].c;
+  await rejects(as(A, `select block_conversation($1)`, [solo]), /not_direct/);
+});
+await t('Blokering: B kan ikke sende, mens A blokerer (server)', async () => { await as(A, `select block_conversation($1)`, [directConv]); await rejects(sendAs(B, 'Hej fra B', 'key-blk00001', directConv), /cannot_deliver/); });
+await t('Blokering: A (blokerende) kan heller ikke skrive', async () => { await rejects(sendAs(A, 'Hej fra A', 'key-blk00002', directConv), /own_block/); });
+await t('Blokering: B kan ikke se eller fjerne blokeringen', async () => { assert.equal((await as(B, `select * from conversation_blocks`)).length, 0); await as(B, `select unblock_conversation($1)`, [directConv]); await rejects(sendAs(B, 'Hej igen', 'key-blk00003', directConv), /cannot_deliver/); });
 await t('Blokering: ingen udløbskolonne', async () => assert.deepEqual((await db.query(`select column_name from information_schema.columns where table_name='conversation_blocks' order by 1`)).rows.map(r => r.column_name), ['conversation_id', 'created_at', 'user_id']));
-await t('Blokering: ophører kun når A afblokerer', async () => { await as(A, `select unblock_conversation($1)`, [conv]); await sendAs(B, 'Hej igen', 'key-blk00004'); });
+await t('Blokering: ophører kun når A afblokerer', async () => { await as(A, `select unblock_conversation($1)`, [directConv]); await sendAs(B, 'Hej igen', 'key-blk00004', directConv); });
+await t('Blokering: invitation til blokeret samtale afvises', async () => {
+  await as(A, `select block_conversation($1)`, [directConv]);
+  await rejects(as(A, `select * from create_invitation($1,'reader')`, [directConv]), /own_block/);
+  await rejects(as(B, `select * from create_invitation($1,'reader')`, [directConv]), /cannot_deliver/);
+  // create_member_invitation uses the same invitations insert trigger; we don't call it here because
+  // this suite may already have hit that function's 10/day cap.
+  await as(A, `select unblock_conversation($1)`, [directConv]);
+});
+await t('Blokering: allerede udstedt invitation kan ikke accepteres, mens samtalen er blokeret', async () => {
+  const r = (await as(A, `select * from create_invitation($1,'reader')`, [directConv]))[0];
+  await as(B, `select consent_invitation($1)`, [r.invitation_id]);
+  await as(A, `select block_conversation($1)`, [directConv]);
+  await rejects(as(X, `select accept_invitation($1)`, [r.token]), /cannot_deliver/);
+  assert.equal((await db.query(`select count(*)::int n from memberships where conversation_id=$1 and left_at is null`, [directConv])).rows[0].n, 2);
+  await as(A, `select unblock_conversation($1)`, [directConv]);
+  await as(A, `select revoke_invitation($1)`, [r.invitation_id]);
+});
 await t('Feedback: kun feedback/app_problem kan indsendes; gamle nøgler mappes; historiske rækker forbliver gyldige', async () => {
   await svc(`delete from feedback`);
   await as(B, `select submit_feedback('app_problem','x')`);

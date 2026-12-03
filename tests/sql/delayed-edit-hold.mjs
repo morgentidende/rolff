@@ -223,4 +223,16 @@ export async function testDelayedEditHold({ db, as, svc, hash, t, assert, reject
     assert.ok(v3.every((m) => m.held === false));
     await as(S, `select cancel_delayed_message($1)`, [mid]);
   });
+
+  await t('Hold: efter blokering kan afsenderen ikke rette, genoptage eller sende nu, men kan slette', async () => {
+    const mid = await send('Venter på blokering', 'hold-key-block-01');
+    await as(S, `select block_conversation($1)`, [conv]);
+    await rejects(edit(mid, 'Ny ventende tekst'), /own_block/);
+    await rejects(as(S, `select release_delayed_message($1)`, [mid]), /own_block/);
+    await as(S, `select hold_delayed_message($1)`, [mid]);
+    await rejects(resume(mid, 'Venter på blokering'), /own_block/);
+    await as(S, `select cancel_delayed_message($1)`, [mid]);
+    assert.equal((await db.query(`select count(*)::int n from messages where id=$1`, [mid])).rows[0].n, 0);
+    await as(S, `select unblock_conversation($1)`, [conv]);
+  });
 }

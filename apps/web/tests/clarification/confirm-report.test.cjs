@@ -25,6 +25,17 @@ test('conversation ⋮ menu is grouped: nickname | settings | export | report/bl
   } finally { await f.close(); }
 });
 
+test('conversation ⋮ menu hides Blokér samtale when there are more than two parties', async () => {
+  const f = await env(false, false, 'members=3'); const { d } = f; try {
+    await openChat(d);
+    const items = (await menu(d)).map(b => b.textContent);
+    assert.ok(!items.includes('Blokér samtale'));
+    assert.ok(!items.includes('Afblokér samtale'));
+    assert.deepEqual(items, ['Kontaktens kaldenavn', 'Slå notifikationer fra', 'Forsinkede beskeder', 'Modtagetider', 'Beskedfrekvens', 'Blokeringer', 'Eksportér samtale', 'Rapportér', 'Forlad samtalen']);
+    assert.equal(items.at(-1), 'Forlad samtalen');
+  } finally { await f.close(); }
+});
+
 test('front-page ⋮ is grouped: invite | settings | help | log out', async () => {
   const f = await env(); const { d } = f; try {
     const labels = (await menu(d)).map(b => b.textContent);
@@ -46,7 +57,7 @@ test('Blokér samtale: in-app dialog (no window.confirm), ✕ keeps, Blokér blo
     assert.equal(d.querySelector('.menu'), null, 'menu closed first');
     let dlg = d.querySelector('[role=alertdialog]'); assert.ok(dlg); assert.equal(dlg.getAttribute('aria-modal'), 'true');
     assert.equal(dlg.querySelector('h2').textContent, 'Blokér samtalen?');
-    assert.match(dlg.textContent, /De andre kan ikke sende dig beskeder her, før du afblokerer\. De får ikke besked om det\./);
+    assert.match(dlg.textContent, /Ingen kan skrive her, før du afblokerer\. De andre får ikke besked om det\./);
     const close = dlg.querySelector('button[aria-label="Luk"]'); assert.ok(close, '✕ close');
     assert.deepEqual([...dlg.querySelectorAll('button')].map(b => b.textContent), ['✕', 'Blokér']);
     assert.ok(![...dlg.querySelectorAll('button')].some(b => /^(Annuller|Cancel)$/.test(b.textContent.trim())));

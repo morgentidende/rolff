@@ -12,6 +12,7 @@ import { checkPersonLimits } from "../_shared/limits.ts";
 import { HOUSE_EXPLANATION } from "../_shared/houseRules.ts";
 import { checkRules } from "../_shared/rules.ts";
 import { applySticky, shouldRememberBlock, stickyHash } from "../_shared/stickyBlock.ts";
+import { loadConversationBlockStatus } from "../_shared/conversationBlock.ts";
 import { charCount, doubleCheckFromEnv, moderate, moderationContract, ModerationTechnicalError, providerFromEnv, resolveSenderLang, timeoutFromEnv, UNCERTAIN_EXPLANATION } from "../_shared/moderation.ts";
 
 async function sha256Hex(s: string) {
@@ -97,10 +98,10 @@ Deno.serve(async (req) => {
   if (modCtx === "invalid_reply") return json({ error: "invalid_reply" }, 400);
   if (modCtx === "error") return json({ status: "technical_error" }, 503);
 
-  // Conversation blocked by another member (also enforced by DB trigger). Says nothing about who/when.
-  const blk = await admin.from("conversation_blocks").select("user_id").eq("conversation_id", conv).neq("user_id", uid).limit(1);
-  if (blk.error) return json({ status: "technical_error" }, 503);
-  if ((blk.data ?? []).length) return json({ status: "cannot_deliver" }, 200);
+  // Conversation block (also enforced by DB trigger). The blocker is told to unblock; others get a neutral refusal.
+  const block = await loadConversationBlockStatus(admin, conv, uid);
+  if (block === "error") return json({ status: "technical_error" }, 503);
+  if (block) return json({ status: block }, 200);
   // Rule pre-checks: recipients' private blocked words (only the matched word is returned, never the list), emoji, text emoticons, caps, repeat.
   const snapshot = await admin.rpc("recipient_filter_snapshot", { conv, p_sender: uid });
   let policy;
@@ -165,6 +166,7 @@ Deno.serve(async (req) => {
   if (c.error && /no_longer_pending/.test(c.error.message)) return json({ error: "no_longer_pending" }, 409);
   if (c.error && /invalid_reply/.test(c.error.message)) return json({ error: "invalid_reply" }, 400);
   if (c.error && /idempotency_conflict/.test(c.error.message)) return json({ error: "idempotency_conflict" }, 409);
+  if (c.error && /own_block/.test(c.error.message)) return json({ status: "own_block" }, 200);
   if (c.error && /cannot_deliver/.test(c.error.message)) return json({ status: "cannot_deliver" }, 200);
   if (c.error && /person_frequency/.test(c.error.message)) { const again = await checkPersonLimits(admin, conv, uid, 0); return json(again && again !== "error" ? again : { status: "frequency_limit" }, 200); }
   if (c.error || !c.data?.[0]) return json({ status: "technical_error" }, 503);

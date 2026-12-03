@@ -31,7 +31,13 @@ const cancelledInvites = new Set<string>();
 const pendingConv = () => ({ id: cid, role: 'parent', members: 1, others: [], color: 'teal',
     pending_invitee: (globalThis as any).__QA_PENDING === 'nomail' ? null : 'afventer@example.invalid',
     pending_invitation_id: inv, pending_alias: pendingAliases.get(inv) ?? null });
-const conv = () => (globalThis as any).__QA_PENDING ? pendingConv() : ({ id: cid, role: 'parent', members: 2, others: [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null }], color: 'teal' });
+const memberCount = () => { const n = Number((globalThis as any).__QA_MEMBERS); return Number.isFinite(n) && n >= 1 ? n : 2; };
+const convOthers = () => {
+    const list: any[] = [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null }];
+    if (memberCount() >= 3) list.push({ user_id: '30000000-0000-4000-8000-000000000002', email: 'anden@example.invalid', alias: null });
+    return list;
+};
+const conv = () => (globalThis as any).__QA_PENDING ? pendingConv() : ({ id: cid, role: 'parent', members: memberCount(), others: convOthers(), color: 'teal' });
 function query() {
     const p: any = Promise.resolve({ data: [], error: null });
     for (const k of ['select', 'eq', 'order', 'maybeSingle', 'delete', 'update', 'insert'])
@@ -54,6 +60,15 @@ function rpc(name: string, args: any) {
             { ...base, id: '20000000-0000-4000-8000-000000000002', color: 'violet', members: 1, others: [], pending_invitee: null, pending_invitation_id: inv2, pending_alias: pendingAliases.get(inv2) ?? null },
             { ...base, id: '20000000-0000-4000-8000-000000000003', color: 'blue', members: 2, others: [{ user_id: other, email: 'kontakt@example.invalid', alias: 'Mor' }], pending_invitee: null, pending_invitation_id: null, pending_alias: null,
               last_at: '2026-11-18T08:00:00Z', last_body: 'Kun en opdigtet testbesked.', last_mine: false },
+        ];
+    }
+    // QA-only: front page with three accepted chats, used to show blocked / muted / both icons.
+    if ((name === 'list_my_conversations' || name === 'list_my_conversations_v2') && (globalThis as any).__QA_PENDING === 'flags') {
+        const base = { role: 'parent', members: 2, pending_invitee: null, pending_invitation_id: null, pending_alias: null, last_sender_name: null, last_att_mime: null };
+        data = [
+            { ...base, id: cid, color: 'teal', others: [{ user_id: other, email: 'kontakt@example.invalid', alias: null }], last_at: '2026-11-18T08:00:00Z', last_body: 'Kun en opdigtet testbesked.', last_mine: true },
+            { ...base, id: '20000000-0000-4000-8000-000000000002', color: 'violet', others: [{ user_id: '30000000-0000-4000-8000-000000000002', email: 'anden@example.invalid', alias: null }], last_at: '2026-11-18T09:00:00Z', last_body: 'Også en opdigtet testbesked.', last_mine: false },
+            { ...base, id: '20000000-0000-4000-8000-000000000003', color: 'blue', others: [{ user_id: '30000000-0000-4000-8000-000000000003', email: 'tredje@example.invalid', alias: null }], last_at: '2026-11-18T10:00:00Z', last_body: 'Endnu en opdigtet testbesked.', last_mine: true },
         ];
     }
     if (name === 'get_my_public_name')
@@ -114,6 +129,26 @@ function rpc(name: string, args: any) {
         cancelledInvites.add(String(args.inv));
     if (name === 'cancel_pending_invitation' && (globalThis as any).__QA_CANCEL_ERROR)
         return Promise.resolve({ data: null, error: { message: 'synthetic failure' } });
+    // Own conversation blocks only (fabricated). The real table is RLS-limited to auth.uid().
+    const blocks: any[] = ((globalThis as any).__QA_BLOCKS ??= []);
+    if (name === 'block_conversation' || name === 'unblock_conversation') {
+        if ((globalThis as any).__QA_BLOCK_ERROR) {
+            const failed: any = Promise.resolve({ data: null, error: { message: 'synthetic failure' } });
+            failed.setHeader = () => failed;
+            return failed;
+        }
+        const i = blocks.findIndex((b: any) => (b.conversation_id || b) === args.conv);
+        if (name === 'unblock_conversation' && i >= 0) blocks.splice(i, 1);
+        if (name === 'block_conversation') {
+            if (memberCount() !== 2) {
+                const failed: any = Promise.resolve({ data: null, error: { message: 'not_direct' } });
+                failed.setHeader = () => failed;
+                return failed;
+            }
+            if (i < 0) blocks.push({ conversation_id: args.conv, user_id: uid });
+        }
+        data = null;
+    }
     if (name === 'list_pending_invitations')
         data = qa?.invites ?? [];
     if (name === 'my_pending_count')
@@ -146,7 +181,22 @@ export const supabase: any = {
         onAuthStateChange: (f: any) => { listeners.add(f); return { data: { subscription: { unsubscribe: () => listeners.delete(f) } } }; },
         signOut: async () => { changeUser(null); return { error: null }; },
         verifyOtp: async () => ({ error: null }), getUser: async () => ({ data: { user: session?.user } }),
-    }, from: query, rpc,
+    }, from: (table: string) => {
+        if (table !== 'conversation_blocks') return query();
+        const filters: Record<string, string> = {};
+        const result: any = {
+            select() { return result; },
+            eq(col: string, val: string) { filters[col] = val; return result; },
+            then(onFulfilled: any, onRejected: any) {
+                const blocks: any[] = ((globalThis as any).__QA_BLOCKS ??= []);
+                let rows = blocks.map((b: any) => ({ conversation_id: b.conversation_id || b, user_id: b.user_id || uid }));
+                if (filters.conversation_id) rows = rows.filter((b) => b.conversation_id === filters.conversation_id);
+                if (filters.user_id) rows = rows.filter((b) => b.user_id === filters.user_id);
+                return Promise.resolve({ data: rows, error: null }).then(onFulfilled, onRejected);
+            },
+        };
+        return result;
+    }, rpc,
 };
 export async function callFn(name: string, args: any) {
     calls.push({ function: name, args });
