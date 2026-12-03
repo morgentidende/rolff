@@ -2,6 +2,11 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { env, delay, button, label, click, openConversation, openTimes, webRoot } = require('./support.cjs');
 const label0 = label;
+// The long timezone list is built while the browser is idle (that is what keeps the card fast), so tests wait for it.
+async function zoneEl(d, sel = '#timezone-results') {
+  for (let i = 0; i < 100 && !d.querySelector(sel); i++) await delay(50);
+  const el = d.querySelector(sel); assert.ok(el, 'timezone picker appears: ' + sel); return el;
+}
 
 test('front-page menu no longer has Modtagetider; conversation menu does', { timeout: 10000 }, async () => {
   const fixture = await env(false);
@@ -113,7 +118,7 @@ test('timezone picker is always visible; Gem saves the zone right away', { timeo
     const fieldset = d.querySelector('#timezone-choices');
     assert.ok(fieldset, 'Vælg tidszone is visible without expanding');
     assert.match(fieldset.querySelector('legend').textContent, /Vælg tidszone/);
-    const select = d.querySelector('#timezone-results');
+    const select = await zoneEl(d);
     assert.equal(select.value, 'Europe/Copenhagen');
     assert.ok(!/Opdateres, når du åbner/.test(d.querySelector('.times').textContent));
     await click(button(d, 'Gem'));
@@ -127,7 +132,7 @@ test('timezone list starts with UTC, shows UTC offsets, and can save UTC', { tim
   const { d, w } = fixture;
   try {
     await openTimes(d, w, { enabled: false, mode: 'fixed' });
-    const select = d.querySelector('#timezone-results');
+    const select = await zoneEl(d);
     const values = [...select.options].map(o => o.value);
     const labels = [...select.options].map(o => o.textContent);
     assert.equal(values[0], 'UTC');
@@ -149,10 +154,10 @@ test('timezone search filters the long list', { timeout: 10000 }, async () => {
   const { d, w } = fixture;
   try {
     await openTimes(d, w, { enabled: false, mode: 'fixed' });
-    const input = d.querySelector('#timezone-search');
+    const input = await zoneEl(d, '#timezone-search');
     Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(input, 'københavn');
     input.dispatchEvent(new w.Event('input', { bubbles: true }));
-    await delay(25);
+    for (let i = 0; i < 100 && d.querySelector('#timezone-results').options.length > 30; i++) await delay(50);
     const values = [...d.querySelector('#timezone-results').options].map(o => o.value);
     assert.ok(values.includes('Europe/Copenhagen'));
     assert.ok(!values.includes('UTC'));
@@ -240,7 +245,7 @@ test('the chosen timezone is shown in the larger row text for fixed and for devi
     assert.match(chosen.textContent, /^UTC-[45] · New York/);
     assert.ok(chosen.closest('label').textContent.includes('Brug en fast tidszone'), 'zone sits inside the fixed row');
     assert.ok(!d.querySelector('.timezone-detected'), 'no device line while fixed is chosen');
-    const select = d.querySelector('#timezone-results');
+    const select = await zoneEl(d);
     select.value = 'Africa/Douala'; select.dispatchEvent(new w.Event('change', { bubbles: true })); await delay(25);
     assert.match(d.querySelector('.tz-chosen').textContent, /Douala – Cameroun/);
     await click(button(d, 'Gem'));
@@ -268,7 +273,7 @@ test('the long timezone list is not built or rendered until a fixed timezone is 
     assert.equal(d.querySelectorAll('.dayrow').length, 7, 'the card itself is complete without it');
     await click(d.querySelector('input[name=timezone-mode][value=fixed]'));
     await delay(30);
-    assert.ok(d.querySelector('#timezone-results').options.length > 300);
+    assert.ok((await zoneEl(d)).options.length > 300);
   } finally { await fixture.close(); }
 });
 
