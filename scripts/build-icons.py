@@ -20,10 +20,14 @@ MASK = f'<mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="640" height=
 GRAD = '<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3AE8F5"/><stop offset=".55" stop-color="#00C2D0"/><stop offset="1" stop-color="#008A96"/></linearGradient>'
 BBOX = (134.0, 140.0, 505.0, 500.0)   # measured bubble bounds in glyph space (tail included)
 
-# Bubble width as a share of the whole icon.  Before: ~54 % (png) / 66 % (svg).
-ANY_FRAC = 0.76        # any / apple-touch / favicon
+# Bubble width as a share of the whole icon.
+# Restored to the pre-PR #98 / 571b497 sizes (~53.9 % any, ~49.8 % maskable).
+# The Nov 2026 enlarge (any/apple/favicon ~76 %, maskable ~65 %) made the
+# bubble sit visibly high on the Android home-screen tile.  Status-bar badge
+# stays at 94 % (that was a separate follow-up in the same PR).
+ANY_FRAC = 0.539       # any / apple-touch / favicon (measured 53.9 % before the enlarge)
 BADGE_FRAC = 0.94      # status-bar badge: glyph fills the canvas (was 85 %), ~3 % margin each side
-MASKABLE_FRAC = 0.648  # limited by the 80 %-diameter safe circle (checked below)
+MASKABLE_FRAC = 0.498  # measured 49.8 % before the enlarge; still inside the 80 % safe zone
 
 # Glyph point that sits at the exact middle of the canvas.  'any'/apple: middle of the bubble's
 # bounding box.  Maskable: nudged 75 % of the way towards the centre of the smallest circle that
