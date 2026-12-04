@@ -55,7 +55,8 @@ const DayRow=memo(function DayRow({day,flagged,da,showCopy,labels,onToggle,onSet
       <span className={day.on?"day-open":"day-closed"}>{day.on?(da?"Åben":"Open"):(da?"Lukket":"Closed")}</span>
       <button type="button" role="switch" className="toggle-switch" aria-checked={day.on} aria-label={da?`Modtag beskeder ${full}`:`Receive messages on ${full}`} onClick={()=>onToggle(day.weekday)}><span className="switch-knob" aria-hidden="true"/></button>
     </div>
-    {day.on && <div className="day-ranges">
+    <div className={"day-ranges"+(day.on?" is-open":"")} aria-hidden={!day.on||undefined} inert={!day.on||undefined}>
+      <div className="day-ranges-inner">
       {day.ranges.map((r,i)=><div className="wrow" key={i}>
         <TimeSelect label={`${labels.from} ${full}${day.ranges.length>1?` ${i+1}`:""}`} value={r.start_minute} day={day.weekday} index={i} field="start_minute" onSet={onSet}/>
         <span className="dash" aria-hidden="true">–</span>
@@ -65,7 +66,8 @@ const DayRow=memo(function DayRow({day,flagged,da,showCopy,labels,onToggle,onSet
           : <button type="button" className="icon rm" aria-label={`${labels.remove} ${full} ${toHM(r.start_minute)}–${toHM(r.end_minute===1440?0:r.end_minute)}`} onClick={()=>onRemove(day.weekday,i)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>}
       </div>)}
       {showCopy && <button type="button" className="day-copy" onClick={()=>onCopy(day.weekday)}>{da?"Kopiér til alle dage":"Copy to all days"}</button>}
-    </div>}
+      </div>
+    </div>
   </div>;
 });
 

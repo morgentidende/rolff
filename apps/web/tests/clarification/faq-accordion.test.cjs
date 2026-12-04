@@ -20,7 +20,8 @@ test('FAQ source is a single-open accordion with ease-in-out and reduced-motion'
   assert.match(faqSrc, /setOpen\(\(cur\) => \(cur === q \? null : q\)\)/);
   assert.match(faqSrc, /cardScroller\(sheet\)/);
   assert.match(faqSrc, /scroller\.scrollTop/);
-  assert.match(CSS, /transition:\s*grid-template-rows\s+\.28s\s+ease-in-out/);
+  assert.match(CSS, /--motion-accordion:\.28s ease-in-out/);
+  assert.match(CSS, /transition:\s*grid-template-rows\s+var\(--motion-accordion\)/);
   assert.match(CSS, /prefers-reduced-motion:\s*reduce/);
   assert.match(CSS, /\.faq-a,\s*\.faq-q::before\{transition:none\}/);
   assert.doesNotMatch(faqSrc, /<details/);
