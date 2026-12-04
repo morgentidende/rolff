@@ -1,6 +1,6 @@
 // Pending-invitation UI: resend, copy link, expired, mail failure. da + en, only "Rolff" as the assistant name.
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { invActions, invBarTitle, invProgress, invText, type PendingInv } from "../../apps/web/src/inviteText.ts";
+import { invActions, invBarTitle, invMissing, invProgress, invText, type PendingInv } from "../../apps/web/src/inviteText.ts";
 const base: PendingInv = { id: "i", role: "parent", invitee_email: "far@x.test", consents: 1, required: 1, i_consented: true, mine: true, expired: false, mail_failed: false, can_manage: true };
 
 Deno.test("approved invitation: parent can resend and copy link; withdraw stays available", () => {
@@ -44,11 +44,27 @@ Deno.test("collapsed title never repeats the e-mail and uses the same shape in d
   assertEquals(invBarTitle("da", 3), "Afventer godkendelse (3)");
   assertEquals(invBarTitle("en", 3), "Pending approval (3)");
 });
-Deno.test("progress line explains the role until everyone has approved, in da and en", () => {
-  assertEquals(invProgress("da", "reader", 1, 2), "Kan kun læse, indtil alle har godkendt (1 af 2)");
-  assertEquals(invProgress("en", "reader", 1, 2), "Can only read until everyone has approved (1 of 2)");
+Deno.test("progress line explains the role once everyone has approved, in da and en", () => {
+  assertEquals(invProgress("da", "reader", 1, 2), "Kan læse med, når alle har godkendt (1 af 2)");
+  assertEquals(invProgress("en", "reader", 1, 2), "Can read along once everyone has approved (1 of 2)");
   assertEquals(invProgress("da", "writer", 1, 2), "Kan læse og skrive, når alle har godkendt (1 af 2)");
   assertEquals(invProgress("en", "writer", 1, 2), "Can read and write once everyone has approved (1 of 2)");
   assertEquals(invProgress("da", "reader", 2, 2), "Alle har godkendt – venter på, at personen tager imod.");
   assertEquals(invProgress("en", "writer", 2, 2), "Everyone approved – awaiting acceptance.");
+});
+
+Deno.test("missing-approver line names who is left, uses dig/you for the viewer, and joins with og/and", () => {
+  const maya = { user_id: "m", label: "Maya" };
+  const anna = { user_id: "a", label: "Anna" };
+  const me = { user_id: "me", label: "Nicolai" };
+  assertEquals(invMissing("da", [maya], "me"), "Mangler at godkende: Maya");
+  assertEquals(invMissing("en", [maya], "me"), "Waiting for approval from: Maya");
+  assertEquals(invMissing("da", [me], "me"), "Mangler at godkende: dig");
+  assertEquals(invMissing("en", [me], "me"), "Waiting for approval from: you");
+  assertEquals(invMissing("da", [maya, me], "me"), "Mangler at godkende: Maya og dig");
+  assertEquals(invMissing("en", [maya, me], "me"), "Waiting for approval from: Maya and you");
+  assertEquals(invMissing("da", [maya, anna, me], "me"), "Mangler at godkende: Maya, Anna og dig");
+  assertEquals(invMissing("en", [maya, anna, me], "me"), "Waiting for approval from: Maya, Anna and you");
+  assertEquals(invMissing("da", [], "me"), null);
+  assertEquals(invMissing("en", undefined, "me"), null);
 });

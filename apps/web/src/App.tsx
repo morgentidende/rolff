@@ -15,7 +15,7 @@ import { MessageBubble, ReplyComposer, type Message } from "./MessageBubble";
 import { MessageReportForm, messageReportTitle, type MessageReportDraft } from "./MessageReport";
 import { EditComposer } from "./EditComposer";
 import { DELAYED_SEND_SECONDS, isHeldMessage, isPendingSend, pendingSeconds, soonestPending } from "./delayedSend";
-import { invActions, invBarTitle, invProgress, invText, type PendingInv } from "./inviteText";
+import { invActions, invBarTitle, invMissing, invProgress, invText, type PendingInv } from "./inviteText";
 import { useInviteContactPick } from "./InviteContactPick";
 import { clearInviteEmailDrafts, getInviteEmailDraft, setInviteEmailDraft, shouldIgnoreInviteSubmit } from "./native/contactPicker";
 import { Toast, showToast } from "./toast";
@@ -1498,7 +1498,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
           <button className="icon" aria-label={da ? "Luk søgning" : "Close search"} onClick={closeSearch}>✕</button>
         </div>}
       </header>
-      <PendingBar lang={lang} invs={invs} answer={answer} manage={manageInv} />
+      <PendingBar lang={lang} me={session.user.id} invs={invs} answer={answer} manage={manageInv} />
       {pending > 0 && <div className="notice row"><span>{t.pending(pending)}</span><span className="spacer" /><button onClick={receiveNow}>{t.receiveNow}</button></div>}
       <div className="msgs" aria-live="polite" ref={listRef}>
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
@@ -1577,7 +1577,7 @@ function Members({ lang, conv, isParent, openWords }: { lang: Lang; conv: string
 }
 
 /** Compact, collapsed-by-default bar for pending invitations (one thin line; tap to expand a short list). */
-function PendingBar({ lang, invs, answer, manage }: { lang: Lang; invs: Pending[]; answer: (id: string, action: "consent" | "decline") => void; manage: (id: string, kind: "resend" | "link" | "remove") => Promise<string | null> }) {
+function PendingBar({ lang, me, invs, answer, manage }: { lang: Lang; me: string; invs: Pending[]; answer: (id: string, action: "consent" | "decline") => void; manage: (id: string, kind: "resend" | "link" | "remove") => Promise<string | null> }) {
   const da = lang === "da"; const tx = invText(lang);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<{ id: string; link: string } | null>(null);
@@ -1631,10 +1631,13 @@ function PendingBar({ lang, invs, answer, manage }: { lang: Lang; invs: Pending[
       </button>
       <div className="pendbar-body" id={listId} inert={!open} aria-hidden={!open}><div className="pendbar-inner">
         <ul className="pendbar-list">
-          {rows.map((iv) => { const can = invActions(iv); const busy = busyId === iv.id; return <li key={iv.id} className="pendrow">
+          {rows.map((iv) => { const can = invActions(iv); const busy = busyId === iv.id; const missing = invMissing(lang, iv.missing_approvers, me); return <li key={iv.id} className="pendrow">
             <div className="pendrow-main">
               <div className="pendrow-who"><strong>{mail(iv)}</strong>{iv.expired && <span className="pend-tag">{tx.expired}</span>}</div>
-              <div className="meta">{invProgress(lang, iv.role, iv.consents, iv.required)}</div>
+              <div className="pendrow-status">
+                <div className="meta">{invProgress(lang, iv.role, iv.consents, iv.required)}</div>
+                {missing && <div className="meta">{missing}</div>}
+              </div>
               {iv.mail_failed && !iv.expired && <div className="err pendrow-err" role="status">{tx.mailFailed}</div>}
             </div>
             {can.approve ? <div className="pendrow-act"><button type="button" className="textbtn" onClick={() => answer(iv.id, "decline")}>{da ? "Afvis" : "Reject"}</button><button type="button" className="textbtn strong" onClick={() => answer(iv.id, "consent")}>{da ? "Godkend" : "Approve"}</button></div>

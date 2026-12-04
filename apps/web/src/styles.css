@@ -186,7 +186,8 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
 .pendrow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who act" "meta meta" "err err" "link link";align-items:start;column-gap:8px;row-gap:4px;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--warn-b) 35%,transparent)}
 .pendrow-main{display:contents}
 .pendrow-who{grid-area:who;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;padding-top:2px}
-.pendrow .meta{grid-area:meta;margin:0;font-size:var(--type-meta-size);line-height:var(--type-meta-leading)}
+.pendrow-status{grid-area:meta;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pendrow .meta{margin:0;font-size:var(--type-meta-size);line-height:var(--type-meta-leading)}
 .pendrow-err{grid-area:err}
 .pendrow-link{grid-area:link}
 .pendrow-act{grid-area:act;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}

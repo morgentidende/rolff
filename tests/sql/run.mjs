@@ -112,6 +112,24 @@ await t('Ekstra medlem uden fuldt samtykke afvises', async () => {
   await rejects(as(C, `select accept_invitation($1)`, [tk]), /consent_missing/);
   globalThis.tkC = tk;
 });
+await t('Ventende inviteret har ingen adgang før alle har godkendt og taget imod', async () => {
+  assert.equal((await db.query(`select count(*)::int n from memberships where conversation_id=$1 and user_id=$2 and left_at is null`, [conv, C])).rows[0].n, 0);
+  await rejects(as(C, `select * from get_messages($1)`, [conv]), /not_member/);
+  await rejects(as(C, `select * from get_messages_v3($1)`, [conv]), /not_member/);
+  await rejects(as(C, `select * from list_conversation_members($1)`, [conv]), /not_member/);
+  await rejects(as(C, `select * from get_attachment($1)`, [mid]), /not_found/);
+  assert.equal((await as(C, `select * from conversations where id=$1`, [conv])).length, 0);
+  assert.equal((await as(C, `select * from list_my_conversations_v2() where id=$1`, [conv])).length, 0);
+  assert.equal((await as(C, `select * from list_pending_invitations($1)`, [conv])).length, 0, 'invitee must not see pending rows or who still needs to approve');
+  await rejects(svc(`select * from get_export_messages($1,$2,null,null)`, [C, conv]), /not_member/);
+  const rows = await as(A, `select role, consents, required, missing_approvers from list_pending_invitations($1)`, [conv]);
+  const row = rows.find((r) => r.role === 'reader' && r.consents < r.required);
+  assert.ok(row);
+  const miss = typeof row.missing_approvers === 'string' ? JSON.parse(row.missing_approvers) : row.missing_approvers;
+  assert.equal(miss.length, 1);
+  assert.equal(miss[0].user_id, B);
+  assert.ok(miss[0].label);
+});
 await t('Samtykke til læser genbruges ikke til anden rolle', async () => {
   const r = (await as(A, `select * from create_invitation($1,'writer')`, [conv]))[0];
   const inv = (await as(B, `select * from list_pending_invitations($1)`, [conv]));
@@ -120,6 +138,16 @@ await t('Samtykke til læser genbruges ikke til anden rolle', async () => {
   const readerInv = (await db.query(`select id from invitations where token_hash=extensions.digest($1,'sha256')`, [globalThis.tkC])).rows[0].id;
   await as(B, `select consent_invitation($1)`, [readerInv]);
   await rejects(as(X, `select accept_invitation($1)`, [r.token]), /consent_missing/);
+});
+await t('Også efter alle har godkendt har inviterede ingen adgang før accept', async () => {
+  const rows = await as(A, `select role, consents, required, missing_approvers from list_pending_invitations($1)`, [conv]);
+  const row = rows.find((r) => r.role === 'reader' && r.consents === r.required);
+  assert.ok(row);
+  const miss = typeof row.missing_approvers === 'string' ? JSON.parse(row.missing_approvers) : row.missing_approvers;
+  assert.deepEqual(miss, []);
+  await rejects(as(C, `select * from get_messages($1)`, [conv]), /not_member/);
+  assert.equal((await as(C, `select * from list_pending_invitations($1)`, [conv])).length, 0);
+  assert.equal((await as(C, `select * from list_my_conversations_v2() where id=$1`, [conv])).length, 0);
 });
 await t('Med enstemmigt samtykke kan læser tilslutte sig', async () => { const r = await as(C, `select accept_invitation($1) c`, [globalThis.tkC]); assert.equal(r[0].c, conv); });
 await t('Nyt medlem ser ingen tidligere historik', async () => assert.equal((await as(C, `select * from get_messages($1)`, [conv])).length, 0));
