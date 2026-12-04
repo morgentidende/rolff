@@ -239,8 +239,11 @@ test('the week is edited like Google Business: Åben/Lukket, from–to, extra wi
     const rows = () => d.querySelectorAll('.dayrow');
     assert.equal(rows()[0].querySelector('.day-open').textContent, 'Åben');
     assert.equal(rows()[3].querySelector('.day-closed').textContent, 'Lukket');
-    assert.equal(rows()[3].querySelectorAll('select').length, 0, 'closed day has no time fields');
+    assert.ok(!rows()[3].querySelector('.day-ranges').classList.contains('is-open'), 'closed day times are collapsed');
+    assert.ok(rows()[3].querySelector('.day-ranges').hasAttribute('inert'), 'closed day times cannot be edited');
     await click(rows()[3].querySelector('.toggle-switch'));
+    assert.ok(rows()[3].querySelector('.day-ranges').classList.contains('is-open'), 'Thursday times slide open');
+    assert.ok(!rows()[3].querySelector('.day-ranges').hasAttribute('inert'));
     assert.equal(rows()[3].querySelectorAll('.wrow').length, 1, 'opening Thursday shows one from–to window');
     await click(rows()[3].querySelector('.day-add'));
     assert.equal(rows()[3].querySelectorAll('.wrow').length, 2, 'second window on the same day');
@@ -310,8 +313,13 @@ test('the card has no Gem footer; time selects keep the shared chevron', () => {
   // Dropdown selects keep the shared chevron: 16px from the right edge, 44px text padding.
   assert.match(css, /select\{appearance:none[^}]*padding-right:44px[^}]*background-position:right 16px center/);
   assert.match(css, /\.times \.wrow select\.tsel\{[^}]*padding:8px 44px 8px 12px/);
-  assert.match(css, /\.times-details\{display:grid;grid-template-rows:0fr/);
+  assert.match(css, /--motion-accordion:\.28s ease-in-out/);
+  assert.match(css, /\.faq-a\{display:grid;grid-template-rows:0fr;transition:grid-template-rows var\(--motion-accordion\)/);
+  assert.match(css, /\.times-details\{display:grid;grid-template-rows:0fr;transition:grid-template-rows var\(--motion-accordion\)/);
+  assert.match(css, /\.day-ranges\{display:grid;grid-template-rows:0fr;transition:grid-template-rows var\(--motion-accordion\)/);
   assert.match(css, /\.times-details\.is-open\{grid-template-rows:1fr\}/);
+  assert.match(css, /\.day-ranges\.is-open\{grid-template-rows:1fr\}/);
+  assert.match(css, /prefers-reduced-motion:reduce\)\{\.times-details,\.day-ranges\{transition:none\}/);
   assert.match(css, /\.tz-option-row\{[^}]*min-height:44px/);
   assert.match(css, /\.tz-option-row\.is-selected\{background:color-mix\(in srgb,var\(--accent\)/);
   assert.doesNotMatch(css, /timezone-choices select\[size\]/);
