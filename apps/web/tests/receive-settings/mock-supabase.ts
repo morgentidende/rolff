@@ -23,7 +23,7 @@ async function getSession() {
         return await new Promise<any>(r => pendingInitial.push(r));
     return { data: { session } };
 }
-const conv = () => ({ id: cid, role: 'parent', members: 2, others: [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null }], color: 'teal' });
+const conv = () => ({ id: cid, role: 'parent', members: 2, others: [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null, role: 'parent' }], color: 'teal' });
 function query() {
     const p: any = Promise.resolve({ data: [], error: null });
     for (const k of ['select', 'eq', 'order', 'maybeSingle', 'delete', 'update', 'insert'])

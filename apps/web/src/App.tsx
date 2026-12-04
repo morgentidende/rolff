@@ -15,7 +15,7 @@ import { MessageBubble, ReplyComposer, type Message } from "./MessageBubble";
 import { MessageReportForm, messageReportTitle, type MessageReportDraft } from "./MessageReport";
 import { EditComposer } from "./EditComposer";
 import { DELAYED_SEND_SECONDS, isHeldMessage, isPendingSend, pendingSeconds, soonestPending } from "./delayedSend";
-import { invActions, invBarTitle, invProgress, invText, type PendingInv } from "./inviteText";
+import { invActions, invBarTitle, invMissing, invProgress, invText, type PendingInv } from "./inviteText";
 import { useInviteContactPick } from "./InviteContactPick";
 import { clearInviteEmailDrafts, getInviteEmailDraft, setInviteEmailDraft, shouldIgnoreInviteSubmit } from "./native/contactPicker";
 import { Toast, showToast } from "./toast";
@@ -62,7 +62,13 @@ import { cleanExplanation } from "./blockExplanation";
 import { attachmentMedia, blockedNoticeText, smileyBlock } from "./blockedCopy";
 
 /** `pending` = a person who has not accepted yet: user_id then holds the INVITATION id (the nickname follows them once they accept). */
-type Other = { user_id: string; email: string; alias: string | null; pending?: boolean };
+type Other = { user_id: string; email: string; alias: string | null; pending?: boolean; role?: string };
+export const isWriterRole = (role?: string | null) => role !== "reader";
+export function writerCount(c: { role: string; left_at?: string | null; others?: { role?: string | null }[] }): number {
+  const me = !c.left_at && isWriterRole(c.role) ? 1 : 0;
+  return me + (c.others ?? []).filter((o) => isWriterRole(o.role)).length;
+}
+export const hasTwoWriters = (c: Parameters<typeof writerCount>[0]) => writerCount(c) === 2;
 type Conv = { id: string; role: string; members: number; others: Other[]; color: string | null; pending_invitee?: string | null; pending_invitation_id?: string | null; pending_alias?: string | null; left_at?: string | null };
 const convLabel = (c: Conv, da: boolean) => convDisplay(c, da).title;
 /** Who can be given a private nickname in this conversation: the members, or - before anyone accepted - the invitation. */
@@ -98,7 +104,7 @@ function readOpenPrivacy(): boolean {
 }
 
 type Sheet = "notifications" | "members" | "privacy" | "words" | null | "lang" | "times" | "faq" | "feedback" | "invite" | "export" | "addMember" | "report" | "filterReport" | "account" | "newpw" | "recover" | "plans" | "applock";
-export type MenuItem = { label: string; run: () => void; danger?: boolean; divider?: boolean; checked?: boolean };
+export type MenuItem = { label: string; run?: () => void; danger?: boolean; divider?: boolean; checked?: boolean; note?: boolean };
 
 export function App() {
   const [inviteToken, setInviteToken] = useState<string | null>(() => readInviteToken());
@@ -310,7 +316,7 @@ function Menu({ lang, items, buttonRef }: { lang: Lang; items: MenuItem[]; butto
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="12" cy="19" r="2" /></svg>
       </button>
       {open && createPortal(<div className="menu-scrim" data-modal-exempt="" {...scrim} />, document.body)}
-      {open && <div className="menu" role="menu" ref={menuRef}>{items.map((it) => <Fragment key={it.label}>{it.divider && <div className="menu-sep" role="separator" />}<button type="button" role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={it.checked} className={it.danger ? "danger" : ""} onClick={() => { setOpen(false); it.run(); }}><span className="menu-label">{it.label}</span>{it.checked ? <svg className="menu-check" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg> : null}</button></Fragment>)}</div>}
+      {open && <div className="menu" role="menu" ref={menuRef}>{items.map((it) => <Fragment key={it.label}>{it.divider && <div className="menu-sep" role="separator" />}{it.note ? <p className="menu-note">{it.label}</p> : <button type="button" role={it.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={it.checked} className={it.danger ? "danger" : ""} onClick={() => { setOpen(false); it.run?.(); }}><span className="menu-label">{it.label}</span>{it.checked ? <svg className="menu-check" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7" /></svg> : null}</button>}</Fragment>)}</div>}
     </div>
   );
 }
@@ -354,8 +360,8 @@ function SheetView({ title, close, lang, children, anchor }: { title: string; cl
   );
 }
 
-function Choice({ name, value, set, opts }: { name: string; value: string; set: (v: string) => void; opts: [string, string][] }) {
-  return <div className="choices" role="radiogroup">{opts.map(([v, l]) => <label key={v} className="choice"><input type="radio" name={name} checked={value === v} onChange={() => set(v)} /><span>{l}</span></label>)}</div>;
+function Choice({ name, value, set, opts, labelledBy }: { name: string; value: string; set: (v: string) => void; opts: [string, string][]; labelledBy?: string }) {
+  return <div className="choices" role="radiogroup" aria-labelledby={labelledBy}>{opts.map(([v, l]) => <label key={v} className="choice"><input type="radio" name={name} checked={value === v} onChange={() => set(v)} /><span>{l}</span></label>)}</div>;
 }
 
 function Faq({ lang }: { lang: Lang }) {
@@ -367,16 +373,16 @@ function Faq({ lang }: { lang: Lang }) {
     ["Hvilke sprog kan jeg skrive på?", "Rolff finder selv ud af, hvilket sprog du skriver på. Den kan også håndtere, at du blander flere sprog i samme besked eller endda i samme sætning. Filteret er dog mest præcist, når du holder dig til ét sprog."],
     ["Kan jeg låse Rolff med fingeraftryk eller kode?", "Ja. Under ⋮ → Lås Rolff kan du slå en lås til. Så låser du Rolff op med fingeraftryk, ansigt eller telefonens kode, når du åbner appen, og når den har været i baggrunden i den tid, du vælger (med det samme, 1 eller 5 minutter). Rolff gemmer hverken dit fingeraftryk eller dit ansigt – det er telefonen selv, der tjekker. Låsen gælder kun på den enhed, hvor du slår den til. Virker den ikke, kan du på låseskærmen vælge “Log ud og log ind igen” og bruge din e-mail og adgangskode. Låsen holder nysgerrige øjne ude, hvis nogen får fat i din oplåste telefon – den erstatter ikke telefonens egen skærmlås."],
     ["Kan jeg få notifikationer?", "Notifikationer er slået fra, indtil du selv slår dem til. Du kan vælge Ja eller Ikke nu på oversigten og ændre valget under ⋮ → Notifikationer. Notifikationen viser afsenderens navn (det du selv har kaldt personen, ellers personens e-mail), men aldrig beskedteksten. Når nogen accepterer din invitation, får du også besked. Du kan gøre en enkelt samtale lydløs i samtalens menu. Tilmeldingen fornyes automatisk, mens du bruger appen; har enheden ikke været brugt i 90 dage, skal du slå notifikationer til igen. På iPhone/iPad kræves iOS/iPadOS 16.4+ og hjemmeskærm-installation. Aktuelle modtagetider kontrolleres, når afsendelsen sættes i gang. En afsendelse, der allerede er sat i gang, kan stadig nå frem efter ændring af tider eller fravalg. Telefon og netværk kan forsinke eller undlade visning. Ingen garanti for præcist tidspunkt."],
-    ["Hvad er modtagetider?", "I hver samtale kan du under ⋮ → Modtagetider vælge, hvornår på ugen nye beskeder i den samtale når frem til dig. Tiderne gælder kun den samtale. Beskeder uden for tiderne venter, til næste modtagetid – eller til du i samtalen trykker “Modtag beskeder nu”."],
+    ["Hvad er modtagetider?", "I en samtale, hvor præcis to kan skrive (andre der kun læser, tæller ikke), kan du under ⋮ → Modtagetider vælge, hvornår på ugen nye beskeder i den samtale når frem til dig. Tiderne gælder kun den samtale. Beskeder uden for tiderne venter, til næste modtagetid – eller til du i samtalen trykker “Modtag beskeder nu”. Når flere end to kan skrive, vises muligheden ikke, og tiderne gælder ikke dér. Se “Når flere end to kan skrive i en chat”."],
     ["Hvordan kommer man ind i en samtale?", "Kun via invitation på e-mail. Når du inviterer til en ny samtale, oprettes den mellem jer to, og den inviterede ser kun beskeder fra efter, vedkommende er kommet med. Ekstra deltagere (fx advokat eller sagsbehandler) får først adgang, når alle i samtalen har godkendt, og de ser ingen beskeder fra før, de kom med."],
     ["Hvad er et kaldenavn?", "Et kaldenavn er et navn, du selv giver en person, så du kan genkende vedkommende. Kun du kan se det – personens profil og navn hos andre ændres ikke. Hold fingeren på en samtale for at ændre det. Du kan også give et kaldenavn, før personen har accepteret din invitation: det følger med, når invitationen tages imod, og personen kan aldrig se det. En invitation, der venter på accept, har ingen samtale at åbne endnu. Tryk eller hold fingeren på den for at ændre kaldenavn eller annullere invitationen."],
-    ["Hvem kan se og skrive i samtalen?", "Under ⋮ → “Beskedfrekvens” ser du alle deltagere og deres rolle: Part, Læse og skrive eller Kun læse. Parterne kan fjerne ekstra deltagere eller gøre en skrivende deltager til kun læse. Skriveadgang kræver en ny invitation, som alle parter godkender. Du forlader samtalen under ⋮ → “Forlad samtalen”. Du kan udskrive samtalen først. Sætter du flueben i “Fjern samtalen helt fra min Rolff”, forsvinder den kun fra din liste – de andre har den stadig."],
+    ["Hvem kan se og skrive i samtalen?", "Under ⋮ → “Beskedfrekvens” (eller “Deltagere”, hvis flere end to kan skrive) ser du alle deltagere og deres rolle: Part, Læse og skrive eller Kun læse. Parterne kan fjerne ekstra deltagere eller gøre en skrivende deltager til kun læse. Skriveadgang kræver en ny invitation, som alle parter godkender. Du forlader samtalen under ⋮ → “Forlad samtalen”. Du kan udskrive samtalen først. Sætter du flueben i “Fjern samtalen helt fra min Rolff”, forsvinder den kun fra din liste – de andre har den stadig."],
     ["Hvad bliver blokeret?", "Rolff stopper beskeder, der kan opfattes som sårende eller unødigt kan provokere til vrede (tjekket af AI), beskeder med smileys i enhver form: emojis, tekst-smileys som :-) og :( og ord som «smiley» eller «emoji» (de misforstås let eller kan bruges til sarkasme – skriv det med ord; et 👍 på en besked er et fast svar, ikke tekst, og er tilladt), beskeder skrevet med store bogstaver (opleves som råb) og den samme besked sendt igen. Ved AI-/tone-afvisning kan du få et valgfrit, konkret omformuleringsforslag, når der er et relevant og roligt forslag («Brug forslag» kopierer det til skrivefeltet; du redigerer og sender selv, og det tjekkes igen). Hvis der ikke er et godt forslag, vises intet forslag. Forslag erstatter ikke ordblokliste, længde- eller frekvensgrænser. Stavefejl og ukendte egenavne er ikke i sig selv et problem. Hvis AI er usikker på beskedens afgørende mening, bliver du bedt om at præcisere den, før den kan sendes. Store begyndelsesbogstaver gør ikke krænkende ord til tilladte navne."],
-    ["Hvordan blokerer jeg en samtale?", "I en samtale med to parter: tryk ⋮ → “Blokér samtale”. Så kan ingen længere sende beskeder i samtalen, heller ikke du selv, før du trykker “Afblokér”. Den anden får kun at vide, at beskeden ikke kan sendes – ikke hvem eller hvornår. Blokeringen udløber aldrig af sig selv. I en samtale med flere parter kan du ikke blokere hele samtalen. Slå lyden fra, eller forlad samtalen."],
+    ["Hvordan blokerer jeg en samtale?", "Når præcis to kan skrive i samtalen (andre der kun læser, tæller ikke): tryk ⋮ → “Blokér samtale”. Så kan ingen længere sende beskeder i samtalen, heller ikke du selv, før du trykker “Afblokér”. Den anden får kun at vide, at beskeden ikke kan sendes – ikke hvem eller hvornår. Blokeringen udløber aldrig af sig selv. Når flere end to kan skrive, kan du ikke blokere hele samtalen. Slå lyden fra, eller forlad samtalen. Se “Når flere end to kan skrive i en chat”."],
     ["Hvad er “Blokerede ord”?", "Et valgfrit filter (slået fra som standard): Under ⋮ → “Blokerede ord” kan du tilføje enkeltord, udtryk på flere ord eller hele sætninger (op til 120 tegn), som ikke må nå frem til dig. Store/små bogstaver og accenter er ligegyldige (fx matcher “dårlig far” også “DÅRLIG FAR” og “darlig far”), og ordene skal stå i samme rækkefølge. Afslutter du med * (fx “pis*”), rammes også ord, der begynder sådan. Listen gælder den samtale, du står i, og er privat. Rammer en besked noget på listen, bliver den ikke leveret – afsenderen får at vide præcis hvilket ord eller udtryk, og at modtageren har blokeret det, og kan omformulere. Derfor skal du bekræfte det for hvert ord. Du kan fjerne ord igen når som helst."],
     ["Hvad er “Blokerede emner”?", "Under ⋮ → “Blokeringer” kan du blokere beskeder ud fra, hvad de handler om – også venlig eller neutral omtale. Skriv fx “omtaler mine forældre” eller “omtaler mit udseende”. “Mine” og “mit” betyder dig som modtager. Listen er privat: afsenderen får kun at vide, at du har blokeret et emne, ikke hvilket. Emner tjekkes af AI, som kan tage fejl; ved usikker betydning beder vi om præcisering, og der er ingen “send alligevel”. Dine emner sendes til AI-tjenesten sammen med beskeden; der er endnu ingen garanti om EU-behandling eller Zero Data Retention. Højst 20 emner."],
-    ["Kan jeg begrænse hvor tit en person skriver?", "Ja. Åbn “Beskedfrekvens” og tryk “Indstillinger” ud for personen. Vælg højst 1 besked pr. minut, pr. 5 minutter, pr. time eller et brugerdefineret antal minutter (1 til 1.440 = 24 timer). Standard er ingen grænse. Det regnes fra personens seneste leverede besked til dig i alle jeres samtaler; afviste beskeder tæller ikke, vedhæftninger tæller som en besked. For tidlige beskeder gemmes ikke, og afsenderen får at vide, hvornår der kan sendes igen. Er I flere, gælder den strengeste grænse."],
-    ["Hvem kan tilføje en ekstra person til en samtale?", "At invitere den anden forælder, når du opretter en samtale, kan alle. At tilføje en ekstra person (fx advokat eller bedsteforælder) kræver, at DU som inviterer har planen “Premium” (79 kr./md.). De andre deltagere og den inviterede må gerne have Standard-planen. Nedgraderer du senere, bliver de nuværende deltagere."],
+    ["Kan jeg begrænse hvor tit en person skriver?", "Ja. Åbn “Beskedfrekvens” og vælg højst 1 besked pr. minut, pr. 5 minutter, pr. time eller et brugerdefineret antal minutter (1 til 1.440 = 24 timer). Standard er ingen grænse. Det regnes fra personens seneste leverede besked til dig i alle jeres samtaler, hvor præcis to kan skrive; afviste beskeder tæller ikke, vedhæftninger tæller som en besked. For tidlige beskeder gemmes ikke, og afsenderen får at vide, hvornår der kan sendes igen. Muligheden er der kun, når præcis to kan skrive i chatten. Andre, der kun kan læse, tæller ikke. Se “Når flere end to kan skrive i en chat”."],
+    ["Når flere end to kan skrive i en chat", "Beskedfrekvens, Modtagetider og Blokér (blokér samtale, blokerede ord og emner) kan kun bruges, når præcis to personer kan skrive i chatten. Personer, der kun kan læse med, tæller ikke – så to der skriver og en der kun læser, kan stadig bruge mulighederne. Når flere end to kan skrive, vises mulighederne ikke i den chat, og de gælder ikke dér. Eventuelle gemte indstillinger bliver husket og bruges igen, hvis I senere igen er præcis to der kan skrive."],
     ["Hvad kan de andre se om mig?", "Du logger ind med din e-mail. Din e-mail er også det navn, de andre i samtalen ser – du kan ikke selv vælge et andet navn. Hver person kan give dig et privat kaldenavn, som kun de selv ser (hold fingeren på samtalen). Glemt adgangskode: brug linket på login-siden eller under ⋮ → Konto. Skift e-mail eller adgangskode: ⋮ → Konto. Sletning af konto: ⋮ → Konto."],
     ["Hvad sker der med beskeder, hvis jeg sletter min konto?", "Rolff kan bruges som dokumentation. Det, du skriver og modtager, bliver hos de andre i samtalen – også hvis du senere sletter din konto. Du kan slette din egen kopi, men ikke kræve de andres slettet."],
     ["Hvordan kontakter jeg Rolff?", "Tryk ⋮ → “Kontakt”. Du vælger kategorien Feedback eller Problemer med Rolff-appen og skriver din besked. Det er også sådan, du skriver til kundeservice. Skriv ikke samtaleindhold eller personoplysninger, du ikke vil dele. Beskeden sendes til Rolff med dit bruger-id – ikke dine samtaler."],
@@ -395,15 +401,16 @@ function Faq({ lang }: { lang: Lang }) {
     ["Which languages can I write in?", "Rolff works out by itself which language you write in. It can also handle you mixing several languages in the same message or even the same sentence. The filter is most precise, though, when you stick to one language."],
     ["Can I lock Rolff with a fingerprint or code?", "Yes. Under ⋮ → Lock Rolff you can turn on a lock. You then unlock Rolff with your fingerprint, face or the phone's code when you open the app, and when it has been in the background for the time you choose (straight away, 1 or 5 minutes). Rolff stores neither your fingerprint nor your face – the phone does the check itself. The lock only applies on the device where you turn it on. If it does not work, choose “Log out and log in again” on the lock screen and use your email and password. The lock keeps prying eyes out if someone gets hold of your unlocked phone – it does not replace the phone's own screen lock."],
     ["Can I get notifications?", "Notifications are off unless you turn them on. You can choose Yes or Not now on the overview and change this under ⋮ → Notifications. The notification shows the sender's name (the nickname you gave them, otherwise their email), but never the message text. When someone accepts your invitation, you are notified too. You can mute a single conversation in its menu. The registration is renewed automatically while you use the app; if the device has not been used for 90 days, turn notifications on again. iPhone/iPad requires iOS/iPadOS 16.4+ and a Home Screen installation. Current receive times are checked when dispatch is started. A dispatch already started may still arrive after changing times or opting out. Phone and network may delay or omit display. Exact timing is not guaranteed."],
-    ["What are receive times?", "In each conversation you can choose, under ⋮ → Receive times, when during the week new messages in that conversation reach you. The times apply only to that conversation. Messages arriving outside your times wait until the next receive time – or until you tap “Receive messages now” in the conversation."],
+    ["What are receive times?", "In a conversation where exactly two people can write (people who can only read do not count), you can choose, under ⋮ → Receive times, when during the week new messages in that conversation reach you. The times apply only to that conversation. Messages arriving outside your times wait until the next receive time – or until you tap “Receive messages now”. When more than two can write, the option is not shown, and the times do not apply there. See “When more than two people can write in a chat”."],
     ["How do people join a conversation?", "Only by e-mail invitation. When you invite someone to a new conversation, it is created for the two of you, and the invitee only sees messages from after joining. Extra participants (e.g. a lawyer or caseworker) only get access when everyone in the conversation has approved, and they see no messages from before they joined."],
     ["What is a nickname?", "A nickname is a name you give a person so you can recognise them. Only you can see it – their profile and their name for others are unchanged. Press and hold a conversation to change it. You can also give a nickname before the person has accepted your invitation: it carries over when the invitation is accepted, and the person can never see it. An invitation that is waiting for acceptance has no conversation to open yet. Tap or press and hold it to change the nickname or cancel the invitation."],
-    ["Who can read and write in the conversation?", "Under ⋮ → “Message frequency” you see everyone and their role: Party, Read and write or Read only. Parties can remove extra participants or make a writer read only. Write access needs a new invitation approved by all parties. You leave from ⋮ → “Leave conversation”. You can export a transcript first. Ticking “Remove the conversation completely from my Rolff” hides it only on your list – the others still have it."],
+    ["Who can read and write in the conversation?", "Under ⋮ → “Message frequency” (or “Participants”, if more than two can write) you see everyone and their role: Party, Read and write or Read only. Parties can remove extra participants or make a writer read only. Write access needs a new invitation approved by all parties. You leave from ⋮ → “Leave conversation”. You can export a transcript first. Ticking “Remove the conversation completely from my Rolff” hides it only on your list – the others still have it."],
     ["What gets blocked?", "Rolff stops messages that may come across as hurtful or needlessly provoke anger (checked by AI), messages with smileys in any form: emojis, text emoticons such as :-) and :( and words like “smiley” or “emoji” (easily misread or used for sarcasm – use words; a 👍 on a message is a fixed reply, not text, and is allowed), messages in all caps (reads as shouting) and the same message sent twice. On AI/tone blocks you may get an optional concrete rewrite when there is a relevant, calm suggestion (“Use suggestion” copies it into the composer; you edit and send yourself, and it is checked again). If there is no good suggestion, none is shown. Suggestions do not override blocked words, length or frequency limits. Spelling errors and unfamiliar proper names alone are not a problem. If AI cannot understand the core meaning sufficiently, you are asked to clarify before sending. Capitalizing offensive words does not exempt them as names."],
-    ["How do I block a conversation?", "In a conversation with two parties: tap ⋮ → “Block conversation”. No one can send messages there, including you, until you tap “Unblock”. The other person is only told the message cannot be sent – not who or when. A block never expires by itself. In a conversation with more than two parties you cannot block the whole conversation. Mute it, or leave."],
+    ["How do I block a conversation?", "When exactly two people can write in the conversation (people who can only read do not count): tap ⋮ → “Block conversation”. No one can send messages there, including you, until you tap “Unblock”. The other person is only told the message cannot be sent – not who or when. A block never expires by itself. When more than two can write, you cannot block the whole conversation. Mute it, or leave. See “When more than two people can write in a chat”."],
     ["What are “Blocked words”?", "An optional filter (off by default): under ⋮ → “Blocked words” you can add single words, multi-word expressions or whole sentences (up to 120 characters) that must not reach you. Case and accents are ignored, and words must appear in the same order. Ending with * (e.g. “pis*”) also matches words starting that way. The list applies to the current conversation and is private. If a message hits it, it is not delivered – the sender is told exactly which word or phrase and that the recipient blocked it, and can rephrase. That is why you confirm each word. You can remove words at any time."],
     ["What are “Blocked topics”?", "Under ⋮ → “Blocking lists” you can block messages by what they are about – including friendly or neutral mentions. Try “mentions my parents” or “mentions my appearance”. “My” means you as the recipient. The list is private: the sender is only told that you have blocked a topic, not which one. Topics are checked by AI, which can make mistakes; if the meaning is uncertain we ask for clarification, and there is no “send anyway”. Your topics are sent to the AI service with the message; EU processing and Zero Data Retention are not yet guaranteed. Up to 20 topics."],
-    ["Can I limit how often a person writes?", "Yes. Open “Message frequency”, then tap “Settings” next to the person. Choose at most 1 message per minute, per 5 minutes, per hour, or a custom number of minutes (1 to 1,440 = 24 hours). Default: no limit. It counts from the person's latest delivered message to you in any of your conversations; rejected messages do not count; attachments count as a message. Early messages are not stored and the sender is told when they can send again. With several recipients the strictest applies."],
+    ["Can I limit how often a person writes?", "Yes. Open “Message frequency” and choose at most 1 message per minute, per 5 minutes, per hour, or a custom number of minutes (1 to 1,440 = 24 hours). Default: no limit. It counts from the person's latest delivered message to you in any of your conversations where exactly two people can write; rejected messages do not count; attachments count as a message. Early messages are not stored and the sender is told when they can send again. The option is only there when exactly two people can write in the chat. People who can only read do not count. See “When more than two people can write in a chat”."],
+    ["When more than two people can write in a chat", "Message frequency, receive times and Block (block conversation, blocked words and topics) only work when exactly two people can write in the chat. People who can only read along do not count – so two who write and one who only reads can still use the options. When more than two can write, the options are not available in that chat, and they do not apply there. Any saved settings are kept and used again if it later goes back to exactly two people who can write."],
     ["Who can add an extra person to a conversation?", "Anyone can invite the other parent when creating a conversation. Adding an extra person (e.g. a lawyer) requires that YOU, the inviter, are on “Premium” (79 DKK/month). Other members and the invitee may be on Standard. If you downgrade later, existing members stay."],
     ["What can others see about me?", "You log in with your e-mail. Your e-mail is also the name others in the conversation see – you cannot choose a different name yourself. Each person can give you a private nickname that only they see (press and hold the conversation). Forgot password: use the link on the login page or under ⋮ → Account. Change e-mail or password: ⋮ → Account. Account deletion: ⋮ → Account."],
 
@@ -1155,6 +1162,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [leaveBusy, setLeaveBusy] = useState(false);
   const left = !!conv.left_at;
+  const pairRules = hasTwoWriters(conv);
   const confirmLeave = async (hide: boolean) => {
     if (leaveBusy) return;
     setLeaveBusy(true);
@@ -1465,15 +1473,21 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
           ...(renameTargets({ ...conv, others }).length ? [{ label: da ? "Kontaktens kaldenavn" : "Contact nickname", run: () => rename(renameTargets({ ...conv, others })) }] : []),
           { label: muteMenuLabel(mute, da), run: mute ? () => { void unmute(); } : () => setMuteOpen(true), divider: !!renameTargets({ ...conv, others }).length },
           { label: da ? "Forsinkede beskeder" : "Delayed messages", checked: delayedOn, run: () => { void (async () => { const next = !delayedOn; const { error } = await supabase.rpc("set_delayed_send", { conv: conv.id, p_enabled: next }); if (error) { showToast(da ? "Kunne ikke gemme indstillingen. Prøv igen." : "Could not save the setting. Try again.", { at: "top", ms: 3000 }); return; } setDelayedOn(next); showToast(next ? (da ? "Forsinkede beskeder er slået til" : "Delayed messages are on") : (da ? "Forsinkede beskeder er slået fra" : "Delayed messages are off"), { tone: "success", at: "top", ms: 2500 }); })(); } },
-          { label: t.windows, run: () => setSheet("times") },
-          { label: da ? "Beskedfrekvens" : "Message frequency", run: () => setSheet("members") },
-          { label: da ? "Blokeringer" : "Blocking lists", run: () => { setSheet("words"); } },
+          ...(pairRules ? [
+            { label: t.windows, run: () => setSheet("times") },
+            { label: da ? "Beskedfrekvens" : "Message frequency", run: () => setSheet("members") },
+            { label: da ? "Blokeringer" : "Blocking lists", run: () => { setSheet("words"); } },
+          ] : [
+            { label: da ? "Deltagere" : "Participants", run: () => setSheet("members") },
+          ]),
           { label: da ? "Eksportér samtale" : "Export conversation", run: () => setSheet("export"), divider: true },
           { label: da ? "Rapportér" : "Report", run: () => setSheet("report"), divider: true },
           ...(blocked ? [{ label: da ? "Afblokér samtale" : "Unblock conversation", run: () => { void askBlock(false); } }]
-            : conv.members === 2 ? [{ label: da ? "Blokér samtale" : "Block conversation", run: () => { void askBlock(true); }, danger: true }]
+            : pairRules ? [{ label: da ? "Blokér samtale" : "Block conversation", run: () => { void askBlock(true); }, danger: true }]
             : []),
-          { label: da ? "Forlad samtalen" : "Leave conversation", run: () => { setLeaveOpen(true); }, danger: true, divider: true }]} />
+          { label: da ? "Forlad samtalen" : "Leave conversation", run: () => { setLeaveOpen(true); }, danger: true, divider: true },
+          ...(!pairRules ? [{ label: da ? "Beskedfrekvens, Modtagetider og Blokér er kun til chats, hvor præcis to kan skrive. Gemte indstillinger huskes og bruges igen, hvis I igen bliver to der skriver." : "Message frequency, receive times and Block are only for chats where exactly two people can write. Saved settings are kept and used again if it goes back to two writers.", note: true }] : []),
+        ]} />
         {/* Search overlays the header row (no layout shift: the invite card and messages stay put). */}
           {q !== null && <div className="searchbar" role="search">
           <input type="search" name="conversation-search" autoComplete="off" enterKeyHint="search" ref={searchRef} aria-label={da ? "Søg i viste beskeder" : "Search visible messages"} placeholder={da ? "Søg i viste beskeder" : "Search visible messages"} value={q} onChange={(e) => { setQ(e.target.value); setCur(0); }}
@@ -1484,7 +1498,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
           <button className="icon" aria-label={da ? "Luk søgning" : "Close search"} onClick={closeSearch}>✕</button>
         </div>}
       </header>
-      <PendingBar lang={lang} invs={invs} answer={answer} manage={manageInv} />
+      <PendingBar lang={lang} me={session.user.id} invs={invs} answer={answer} manage={manageInv} />
       {pending > 0 && <div className="notice row"><span>{t.pending(pending)}</span><span className="spacer" /><button onClick={receiveNow}>{t.receiveNow}</button></div>}
       <div className="msgs" aria-live="polite" ref={listRef}>
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
@@ -1515,7 +1529,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
       {sheet === "report" && <SheetView title={reportStep === "preview" ? (da ? "Rapportér · Tjek og send" : "Report · Check and send") : (da ? "Rapportér" : "Report")} close={() => { setSheet(null); setReportStep("edit"); }} lang={lang} anchor={menuButtonRef}><ReportForm lang={lang} conv={conv.id} msgs={msgs} who={(m) => m.mine ? (da ? "Dig" : "You") : replyWho(m)} onStep={setReportStep} done={() => { setSheet(null); setReportStep("edit"); }} /></SheetView>}
       {sheet === "filterReport" && filterReport && <SheetView title={messageReportTitle(lang)} close={closeFilterReport} lang={lang} anchor={menuButtonRef}><MessageReportForm lang={lang} draft={filterReport} done={closeFilterReport} /></SheetView>}
       {sheet === "words" && <SheetView title={da ? "Blokeringer" : "Blocking lists"} close={() => setSheet(null)} lang={lang}><BlockingLists key={`${session.user.id}:${conv.id}`} session={session} lang={lang} conv={conv.id} /></SheetView>}
-      {sheet === "members" && <SheetView title={da ? "Beskedfrekvens" : "Message frequency"} close={() => setSheet(null)} lang={lang}><Members lang={lang} conv={conv.id} isParent={conv.role === "parent"} openWords={() => setSheet("words")} /></SheetView>}
+      {sheet === "members" && <SheetView title={pairRules ? (da ? "Beskedfrekvens" : "Message frequency") : (da ? "Deltagere" : "Participants")} close={() => setSheet(null)} lang={lang}><Members lang={lang} conv={conv.id} isParent={conv.role === "parent"} openWords={() => setSheet("words")} /></SheetView>}
       {left && <div className="notice" role="status">{da ? "Du har forladt samtalen. Du kan læse det, der blev skrevet, mens du var med." : "You have left the conversation. You can read what was written while you were in it."}</div>}
       {leaveOpen && <LeaveCard lang={lang} group={(conv.others?.length ?? 0) > 1} hidden={sheet === "export"} busy={leaveBusy} onClose={() => { if (!leaveBusy) setLeaveOpen(false); }} onExport={() => setSheet("export")} onConfirm={(hide) => { void confirmLeave(hide); }} />}
       {sheet === "export" && <SheetView title={da ? "Udskrift af samtale" : "Conversation transcript"} close={() => setSheet(null)} lang={lang}><ConversationExport lang={lang} conv={conv.id} plan={plan} onPlan={setPlan} ownEmail={session.user.email ?? ""} openPlans={() => { setSheet(null); openPlans(); }} /></SheetView>}
@@ -1529,7 +1543,6 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
 type Member = { user_id: string; label: string; role: string; me: boolean };
 export const roleName = (r: string, da: boolean) => r === "parent" ? (da ? "Part" : "Party") : r === "writer" ? (da ? "Læse og skrive" : "Read and write") : (da ? "Kun læse" : "Read only");
 function Members({ lang, conv, isParent, openWords }: { lang: Lang; conv: string; isParent: boolean; openWords: () => void }) {
-  const [open, setOpen] = useState<string | null>(null);
   const da = lang === "da";
   const [ms, setMs] = useState<Member[] | null>(() => peekCard<Member[]>(`members:${conv}`) ?? null); const [err, setErr] = useState("");
   const load = useCallback(async () => { try { const data = await fetchMembers(conv); setMs(data); } catch { setErr(da ? "Kunne ikke hente deltagere." : "Could not load participants."); } }, [conv, da]);
@@ -1543,26 +1556,28 @@ function Members({ lang, conv, isParent, openWords }: { lang: Lang; conv: string
     load();
   };
   if (!ms) return err ? <p className="meta" role="status">{err}</p> : <CardSkeleton lang={lang} minHeight={300} rows={[35, 25, "gap", 45, 25, "gap", 95, 90, 70]} />;
+  const pairRules = ms.filter((m) => isWriterRole(m.role)).length === 2;
   return (
     <div>
       <ul className="member-list">{ms.map((m) => { const name = m.me ? (da ? "Dig" : "You") : m.label; return <li key={m.user_id}>
         <div className="member-main">
           <span className="member-text"><span className="member-name" title={m.me ? undefined : m.label}>{name}</span><span className="member-role">{roleName(m.role, da)}</span></span>
-          {!m.me && <button type="button" className="ghost member-settings" aria-expanded={open === m.user_id} aria-label={da ? `Indstillinger for ${m.label}` : `Settings for ${m.label}`} onClick={() => setOpen(open === m.user_id ? null : m.user_id)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>{da ? "Indstillinger" : "Settings"}</button>}
         </div>
         {isParent && !m.me && m.role !== "parent" && <div className="member-actions">
           {m.role === "writer" && <button type="button" className="ghost" onClick={() => act("set_member_role", { p_user: m.user_id, p_role: "reader" }, { title: da ? `Gør ${m.label} til "Kun læse"?` : `Make ${m.label} read only?`, body: da ? "Personen kan stadig læse med, men ikke skrive. Skriveadgang kræver en ny invitation." : "They can still read but not write. Write access needs a new invitation.", confirm: da ? "Gør til kun læse" : "Make read only", done: da ? "Rollen er ændret" : "Role changed" })}>{da ? "Gør til kun læse" : "Make read only"}</button>}
           <button type="button" className="ghost danger" onClick={() => act("remove_member", { p_user: m.user_id }, { title: da ? `Fjern ${m.label} fra samtalen?` : `Remove ${m.label}?`, body: da ? "Personen kan ikke længere se nye eller gamle beskeder her." : "They can no longer see new or old messages here.", confirm: da ? "Fjern" : "Remove", danger: true, done: da ? "Personen er fjernet" : "Person removed" })}>{da ? "Fjern" : "Remove"}</button>
         </div>}
-        {open === m.user_id && <PersonSettings lang={lang} sender={m.user_id} label={m.label} openWords={openWords} />}
+        {pairRules && !m.me && isWriterRole(m.role) && <PersonSettings lang={lang} sender={m.user_id} label={m.label} />}
       </li>; })}</ul>
+      {!pairRules && <p className="meta member-note">{da ? "Beskedfrekvens, Modtagetider og Blokér gælder kun, når præcis to kan skrive i chatten. Andre, der kun kan læse, tæller ikke. Gemte indstillinger huskes og bruges igen, hvis I igen bliver to der skriver." : "Message frequency, receive times and Block only apply when exactly two people can write in the chat. People who can only read do not count. Saved settings are kept and used again if it goes back to two writers."}</p>}
       <p className="meta member-note">{da ? "Parterne kan fjerne ekstra deltagere eller gøre en skrivende deltager til kun læse. At give skriveadgang kræver en ny invitation, som alle parter skal godkende." : "Parties can remove extra participants or make a writer read only. Granting write access needs a new invitation that all parties approve."}</p>
+      {pairRules && <p className="meta member-note">{da ? "Blokerede ord og sætninger gælder for hele denne samtale: " : "Blocked words and phrases apply to this whole conversation: "}<button type="button" className="linkish" onClick={openWords}>{da ? "Blokerede ord" : "Blocked words"}</button></p>}
       {err && <p className="err" role="alert">{err}</p>}
     </div>);
 }
 
 /** Compact, collapsed-by-default bar for pending invitations (one thin line; tap to expand a short list). */
-function PendingBar({ lang, invs, answer, manage }: { lang: Lang; invs: Pending[]; answer: (id: string, action: "consent" | "decline") => void; manage: (id: string, kind: "resend" | "link" | "remove") => Promise<string | null> }) {
+function PendingBar({ lang, me, invs, answer, manage }: { lang: Lang; me: string; invs: Pending[]; answer: (id: string, action: "consent" | "decline") => void; manage: (id: string, kind: "resend" | "link" | "remove") => Promise<string | null> }) {
   const da = lang === "da"; const tx = invText(lang);
   const [open, setOpen] = useState(false);
   const [shown, setShown] = useState<{ id: string; link: string } | null>(null);
@@ -1616,10 +1631,13 @@ function PendingBar({ lang, invs, answer, manage }: { lang: Lang; invs: Pending[
       </button>
       <div className="pendbar-body" id={listId} inert={!open} aria-hidden={!open}><div className="pendbar-inner">
         <ul className="pendbar-list">
-          {rows.map((iv) => { const can = invActions(iv); const busy = busyId === iv.id; return <li key={iv.id} className="pendrow">
+          {rows.map((iv) => { const can = invActions(iv); const busy = busyId === iv.id; const missing = invMissing(lang, iv.missing_approvers, me); return <li key={iv.id} className="pendrow">
             <div className="pendrow-main">
               <div className="pendrow-who"><strong>{mail(iv)}</strong>{iv.expired && <span className="pend-tag">{tx.expired}</span>}</div>
-              <div className="meta">{invProgress(lang, iv.role, iv.consents, iv.required)}</div>
+              <div className="pendrow-status">
+                <div className="meta">{invProgress(lang, iv.role, iv.consents, iv.required)}</div>
+                {missing && <div className="meta">{missing}</div>}
+              </div>
               {iv.mail_failed && !iv.expired && <div className="err pendrow-err" role="status">{tx.mailFailed}</div>}
             </div>
             {can.approve ? <div className="pendrow-act"><button type="button" className="textbtn" onClick={() => answer(iv.id, "decline")}>{da ? "Afvis" : "Reject"}</button><button type="button" className="textbtn strong" onClick={() => answer(iv.id, "consent")}>{da ? "Godkend" : "Approve"}</button></div>
@@ -1984,37 +2002,123 @@ function waitText(secs: number, da: boolean) {
   const h = Math.floor(m / 60), r = m % 60; return da ? `om ${h} t${r ? ` ${r} min` : ""}` : `in ${h} h${r ? ` ${r} min` : ""}`;
 }
 export const FREQ_MAX = 1440;
-function PersonSettings({ lang, sender, label, openWords }: { lang: Lang; sender: string; label: string; openWords: () => void }) {
-  const da = lang === "da"; const id = sender.slice(0, 8);
+export const FREQ_AUTOSAVE_MS = 700;
+const FREQ_TOAST_MS = 2500;
+let freqToastTimer = 0;
+let freqToastKind: "saved" | "error" | null = null;
+function announceFreqClose(kind: "saved" | "error", lang: Lang) {
+  if (kind === "error") freqToastKind = "error";
+  else if (freqToastKind !== "error") freqToastKind = "saved";
+  window.clearTimeout(freqToastTimer);
+  freqToastTimer = window.setTimeout(() => {
+    const tClose = strings[lang];
+    if (freqToastKind === "error") showToast(tClose.freqSaveFailed, { ms: FREQ_TOAST_MS });
+    else if (freqToastKind === "saved") showToast(tClose.freqSaved, { tone: "success", ms: FREQ_TOAST_MS });
+    freqToastKind = null;
+  }, 20);
+}
+
+function parseFreq(fr: string, frC: string): number | null | "invalid" {
+  if (fr === "none") return null;
+  if (fr === "custom") {
+    const iv = Number(frC);
+    if (!Number.isInteger(iv) || iv < 1 || iv > FREQ_MAX) return "invalid";
+    return iv;
+  }
+  const iv = Number(fr);
+  if (!Number.isInteger(iv) || iv < 1 || iv > FREQ_MAX) return "invalid";
+  return iv;
+}
+
+function PersonSettings({ lang, sender, label }: { lang: Lang; sender: string; label: string }) {
+  const da = lang === "da"; const id = sender.slice(0, 8); const titleId = `freq-title-${id}`;
   const [fr, setFr] = useState("none"); const [frC, setFrC] = useState("");
   const [cur, setCur] = useState<{ interval_min: number | null } | null>(null);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null); const [busy, setBusy] = useState(false);
+  const [invalid, setInvalid] = useState("");
+  const dirty = useRef(false);
+  const loaded = useRef(false);
+  const saving = useRef(false);
+  const savePromise = useRef<Promise<"saved" | "error" | "skipped"> | null>(null);
+  const lastSave = useRef<"saved" | "error" | "skipped">("skipped");
+  const latest = useRef({ fr, frC, cur, sender, label });
+  latest.current = { fr, frC, cur, sender, label };
+  const langRef = useRef(lang); langRef.current = lang;
+  const timer = useRef(0);
+  const mounted = useRef(true);
   const apply = (r: { interval_min: number | null }) => {
     setCur(r); const f = r.interval_min;
     if (f == null) setFr("none"); else if ([1, 5, 60].includes(f)) setFr(String(f)); else { setFr("custom"); setFrC(String(f)); }
   };
-  useEffect(() => { supabase.from("person_limits").select("interval_min").eq("sender_id", sender).maybeSingle().then(({ data }) => apply(data ?? { interval_min: null })); }, [sender]);
   const desc = (r: { interval_min: number | null }) => (da ? `Frekvens: ${r.interval_min ? `højst 1 besked pr. ${r.interval_min} min` : "ingen grænse"}.` : `Frequency: ${r.interval_min ? `at most 1 message per ${r.interval_min} min` : "no limit"}.`);
-  const save = async (e: React.FormEvent) => {
-    e.preventDefault(); setMsg(null);
-    const iv: number | null = fr === "none" ? null : fr === "custom" ? Number(frC) : Number(fr);
-    if (iv !== null && (!Number.isInteger(iv) || iv < 1 || iv > FREQ_MAX)) { setMsg({ ok: false, text: da ? `Intervallet skal være et helt antal minutter fra 1 til ${FREQ_MAX} (24 timer).` : `The interval must be whole minutes from 1 to ${FREQ_MAX} (24 hours).` }); return; }
-    setBusy(true); const { error } = await supabase.rpc("set_person_limit", { p_sender: sender, p_max_chars: null, p_interval_min: iv }); setBusy(false);
-    if (error) { setMsg({ ok: false, text: da ? "Indstillingen kunne ikke gemmes." : "Could not save." }); return; }
-    apply({ interval_min: iv }); setMsg({ ok: true, text: (da ? "Gemt. Gælder nye beskeder fra " : "Saved. Applies to new messages from ") + label + ". " + desc({ interval_min: iv }) });
+  const saveNow = async (): Promise<"saved" | "error" | "skipped"> => {
+    if (saving.current && savePromise.current) return savePromise.current;
+    const run = (async (): Promise<"saved" | "error" | "skipped"> => {
+      const s = latest.current;
+      if (!loaded.current || !dirty.current) return "skipped";
+      const iv = parseFreq(s.fr, s.frC);
+      if (iv === "invalid") {
+        if (mounted.current) setInvalid(da ? `Intervallet skal være et helt antal minutter fra 1 til ${FREQ_MAX} (24 timer).` : `The interval must be whole minutes from 1 to ${FREQ_MAX} (24 hours).`);
+        return "skipped";
+      }
+      if ((s.cur?.interval_min ?? null) === iv) { dirty.current = false; return "skipped"; }
+      saving.current = true;
+      dirty.current = false;
+      try {
+        const { error } = await supabase.rpc("set_person_limit", { p_sender: s.sender, p_max_chars: null, p_interval_min: iv });
+        if (error) throw error;
+        lastSave.current = "saved";
+        if (mounted.current) { if (!dirty.current) apply({ interval_min: iv }); else setCur({ interval_min: iv }); setInvalid(""); }
+        return "saved";
+      } catch {
+        dirty.current = true;
+        lastSave.current = "error";
+        return "error";
+      } finally {
+        saving.current = false;
+        if (dirty.current && mounted.current) {
+          window.clearTimeout(timer.current);
+          timer.current = window.setTimeout(() => { void saveNowRef.current(); }, FREQ_AUTOSAVE_MS);
+        }
+      }
+    })();
+    savePromise.current = run;
+    try { return await run; }
+    finally { if (savePromise.current === run) savePromise.current = null; }
   };
-  return (<form className="card" onSubmit={save} aria-label={(da ? "Indstillinger for " : "Settings for ") + label} style={{ marginTop: 6 }}>
-    <p className="meta" style={{ marginTop: 0 }}>{da ? `Gælder beskeder fra ${label} til dig – i alle jeres samtaler. ${label} ser ventetiden, når grænsen rammer.` : `Applies to messages from ${label} to you – in all your conversations. ${label} sees the waiting time when the limit applies.`}</p>
-    {cur && <p role="status"><strong>{da ? "Nu: " : "Now: "}</strong>{desc(cur)}</p>}
-    <fieldset><legend>{da ? "Hvor ofte må der komme en besked" : "How often messages may arrive"}</legend>
-      <Choice name={`fr-${id}`} value={fr} set={setFr} opts={[["none", da ? "Ingen grænse (standard)" : "No limit (default)"], ["1", da ? "1 pr. minut" : "1 per minute"], ["5", da ? "1 pr. 5 minutter" : "1 per 5 minutes"], ["60", da ? "1 pr. time" : "1 per hour"], ["custom", da ? "Brugerdefineret" : "Custom"]]} />
-      {fr === "custom" && <><label htmlFor={`frc-${id}`}>{da ? `Minutter mellem beskeder (1–${FREQ_MAX})` : `Minutes between messages (1–${FREQ_MAX})`}</label><input id={`frc-${id}`} name="minutes-between" autoComplete="off" type="number" inputMode="numeric" min={1} max={FREQ_MAX} step={1} required value={frC} onChange={(e) => setFrC(e.target.value)} /></>}
-    </fieldset>
-    <p className="meta">{da ? "Er I flere i samtalen, gælder den længste ventetid blandt modtagerne for afsenderen. Vedhæftninger tæller som en besked. Ændringer gælder kun nye beskeder." : "With several recipients, the longest waiting time applies to the sender. Attachments count as one message. Changes apply to new messages only."}</p>
-    <p className="meta">{da ? "Blokerede ord og sætninger gælder for hele denne samtale: " : "Blocked words and phrases apply to this whole conversation: "}<button type="button" className="linkish" onClick={openWords}>{da ? "Blokerede ord" : "Blocked words"}</button></p>
-    <div className="row end"><button type="submit" disabled={busy}>{busy ? (da ? "Gemmer…" : "Saving…") : (da ? "Gem" : "Save")}</button></div>
-    {msg && <p className={msg.ok ? "notice" : "err"} role={msg.ok ? "status" : "alert"}>{msg.text}</p>}
-  </form>);
+  const saveNowRef = useRef(saveNow); saveNowRef.current = saveNow;
+  const schedule = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { void saveNowRef.current(); }, FREQ_AUTOSAVE_MS); };
+  const changeFr = (v: string) => { dirty.current = true; setInvalid(""); setFr(v); schedule(); };
+  const changeCustom = (v: string) => { dirty.current = true; setInvalid(""); setFrC(v); schedule(); };
+  useEffect(() => {
+    mounted.current = true; loaded.current = false; dirty.current = false;
+    supabase.from("person_limits").select("interval_min").eq("sender_id", sender).maybeSingle().then(({ data }) => {
+      if (!mounted.current) return;
+      apply(data && !Array.isArray(data) ? data as { interval_min: number | null } : { interval_min: null });
+      loaded.current = true;
+    });
+    return () => {
+      window.clearTimeout(timer.current);
+      const finish = async () => {
+        let result: "saved" | "error" | "skipped" = "skipped";
+        if (savePromise.current) result = await savePromise.current;
+        if (dirty.current) result = await saveNowRef.current();
+        const outcome = result === "skipped" ? lastSave.current : result;
+        if (outcome === "error" || outcome === "saved") announceFreqClose(outcome, langRef.current);
+      };
+      mounted.current = false;
+      void finish();
+    };
+  }, [sender]);
+  return (
+    <div className="person-settings" aria-label={(da ? "Beskedfrekvens for " : "Message frequency for ") + label}>
+      <p className="meta" style={{ marginTop: 0 }}>{da ? `Gælder beskeder fra ${label} til dig i samtaler, hvor præcis to kan skrive. Andre, der kun kan læse, tæller ikke. ${label} ser ventetiden, når grænsen rammer.` : `Applies to messages from ${label} to you in conversations where exactly two people can write. People who can only read do not count. ${label} sees the waiting time when the limit applies.`}</p>
+      {cur && <p className="freq-now" role="status"><strong>{da ? "Nu: " : "Now: "}</strong>{desc(cur)}</p>}
+      <h3 className="freq-title" id={titleId}>{da ? "Hvor ofte må der komme en besked" : "How often messages may arrive"}</h3>
+      <Choice name={`fr-${id}`} value={fr} set={changeFr} labelledBy={titleId} opts={[["none", da ? "Ingen grænse (standard)" : "No limit (default)"], ["1", da ? "1 pr. minut" : "1 per minute"], ["5", da ? "1 pr. 5 minutter" : "1 per 5 minutes"], ["60", da ? "1 pr. time" : "1 per hour"], ["custom", da ? "Brugerdefineret" : "Custom"]]} />
+      {fr === "custom" && <><label htmlFor={`frc-${id}`}>{da ? `Minutter mellem beskeder (1–${FREQ_MAX})` : `Minutes between messages (1–${FREQ_MAX})`}</label><input id={`frc-${id}`} name="minutes-between" autoComplete="off" type="number" inputMode="numeric" min={1} max={FREQ_MAX} step={1} required value={frC} onChange={(e) => changeCustom(e.target.value)} /></>}
+      {invalid && <p className="err" role="alert">{invalid}</p>}
+    </div>
+  );
 }
 
 // ---------- Add to home screen (PWA). No service worker → nothing cached. ----------

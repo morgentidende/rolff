@@ -25,6 +25,13 @@ test('FAQ source has the receipt item in da and en, and never names the provider
   has(faqSrc, EN_A, 'en answer');
   has(faqSrc, 'tjekker Rolff både billedet og al tekst i det', 'da attachments');
   has(faqSrc, 'Rolff checks the image and all text in it', 'en attachments');
+  has(faqSrc, 'Når flere end to kan skrive i en chat', 'da two-writer title');
+  has(faqSrc, 'When more than two people can write in a chat', 'en two-writer title');
+  has(faqSrc, 'Personer, der kun kan læse med, tæller ikke', 'da readers do not count');
+  has(faqSrc, 'People who can only read along do not count', 'en readers do not count');
+  has(faqSrc, 'Eventuelle gemte indstillinger bliver husket', 'da settings kept');
+  has(faqSrc, 'Any saved settings are kept', 'en settings kept');
+  assert.doesNotMatch(faqSrc, /tryk “Indstillinger”|tap “Settings” next to the person/);
   assert.doesNotMatch(faqSrc, /OpenAI|ChatGPT|Gemini|Grok|Claude|gpt-6-luna|gpt-\d|\bLuna\b/i);
 });
 

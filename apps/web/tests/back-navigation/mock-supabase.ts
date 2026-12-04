@@ -32,9 +32,13 @@ const pendingConv = () => ({ id: cid, role: 'parent', members: 1, others: [], co
     pending_invitee: (globalThis as any).__QA_PENDING === 'nomail' ? null : 'afventer@example.invalid',
     pending_invitation_id: inv, pending_alias: pendingAliases.get(inv) ?? null });
 const memberCount = () => { const n = Number((globalThis as any).__QA_MEMBERS); return Number.isFinite(n) && n >= 1 ? n : 2; };
+const thirdRole = () => {
+    const r = String((globalThis as any).__QA_THIRD_ROLE || 'parent');
+    return r === 'reader' || r === 'writer' ? r : 'parent';
+};
 const convOthers = () => {
-    const list: any[] = [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null }];
-    if (memberCount() >= 3) list.push({ user_id: '30000000-0000-4000-8000-000000000002', email: 'anden@example.invalid', alias: null });
+    const list: any[] = [{ user_id: other, email: 'kontakt@example.invalid', alias: aliases.get(session?.user.id) ?? null, role: 'parent' }];
+    if (memberCount() >= 3) list.push({ user_id: '30000000-0000-4000-8000-000000000002', email: 'anden@example.invalid', alias: null, role: thirdRole() });
     return list;
 };
 const conv = () => (globalThis as any).__QA_PENDING ? pendingConv() : ({ id: cid, role: 'parent', members: memberCount(), others: convOthers(), color: 'teal' });
@@ -47,6 +51,14 @@ function query() {
 function rpc(name: string, args: any) {
     const call: any = { name, args, headers: {} };
     calls.push(call);
+    if (name === 'set_person_limit') {
+        if ((globalThis as any).__personLimitError) {
+            const failed: any = Promise.resolve({ data: null, error: { message: String((globalThis as any).__personLimitError) } });
+            failed.setHeader = () => failed;
+            return failed;
+        }
+    }
+
     let data: any = [];
     if (name === 'list_my_conversations')
         data = [conv()];
@@ -58,7 +70,7 @@ function rpc(name: string, args: any) {
         data = [
             { ...base, id: cid, members: 1, others: [], pending_invitee: 'far@example.invalid', pending_invitation_id: inv, pending_alias: pendingAliases.get(inv) ?? null },
             { ...base, id: '20000000-0000-4000-8000-000000000002', color: 'violet', members: 1, others: [], pending_invitee: null, pending_invitation_id: inv2, pending_alias: pendingAliases.get(inv2) ?? null },
-            { ...base, id: '20000000-0000-4000-8000-000000000003', color: 'blue', members: 2, others: [{ user_id: other, email: 'kontakt@example.invalid', alias: 'Mor' }], pending_invitee: null, pending_invitation_id: null, pending_alias: null,
+            { ...base, id: '20000000-0000-4000-8000-000000000003', color: 'blue', members: 2, others: [{ user_id: other, email: 'kontakt@example.invalid', alias: 'Mor', role: 'parent' }], pending_invitee: null, pending_invitation_id: null, pending_alias: null,
               last_at: '2026-11-18T08:00:00Z', last_body: 'Kun en opdigtet testbesked.', last_mine: false },
         ];
     }
@@ -66,7 +78,7 @@ function rpc(name: string, args: any) {
     if ((name === 'list_my_conversations' || name === 'list_my_conversations_v2') && (globalThis as any).__QA_PENDING === 'flags') {
         const base = { role: 'parent', members: 2, pending_invitee: null, pending_invitation_id: null, pending_alias: null, last_sender_name: null, last_att_mime: null };
         data = [
-            { ...base, id: cid, color: 'teal', others: [{ user_id: other, email: 'kontakt@example.invalid', alias: null }], last_at: '2026-11-18T08:00:00Z', last_body: 'Kun en opdigtet testbesked.', last_mine: true },
+            { ...base, id: cid, color: 'teal', others: [{ user_id: other, email: 'kontakt@example.invalid', alias: null, role: 'parent' }], last_at: '2026-11-18T08:00:00Z', last_body: 'Kun en opdigtet testbesked.', last_mine: true },
             { ...base, id: '20000000-0000-4000-8000-000000000002', color: 'violet', others: [{ user_id: '30000000-0000-4000-8000-000000000002', email: 'anden@example.invalid', alias: null }], last_at: '2026-11-18T09:00:00Z', last_body: 'Også en opdigtet testbesked.', last_mine: false },
             { ...base, id: '20000000-0000-4000-8000-000000000003', color: 'blue', others: [{ user_id: '30000000-0000-4000-8000-000000000003', email: 'tredje@example.invalid', alias: null }], last_at: '2026-11-18T10:00:00Z', last_body: 'Endnu en opdigtet testbesked.', last_mine: true },
         ];
@@ -155,8 +167,10 @@ function rpc(name: string, args: any) {
         data = 0;
     if (name === 'submit_message_report')
         data = '60000000-0000-4000-8000-000000000099';
-    if (name === 'list_conversation_members')
+    if (name === 'list_conversation_members') {
         data = [{ user_id: uid, label: 'Testperson', role: 'parent', me: true }, { user_id: other, label: 'Testkontakt', role: 'parent', me: false }];
+        if (memberCount() >= 3) data.push({ user_id: '30000000-0000-4000-8000-000000000002', label: 'Anden', role: thirdRole(), me: false });
+    }
     if (name === 'set_invitation_alias' && (globalThis as any).__QA_ALIAS_ERROR) {
         const failed: any = Promise.resolve({ data: null, error: { message: 'synthetic failure' } });
         failed.setHeader = (key: string, value: string) => { call.headers[key] = value; return failed; };

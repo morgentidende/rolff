@@ -26,8 +26,11 @@ async function env(strict = false, pauseAuth = false, search = '') {
         // No resources option: jsdom never loads subresources. Only bundled code runs.
         beforeParse(w) {
             w.__QA_PAUSE_AUTH = pauseAuth;
-            const members = Number(new w.URL(w.location.href).searchParams.get('members'));
+            const params = new w.URL(w.location.href).searchParams;
+            const members = Number(params.get('members'));
             if (Number.isFinite(members) && members >= 1) w.__QA_MEMBERS = members;
+            const third = params.get('third');
+            if (third) w.__QA_THIRD_ROLE = third;
             w.matchMedia = () => ({ matches: false, addEventListener() { }, removeEventListener() { } });
             w.HTMLElement.prototype.scrollIntoView = function () { };
             // Not an Android close-request emulator: tests explicitly dispatch cancel.
