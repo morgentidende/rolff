@@ -15,13 +15,32 @@ async function appBundle() {
     }).then(r => r.outputFiles[0].text);
 }
 const delay = ms => new Promise(r => setTimeout(r, ms));
-async function env(strict = false, pauseAuth = false) {
+// Must match RECEIVE_AUTOSAVE_MS in ReceiveSettings.tsx.
+const AUTOSAVE_MS = 700;
+async function waitUntil(fn, msg, tries = 80) {
+    for (let i = 0; i < tries; i++) { if (fn()) return; await delay(25); }
+    assert.fail(msg);
+}
+async function waitSaved(w, before, msg = 'autosave should have run') {
+    await waitUntil(() => (w.__receiveSaves ?? 0) > before, msg);
+    // The mock increments before React adopts the saved days; wait one frame for the UI.
+    await delay(25);
+}
+async function closeTimes(d) {
+    const x = d.querySelector('.sheethead button[aria-label="Luk"], .sheethead button[aria-label="Close"]');
+    assert.ok(x, 'sheet close');
+    x.click();
+    await delay(40);
+}
+function toastPill(d) { return d.querySelector('.toast-pill'); }
+
+async function env(strict = false, pauseAuth = false, opts = {}) {
     const errors = [], network = [], vc = new VirtualConsole();
     vc.on('jsdomError', e => errors.push(e.message));
     vc.on('error', (...args) => errors.push(args.map(String).join(' | ')));
     vc.on('warn', (...args) => errors.push(args.map(String).join(' | ')));
     const dom = new JSDOM('<!doctype html><div id="root"></div>', {
-        url: 'https://synthetic.invalid/fixture' + (strict ? '?strict=1' : ''),
+        url: 'https://synthetic.invalid/fixture' + (opts.lang === 'en' ? '?lang=en' : '') + (strict ? (opts.lang === 'en' ? '&' : '?') + 'strict=1' : ''),
         runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole: vc,
         // No resources option: jsdom never loads subresources. Only bundled code runs.
         beforeParse(w) {
@@ -99,8 +118,10 @@ async function openTimes(d, w, next) {
     if (w && w.__resetReceiveSettingsMock) w.__resetReceiveSettingsMock(next);
     if (!d.querySelector('.topbar.chat')) await openConversation(d);
     await click(label(d, 'Menu'));
-    await click(button(d, 'Modtagetider'));
+    const times = [...d.querySelectorAll('button')].find(b => /^(Modtagetider|Receive times)$/.test(b.textContent.trim()));
+    assert.ok(times, 'Modtagetider / Receive times');
+    await click(times);
     await delay(40);
 }
-module.exports = { webRoot, env, delay, button, label, click, back, forward, assertPrivateHistory, openConversation, openTimes };
+module.exports = { webRoot, env, delay, button, label, click, back, forward, assertPrivateHistory, openConversation, openTimes, AUTOSAVE_MS, waitUntil, waitSaved, closeTimes, toastPill };
 

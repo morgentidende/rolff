@@ -55,7 +55,7 @@ test('source: every former mini loading card uses the full-size skeleton; saving
   for (const f of ['ReceiveSettings.tsx', 'PushSettings.tsx', 'ConversationExport.tsx', 'BlockingLists.tsx', 'App.tsx'])
     assert.doesNotMatch(src(f), /role="status"[^>]*>\{[^}]*"Henter( modtagetider| status| lister)?…"/, f + ' has no mini "Henter…" card');
   const rs = src('ReceiveSettings.tsx');
-  assert.match(rs, /const canSave=fresh&&/); assert.match(rs, /if\(!base\|\|saving\.current\|\|loading\|\|!fresh\)return;/);
+  assert.match(rs, /if\(!s\.base\|\|s\.loading\|\|!s\.fresh\) return "skipped"/); assert.match(rs, /saveReceiveSettings\(/);
   assert.match(rs, /setConflict\(true\)/, 'edited on top of cached values + server differs → conflict, never a silent overwrite');
   const app = src('App.tsx');
   assert.match(app, /if \(!fresh\) return;/, 'plan switch waits for a fresh read');

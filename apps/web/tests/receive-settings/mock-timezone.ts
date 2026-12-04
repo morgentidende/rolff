@@ -12,6 +12,8 @@ export type ReceiveSettingsState = { configured: boolean; timezone: string | nul
 const state = { configured: true, enabled: false, windows: [] as ReceiveWindow[], mode: 'fixed' as const, timezone: 'Europe/Copenhagen', revision: 1, is_controller: true, synced_at: null as string | null };
 export const readReceiveSettings = async () => ({ ...state, windows: state.windows.map(w => ({ ...w })) });
 export const saveReceiveSettings = async (_uid: string, _conv: string, _base: unknown, changes: { enabled: boolean; windows: ReceiveWindow[]; mode: 'auto' | 'fixed'; timezone: string; takeOver: boolean }) => {
+  (globalThis as any).__receiveSaveAttempts = ((globalThis as any).__receiveSaveAttempts ?? 0) + 1;
+  if ((globalThis as any).__receiveSaveError) throw new Error(String((globalThis as any).__receiveSaveError));
   (globalThis as any).__receiveSaves = ((globalThis as any).__receiveSaves ?? 0) + 1;
   (globalThis as any).__receiveLastSave = changes;
   (globalThis as any).__receiveLastConv = _conv;
@@ -33,6 +35,7 @@ export function __resetReceiveSettingsMock(next?: Partial<typeof state>) {
   state.is_controller = true;
   state.synced_at = null;
   Object.assign(state, next ?? {});
+  (globalThis as any).__receiveSaveError = null;
 }
 
 ;(globalThis as any).__resetReceiveSettingsMock = __resetReceiveSettingsMock;
