@@ -14,6 +14,23 @@ export function showToast(text: string, opts: { tone?: ToastTone; ms?: number; a
   window.dispatchEvent(new CustomEvent<ToastDetail>(EVENT, { detail: { text, tone: opts.tone ?? "neutral", ms: opts.ms ?? TOAST_MS, at: opts.at ?? "bottom" } }));
 }
 
+/** Android 13 and later shows its own confirmation when something is copied (in Danish often "Kopieret." with a full stop). A web app cannot hide that system pill, so we skip ours in that case and keep it on other phones and computers. */
+export function osShowsClipboardConfirm(ua = typeof navigator !== "undefined" ? navigator.userAgent : ""): boolean {
+  const m = /Android\s+(\d+)/i.exec(ua);
+  return !!m && Number(m[1]) >= 13;
+}
+
+/** Copy text and, when the OS will not already confirm, show the shared success pill. Returns false if the copy itself failed (caller shows the error pill, or a fallback field). */
+export async function copyText(text: string, ok: string, opts: { tone?: ToastTone; ms?: number; at?: ToastPlace } = {}): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    if (!osShowsClipboardConfirm()) showToast(ok, opts);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Distance from the top of the visible viewport to just below the app header. */
 function topOffset(): number {
   const v = window.visualViewport;
