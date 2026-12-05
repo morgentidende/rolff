@@ -33,7 +33,7 @@ Deno.test("App wires resend, link, remove and shows mail failures", async () => 
   const src = await Deno.readTextFile(new URL("../../apps/web/src/App.tsx", import.meta.url));
   assert(src.includes('callFn("invite-email", { action: kind, invitation_id: id, lang })'));
   assert(src.includes('supabase.rpc("revoke_invitation", { inv: id })'));
-  assert(src.includes("navigator.clipboard.writeText(link)"));
+  assert(src.includes("copyText(link, tx.copied"));
   assert(src.includes("invText(lang).createdMailFailed") && src.includes("invText(lang).approvedMailFailed") && src.includes("invText(lang).sendFailed"));
   assert(src.includes("iv.mail_failed") && src.includes("tx.expired"));
 });
