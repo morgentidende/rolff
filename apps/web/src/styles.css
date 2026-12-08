@@ -186,7 +186,8 @@ button.icon:focus-visible,button:focus-visible{outline:2px solid var(--accent);o
 .pendrow{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"who act" "meta meta" "err err" "link link";align-items:start;column-gap:8px;row-gap:4px;padding:6px 0;border-top:1px solid color-mix(in srgb,var(--warn-b) 35%,transparent)}
 .pendrow-main{display:contents}
 .pendrow-who{grid-area:who;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;padding-top:2px}
-.pendrow .meta{grid-area:meta;margin:0;font-size:var(--type-meta-size);line-height:var(--type-meta-leading)}
+.pendrow-status{grid-area:meta;display:flex;flex-direction:column;gap:2px;min-width:0}
+.pendrow .meta{margin:0;font-size:var(--type-meta-size);line-height:var(--type-meta-leading)}
 .pendrow-err{grid-area:err}
 .pendrow-link{grid-area:link}
 .pendrow-act{grid-area:act;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
@@ -499,6 +500,9 @@ button.text-link:hover{background:color-mix(in srgb,var(--accent) 10%,transparen
 .member-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .member-actions button{min-height:36px;padding:4px 12px;font-size:var(--type-helper-size);font-weight:600}
 .member-note{margin:14px 0 0;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted)}
+.person-settings{margin-top:10px}
+.freq-title{margin:0 0 8px;font-size:var(--type-section-size);font-weight:var(--type-section-weight);line-height:var(--type-section-leading)}
+.freq-now{margin:0 0 10px;font-size:var(--type-body-size);line-height:var(--type-body-leading)}
 /* Settings rows with a switch (Notifikationer) */
 .push-lead{margin:2px 0 14px;font-size:var(--type-body-size);line-height:var(--type-body-leading);color:var(--text)}
 .setting-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--bg) 45%,var(--card))}
@@ -698,6 +702,7 @@ html[data-keyboard] .blockbox{max-height:calc(var(--vv-h,100dvh) * .34)}
 /* Delayed send: menu checkmark, countdown send button, pending bubble actions. */
 .menu button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
 .menu-label{flex:1;min-width:0;text-align:left}
+.menu-note{margin:8px 14px 10px;font-size:var(--type-helper-size);line-height:var(--type-helper-leading);color:var(--muted)}
 .menu-check{flex:none;color:var(--accent)}
 .composer-input-row{overflow:visible}
 .composer-send.is-countdown{position:relative;padding:0;overflow:visible;background:var(--accent);color:var(--accent-text)}

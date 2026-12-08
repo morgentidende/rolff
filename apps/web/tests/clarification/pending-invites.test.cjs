@@ -18,7 +18,8 @@ test('one pending invite: collapsed title without email; expands to row with pro
     await click(head);
     assert.equal(head.getAttribute('aria-expanded'), 'true'); assert.ok(!body.hasAttribute('inert'));
     const row = bar.querySelector('.pendrow');
-    assert.match(row.textContent, /advokat\.test@example\.invalid/); assert.match(row.textContent, /Kan kun læse, indtil alle har godkendt \(1 af 2\)/); assert.ok(!head.textContent.includes('advokat.test@example.invalid'), 'email not repeated in the header');
+    assert.match(row.textContent, /advokat\.test@example\.invalid/); assert.match(row.textContent, /Kan læse med, når alle har godkendt \(1 af 2\)/);
+    assert.match(row.textContent, /Mangler at godkende: Testkontakt/); assert.ok(!head.textContent.includes('advokat.test@example.invalid'), 'email not repeated in the header');
     const withdraw = [...row.querySelectorAll('button')].find(b => b.textContent === 'Træk tilbage');
     assert.ok(withdraw); assert.ok(withdraw.classList.contains('pendbar-btn'));
     const deco = w.getComputedStyle(withdraw).textDecorationLine || w.getComputedStyle(withdraw).textDecoration;
@@ -30,15 +31,18 @@ test('one pending invite: collapsed title without email; expands to row with pro
 test('several invites: "3 afventer godkendelse"; approver rows keep Godkend/Afvis reachable', async () => {
   const f = await env(); const { w, d } = f; try {
     w.QA.setPendingInvites([
-      { id: 'a', role: 'reader', invitee_email: 'a@example.invalid', consents: 1, required: 2, i_consented: true, mine: true },
-      { id: 'b', role: 'writer', invitee_email: 'b@example.invalid', consents: 1, required: 2, i_consented: false, mine: false },
-      { id: 'c', role: 'reader', invitee_email: 'c@example.invalid', consents: 2, required: 2, i_consented: true, mine: false }]);
+      { id: 'a', role: 'reader', invitee_email: 'a@example.invalid', consents: 1, required: 2, i_consented: true, mine: true, missing_approvers: [{ user_id: '30000000-0000-4000-8000-000000000001', label: 'Testkontakt' }] },
+      { id: 'b', role: 'writer', invitee_email: 'b@example.invalid', consents: 1, required: 2, i_consented: false, mine: false, missing_approvers: [{ user_id: '10000000-0000-4000-8000-000000000001', label: 'Testperson' }] },
+      { id: 'c', role: 'reader', invitee_email: 'c@example.invalid', consents: 2, required: 2, i_consented: true, mine: false, missing_approvers: [] }]);
     await openChat(d);
     const head = d.querySelector('.pendbar-head');
     assert.equal(head.textContent, 'Afventer godkendelse (3)');
     assert.ok(d.querySelector('.pendbar').classList.contains('needs-me'));
     await click(head);
     const rows = [...d.querySelectorAll('.pendrow')]; assert.equal(rows.length, 3);
+    assert.match(rows[0].textContent, /Mangler at godkende: Testkontakt/);
+    assert.match(rows[1].textContent, /Mangler at godkende: dig/);
+    assert.doesNotMatch(rows[2].textContent, /Mangler at godkende/);
     assert.deepEqual([...rows[1].querySelectorAll('button')].map(b => b.textContent), ['Afvis', 'Godkend']);
     assert.match(rows[2].textContent, /Alle har godkendt – venter på, at personen tager imod/);
     const before = w.QA.calls.filter(c => c.function === 'invite-email').length;

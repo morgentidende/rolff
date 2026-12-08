@@ -53,9 +53,9 @@ Deno.test("blocked icon matches the muted-bell style and sits with it when both 
 
 Deno.test("Blokér samtale is only offered in a two-party conversation, and invites into a blocked one are refused", async () => {
   const app = await Deno.readTextFile("apps/web/src/App.tsx");
-  assert(app.includes("conv.members === 2"), "Blokér is gated on exactly two members");
-  assert(app.includes("I en samtale med flere parter kan du ikke blokere hele samtalen."), "FAQ explains the group rule, da");
-  assert(app.includes("In a conversation with more than two parties you cannot block the whole conversation."), "FAQ explains the group rule, en");
+  assert(/hasTwoWriters|writerCount|pairRules/.test(app), "Blokér is gated on exactly two writers");
+  assert(app.includes("Når flere end to kan skrive, kan du ikke blokere hele samtalen."), "FAQ explains the two-writer rule, da");
+  assert(app.includes("When more than two can write, you cannot block the whole conversation."), "FAQ explains the two-writer rule, en");
   assert(app.includes("Den anden får kun at vide, at beskeden ikke kan sendes"), "FAQ uses singular other person, da");
   assert(app.includes("The other person is only told the message cannot be sent"), "FAQ uses singular other person, en");
   assert(app.includes("Den anden får ikke besked om, at du har blokeret."), "confirm card is singular, da");

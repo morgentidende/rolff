@@ -46,6 +46,8 @@ await t('direct controller ID read denied',async()=>rejects(as(U,'select timezon
 await t('direct settings/windows mutation denied',async()=>{await rejects(as(U,'update receive_settings set timezone=\'UTC\''),/permission denied/);await rejects(as(U,'delete from receive_windows'),/permission denied/);});
 await t('save and sync never force release or enqueue notification',async()=>{
 const conv=(await db.query('insert into conversations(created_by) values($1) returning id',[U])).rows[0].id;
+await db.query("insert into memberships(conversation_id,user_id,role) values($1,$2,'parent'),($1,$3,'parent')",[conv,U,V]);
+await db.query('delete from conversation_receive_settings where conversation_id=$1',[conv]);
 const m=(await db.query(`insert into messages(conversation_id,sender_id,body,body_hash,idempotency_key) values($1,$2,'Fabricated scheduling test','synthetic','scratch-timezone-1') returning id`,[conv,V])).rows[0].id;
 await db.query('insert into message_deliveries(message_id,recipient_id) values($1,$2)',[m,U]);
 await save(U,7,'auto','Europe/Copenhagen',D,[{weekday:1,start_minute:0,end_minute:1}]);await sync(U,8,'UTC');

@@ -30,7 +30,7 @@ test('Kaldenavn: no autofill of own emails, neutral placeholder, Gem plus ✕ cl
   } finally { await fx.close(); }
 });
 
-test('Beskedfrekvens: one-line name + role line, compact Indstillinger, no Forlad on the card', { timeout: 8000 }, async () => {
+test('Beskedfrekvens: one-line name + role line, options open, no Indstillinger, no Gem, no Forlad', { timeout: 8000 }, async () => {
   const fx = await env(false); const { w, d } = fx;
   try {
     await click(d.querySelector('.convbtn')); await delay(40);
@@ -38,11 +38,48 @@ test('Beskedfrekvens: one-line name + role line, compact Indstillinger, no Forla
     const rows = [...d.querySelectorAll('.member-list > li')]; assert.equal(rows.length, 2);
     assert.deepEqual(rows.map(r => r.querySelector('.member-name').textContent), ['Dig', 'Testkontakt']);
     assert.deepEqual(rows.map(r => r.querySelector('.member-role').textContent), ['Part', 'Part']);
-    const set = rows[1].querySelector('button.member-settings');
-    assert.equal(set.textContent.trim(), 'Indstillinger'); assert.equal(set.getAttribute('aria-label'), 'Indstillinger for Testkontakt');
+    assert.equal(d.querySelector('button.member-settings'), null, 'settings toggle is gone');
+    assert.equal(d.querySelector('.person-settings fieldset'), null, 'no fieldset chrome');
+    assert.ok(d.querySelector('.freq-title'), 'frequency heading is visible at once');
+    assert.ok(d.querySelector('.person-settings [role=radiogroup]'), 'choices are visible at once');
+    assert.ok(![...d.querySelectorAll('.sheet button')].some(b => b.textContent.trim() === 'Gem'));
     assert.ok(!d.body.textContent.includes('Indstillinger for denne person'));
     assert.equal(d.querySelector('.member-leave'), null, 'leave is not on this card');
     assert.ok(![...d.querySelectorAll('.sheet button')].some(b => b.textContent.trim() === 'Forlad samtalen'));
+  } finally { await fx.close(); }
+});
+
+test('Beskedfrekvens: closing after a change flushes a save and shows the saved pill', { timeout: 8000 }, async () => {
+  const fx = await env(false); const { w, d } = fx;
+  try {
+    await click(d.querySelector('.convbtn')); await delay(40);
+    await click(label(d, 'Menu')); await click(button(d, 'Beskedfrekvens')); await delay(40);
+    const min = [...d.querySelectorAll('.person-settings .choice')].find(c => c.textContent.includes('1 pr. minut'));
+    assert.ok(min, '1 per minute choice');
+    await click(min.querySelector('input')); await delay(30);
+    await click(d.querySelector('.sheet [aria-label="Luk"], .sheet [aria-label="Close"]'));
+    await delay(80);
+    const pill = d.querySelector('.toast-pill');
+    assert.ok(pill, 'saved pill');
+    assert.equal(pill.textContent, 'Indstillinger for Beskedfrekvens er gemt');
+    assert.ok(pill.classList.contains('is-success'));
+    assert.ok(w.QA.calls.some(c => c.name === 'set_person_limit' && c.args && c.args.p_interval_min === 1));
+  } finally { await fx.close(); }
+});
+
+test('Beskedfrekvens: a failed save shows the error pill on close', { timeout: 8000 }, async () => {
+  const fx = await env(false, false, (win) => { win.__personLimitError = 'not_found'; }); const { w, d } = fx;
+  try {
+    await click(d.querySelector('.convbtn')); await delay(40);
+    await click(label(d, 'Menu')); await click(button(d, 'Beskedfrekvens')); await delay(40);
+    const min = [...d.querySelectorAll('.person-settings .choice')].find(c => c.textContent.includes('1 pr. minut'));
+    await click(min.querySelector('input')); await delay(30);
+    await click(d.querySelector('.sheet [aria-label="Luk"], .sheet [aria-label="Close"]'));
+    await delay(80);
+    const pill = d.querySelector('.toast-pill');
+    assert.ok(pill, 'error pill');
+    assert.equal(pill.textContent, 'Kunne ikke gemme Beskedfrekvens – prøv igen');
+    assert.ok(!pill.classList.contains('is-success'));
   } finally { await fx.close(); }
 });
 

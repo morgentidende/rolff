@@ -1,6 +1,7 @@
 // Texts and state for pending invitations (resend, copy link, expired, mail failures). da + en.
 export type InvLang = "da" | "en";
-export type PendingInv = { id: string; role: string; invitee_email: string | null; expires_at?: string; consents: number; required: number; i_consented: boolean; mine: boolean; expired?: boolean; mail_failed?: boolean; can_manage?: boolean };
+export type MissingApprover = { user_id: string; label: string };
+export type PendingInv = { id: string; role: string; invitee_email: string | null; expires_at?: string; consents: number; required: number; i_consented: boolean; mine: boolean; expired?: boolean; mail_failed?: boolean; can_manage?: boolean; missing_approvers?: MissingApprover[] };
 
 /** What a row can offer. Resend/copy need everyone's approval and a parent caller. */
 export function invActions(iv: PendingInv) {
@@ -26,7 +27,24 @@ export function invProgress(lang: InvLang, role: string, consents: number, requi
   if (consents >= required) return da ? "Alle har godkendt – venter på, at personen tager imod." : "Everyone approved – awaiting acceptance.";
   const n = da ? `${consents} af ${required}` : `${consents} of ${required}`;
   if (role === "writer") return da ? `Kan læse og skrive, når alle har godkendt (${n})` : `Can read and write once everyone has approved (${n})`;
-  return da ? `Kan kun læse, indtil alle har godkendt (${n})` : `Can only read until everyone has approved (${n})`;
+  return da ? `Kan læse med, når alle har godkendt (${n})` : `Can read along once everyone has approved (${n})`;
+}
+
+/** Comma-separated names, with "og"/"and" before the last. */
+export function joinNames(lang: InvLang, names: string[]): string {
+  const conj = lang === "en" ? "and" : "og";
+  if (names.length <= 1) return names[0] ?? "";
+  if (names.length === 2) return `${names[0]} ${conj} ${names[1]}`;
+  return `${names.slice(0, -1).join(", ")} ${conj} ${names[names.length - 1]}`;
+}
+
+/** Who still needs to approve. Hidden when no one is left. The viewer is "dig"/"you". */
+export function invMissing(lang: InvLang, missing: MissingApprover[] | null | undefined, me: string): string | null {
+  if (!missing?.length) return null;
+  const da = lang !== "en";
+  const names = missing.map((p) => p.user_id === me ? (da ? "dig" : "you") : (p.label?.trim() || "?"));
+  const list = joinNames(da ? "da" : "en", names);
+  return da ? `Mangler at godkende: ${list}` : `Waiting for approval from: ${list}`;
 }
 
 
