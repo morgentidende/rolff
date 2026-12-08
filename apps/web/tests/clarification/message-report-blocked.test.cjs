@@ -1,4 +1,4 @@
-// "Rapportér til Rolff-teamet" from the Ikke sendt box. Synthetic blocked send only; no real mail.
+// "Fejl? Rapportér til Rolff-teamet" from the Ikke sendt box. Synthetic blocked send only; no real mail.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { env, delay, button, label, click } = require('./support.cjs');
@@ -20,7 +20,7 @@ test('Ikke sendt box can send the blocked text to the Rolff team with a comment'
         await delay(80);
         const box = d.querySelector('.blockbox');
         assert.ok(box);
-        const reportBtn = [...box.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Rapportér til Rolff-teamet');
+        const reportBtn = [...box.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Fejl? Rapportér til Rolff-teamet');
         assert.ok(reportBtn, 'report action on the box');
         await click(reportBtn);
         await delay(40);
