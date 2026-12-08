@@ -1,5 +1,5 @@
 import { useBackLayer } from "./backNavigation";
-import { showToast } from "./toast";
+import { copyText, showToast } from "./toast";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { rectOf, useAnchoredPlacement } from "./anchoredPosition";
@@ -138,8 +138,8 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
     document.addEventListener("keydown", keys); return () => document.removeEventListener("keydown", keys);
   }, [panel, armed]);
   const copy = async () => {
-    try { await navigator.clipboard.writeText(m.body); showToast(da ? "Kopieret" : "Copied"); }
-    catch { showToast(da ? "Kunne ikke kopiere" : "Could not copy"); }
+    const ok = await copyText(m.body, da ? "Kopieret" : "Copied");
+    if (!ok) showToast(da ? "Kunne ikke kopiere" : "Could not copy");
     close();
   };
   const guarded = (fn: () => void) => (e: React.MouseEvent) => {
