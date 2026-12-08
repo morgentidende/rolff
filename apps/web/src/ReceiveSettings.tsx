@@ -6,6 +6,16 @@ import { daysToWindows, mergeWindows, windowIssues, windowsToDays, type DayState
 import { peekCard, putCard } from "./cardCache";
 import { CardSkeleton } from "./CardSkeleton";
 import { defaultReceiveWindows, invalidateReceiveTimezone, readReceiveSettings, saveReceiveSettings, syncReceiveTimezone, timezoneDevice, type ReceiveSettingsState, type ReceiveWindow } from "./receiveTimezone";
+import { showToast } from "./toast";
+/** Debounce for autosave. Pending changes are also flushed as soon as the card closes. */
+export const RECEIVE_AUTOSAVE_MS = 700;
+const TOAST_MS = 2500;
+type SaveResult = "saved" | "skipped" | "error";
+function sameWindows(a: ReceiveWindow[], b: ReceiveWindow[]) {
+  if (a.length !== b.length) return false;
+  const key = (w: ReceiveWindow) => `${w.weekday}:${w.start_minute}:${w.end_minute}`;
+  return [...a].map(key).sort().join("|") === [...b].map(key).sort().join("|");
+}
 const toHM=(m:number)=>`${String(Math.floor(m/60)%24).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`;
 const steps=Array.from({length:96},(_,k)=>k*15);
 // The 15-minute option lists are built once. React skips elements it has already rendered, so a tap anywhere in the card
@@ -45,7 +55,8 @@ const DayRow=memo(function DayRow({day,flagged,da,showCopy,labels,onToggle,onSet
       <span className={day.on?"day-open":"day-closed"}>{day.on?(da?"Åben":"Open"):(da?"Lukket":"Closed")}</span>
       <button type="button" role="switch" className="toggle-switch" aria-checked={day.on} aria-label={da?`Modtag beskeder ${full}`:`Receive messages on ${full}`} onClick={()=>onToggle(day.weekday)}><span className="switch-knob" aria-hidden="true"/></button>
     </div>
-    {day.on && <div className="day-ranges">
+    <div className={"day-ranges"+(day.on?" is-open":"")} aria-hidden={!day.on||undefined} inert={!day.on||undefined}>
+      <div className="day-ranges-inner">
       {day.ranges.map((r,i)=><div className="wrow" key={i}>
         <TimeSelect label={`${labels.from} ${full}${day.ranges.length>1?` ${i+1}`:""}`} value={r.start_minute} day={day.weekday} index={i} field="start_minute" onSet={onSet}/>
         <span className="dash" aria-hidden="true">–</span>
@@ -55,7 +66,8 @@ const DayRow=memo(function DayRow({day,flagged,da,showCopy,labels,onToggle,onSet
           : <button type="button" className="icon rm" aria-label={`${labels.remove} ${full} ${toHM(r.start_minute)}–${toHM(r.end_minute===1440?0:r.end_minute)}`} onClick={()=>onRemove(day.weekday,i)}><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>}
       </div>)}
       {showCopy && <button type="button" className="day-copy" onClick={()=>onCopy(day.weekday)}>{da?"Kopiér til alle dage":"Copy to all days"}</button>}
-    </div>}
+      </div>
+    </div>
   </div>;
 });
 
@@ -124,9 +136,13 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
   const [days,setDays]=useState<DayState[]>(()=>windowsToDays(cached?shownWindows(cached.s):[]));
   const [fresh,setFresh]=useState(false); const dirty=useRef(false), daysTouched=useRef(false);
   const [takeOver,setTakeOver]=useState(false), [detected,setDetected]=useState<string|null>(detectTimezone);
-  const [loading,setLoading]=useState(!cached), [busy,setBusy]=useState(false), [conflict,setConflict]=useState(false);
+  const [loading,setLoading]=useState(!cached), [conflict,setConflict]=useState(false);
   const [error,setError]=useState(""), [message,setMessage]=useState(""), [issues,setIssues]=useState<WindowIssue[]>([]), [nudge,setNudge]=useState(false);
   const mounted=useRef(true), saving=useRef(false);
+  const timerRef=useRef(0);
+  const savePromiseRef=useRef<Promise<SaveResult>|null>(null);
+  const lastSaveRef=useRef<SaveResult|null>(null);
+  const langRef=useRef(lang); langRef.current=lang;
     const adopt=(s:ReceiveSettingsState)=>{
     setBase(s);setEnabled(s.enabled);dirty.current=false;daysTouched.current=false;
     setDays(windowsToDays(shownWindows(s)));
@@ -139,48 +155,93 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
         setUid(user);
         if(!dirty.current)adopt(s);
         // Edited on top of the last known values and the server has something else: never save over it silently.
-        else if(JSON.stringify(s)!==JSON.stringify(base)){setBase(s);setConflict(true);setError(da?"Indstillingerne er ændret på en anden enhed. Hent dem igen, før du gemmer.":"Settings changed on another device. Reload them before saving.");}
+        else if(JSON.stringify(s)!==JSON.stringify(base)){setBase(s);setConflict(true);lastSaveRef.current="error";setError(da?"Indstillingerne er ændret på en anden enhed. Hent dem igen, så ændringerne kan gemmes.":"Settings changed on another device. Reload them so changes can be saved.");}
         else setBase(s);
         setFresh(true);
       } }
     catch { if(mounted.current){ setBase(null); setError(da?"Modtagetiderne kunne ikke hentes. Prøv igen.":"Could not load receiving times. Please try again."); } }
     finally { if(mounted.current)setLoading(false); }
   };
-  useEffect(()=>{ mounted.current=true;void load();return()=>{mounted.current=false;}; },[conv]);
   const controllerElsewhere=base?.mode==="auto" && !base.is_controller && !takeOver;
   const requiresDevice=mode==="auto" && !controllerElsewhere;
   const autoAvailable=!!detected && !!uid && !!timezoneDevice(uid);
   const windows=useMemo(()=>daysToWindows(days),[days]);
   const needsWindow=enabled && !windows.length;
-  const canSave=fresh&&!busy&&!conflict&&!!zone&&!(requiresDevice&&!autoAvailable)&&!needsWindow;
-  const save=async()=>{
-    if(!base||saving.current||loading||!fresh)return;
-    if(enabled&&needsWindow){setNudge(true);return;}
-    const found=enabled?windowIssues(windows).filter(x=>x.kind==="same"):[];
-    if(found.length){setIssues(found);return;}
-    // Switched off and the week untouched: keep exactly what is saved (or nothing) instead of storing the greyed-out preview.
-    let toSave:ReceiveWindow[]=!enabled&&!daysTouched.current&&base?base.windows:windows;
-    if(enabled && windows.length){
-      const merged=mergeWindows(windows);
-      if(!merged){setIssues(windowIssues(windows).filter(x=>x.kind==="overlap"));setError(da?"Tiderne kunne ikke slås sammen. Ret overlap, der er længere end et døgn.":"The times could not be merged. Fix any overlap longer than 24 hours.");return;}
-      toSave=merged;
-      if(merged!==windows) setDays(windowsToDays(merged));
-    }
-    if(!canSave)return;
-    saving.current=true;setBusy(true);setMessage("");setError("");
-    try {
-      if((await supabase.auth.getSession()).data.session?.user.id!==uid)throw new Error("unauthenticated");
-      const timezone=mode==="auto"&&!controllerElsewhere&&detected?detected:zone;
-      const result=await saveReceiveSettings(uid,conv,base,{enabled,windows:toSave,mode,timezone,takeOver});
-      invalidateReceiveTimezone(uid);
-      putCard(cacheKey,{uid,s:result});
-      if(mounted.current){adopt(result);setMessage(t.saved);}
-    } catch(e) {
-      if(mounted.current){const isConflict=/settings_conflict|timezone_control_required|timezone_not_controller/.test(String((e as {message?:string})?.message??e));setConflict(isConflict);setError(isConflict?(da?"Indstillingerne er ændret på en anden enhed. Hent dem igen, før du gemmer.":"Settings changed on another device. Reload them before saving."):(da?"Vi kunne ikke bekræfte, at modtagetiderne blev gemt. Prøv igen.":"We could not confirm that receiving times were saved. Please try again."));}
-    } finally {saving.current=false;if(mounted.current)setBusy(false);}
+  const latestRef=useRef({enabled,windows,mode,zone,takeOver,base,uid,fresh,loading,conflict,detected,controllerElsewhere,autoAvailable,needsWindow,requiresDevice});
+  latestRef.current={enabled,windows,mode,zone,takeOver,base,uid,fresh,loading,conflict,detected,controllerElsewhere,autoAvailable,needsWindow,requiresDevice};
+  const saveNow=async():Promise<SaveResult>=>{
+    if(saving.current && savePromiseRef.current) return savePromiseRef.current;
+    const run=(async():Promise<SaveResult>=>{
+      const s=latestRef.current;
+      if(!s.base||s.loading||!s.fresh) return "skipped";
+      if(!dirty.current) return "skipped";
+      if(s.conflict||!s.zone||(s.requiresDevice&&!s.autoAvailable)) return "skipped";
+      if(s.enabled&&s.needsWindow){if(mounted.current)setNudge(true);return "skipped";}
+      const found=s.enabled?windowIssues(s.windows).filter(x=>x.kind==="same"):[];
+      if(found.length){if(mounted.current)setIssues(found);return "skipped";}
+      // Switched off and the week untouched: keep exactly what is saved (or nothing) instead of storing a preview.
+      let toSave:ReceiveWindow[]=!s.enabled&&!daysTouched.current&&s.base?s.base.windows:s.windows;
+      if(s.enabled && s.windows.length){
+        const merged=mergeWindows(s.windows);
+        if(!merged){if(mounted.current){setIssues(windowIssues(s.windows).filter(x=>x.kind==="overlap"));setError(da?"Tiderne kunne ikke slås sammen. Ret overlap, der er længere end et døgn.":"The times could not be merged. Fix any overlap longer than 24 hours.");}return "skipped";}
+        toSave=merged;
+        if(merged!==s.windows && mounted.current) setDays(windowsToDays(merged));
+      }
+      const timezone=s.mode==="auto"&&!s.controllerElsewhere&&s.detected?s.detected:s.zone;
+      if(!s.takeOver && s.base.enabled===s.enabled && s.base.mode===s.mode && (s.base.timezone??"")===timezone && sameWindows(s.base.windows,toSave)){
+        dirty.current=false;
+        return "skipped";
+      }
+      saving.current=true;
+      dirty.current=false;
+      if(mounted.current)setError("");
+      try {
+        if((await supabase.auth.getSession()).data.session?.user.id!==s.uid)throw new Error("unauthenticated");
+        const result=await saveReceiveSettings(s.uid,conv,s.base,{enabled:s.enabled,windows:toSave,mode:s.mode,timezone,takeOver:s.takeOver});
+        invalidateReceiveTimezone(s.uid);
+        putCard(cacheKey,{uid:s.uid,s:result});
+        lastSaveRef.current="saved";
+        if(mounted.current){ if(!dirty.current)adopt(result); else setBase(result); }
+        return "saved";
+      } catch(e) {
+        dirty.current=true;
+        lastSaveRef.current="error";
+        if(mounted.current){const isConflict=/settings_conflict|timezone_control_required|timezone_not_controller/.test(String((e as {message?:string})?.message??e));setConflict(isConflict);setError(isConflict?(da?"Indstillingerne er ændret på en anden enhed. Hent dem igen, så ændringerne kan gemmes.":"Settings changed on another device. Reload them so changes can be saved."):(da?"Kunne ikke gemme Modtagetider – prøv igen.":"Could not save receive times – try again."));}
+        return "error";
+      } finally {
+        saving.current=false;
+        if(dirty.current && mounted.current) {
+          window.clearTimeout(timerRef.current);
+          timerRef.current=window.setTimeout(()=>{void saveNowRef.current();},RECEIVE_AUTOSAVE_MS);
+        }
+      }
+    })();
+    savePromiseRef.current=run;
+    try { return await run; }
+    finally { if(savePromiseRef.current===run) savePromiseRef.current=null; }
   };
+  const saveNowRef=useRef(saveNow); saveNowRef.current=saveNow;
+  const schedule=()=>{ window.clearTimeout(timerRef.current); timerRef.current=window.setTimeout(()=>{void saveNowRef.current();},RECEIVE_AUTOSAVE_MS); };
+  useEffect(()=>{ if(fresh && dirty.current) schedule(); },[fresh]);
+  useEffect(()=>{
+    mounted.current=true; void load();
+    return()=>{
+      window.clearTimeout(timerRef.current);
+      const tClose=strings[langRef.current];
+      const finish=async()=>{
+        let result:SaveResult="skipped";
+        if(savePromiseRef.current) result=await savePromiseRef.current;
+        if(dirty.current) result=await saveNowRef.current();
+        const outcome=result==="skipped"?lastSaveRef.current:result;
+        if(outcome==="error") showToast(tClose.windowsSaveFailed,{ms:TOAST_MS});
+        else if(outcome==="saved") showToast(tClose.windowsSaved,{tone:"success",ms:TOAST_MS});
+      };
+      mounted.current=false;
+      void finish();
+    };
+  },[conv]);
   // Stable handlers: the weekday rows are memoised, so a tap only re-renders the row that changed.
-  const changed=useCallback(()=>{dirty.current=true;setMessage("");setError("");setIssues([]);setNudge(false);},[]);
+  const changed=useCallback(()=>{dirty.current=true;setMessage("");setError("");setIssues([]);setNudge(false);schedule();},[]);
   const patchDay=useCallback((weekday:number,fn:(d:DayState)=>DayState)=>{daysTouched.current=true;setDays(ds=>ds.map(d=>d.weekday===weekday?fn(d):d));changed();},[changed]);
   const onToggleDay=useCallback((weekday:number)=>patchDay(weekday,d=>({...d,on:!d.on,ranges:d.ranges.length?d.ranges:[{start_minute:18*60,end_minute:19*60}]})),[patchDay]);
   const onSetTime=useCallback((weekday:number,index:number,field:"start_minute"|"end_minute",v:number)=>patchDay(weekday,d=>({...d,ranges:d.ranges.map((x,k)=>k===index?{...x,[field]:v}:x)})),[patchDay]);
@@ -190,7 +251,7 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
     daysTouched.current=true;
     setDays(ds=>{const src=ds.find(d=>d.weekday===weekday)!;return ds.map(d=>d.weekday===weekday?d:{weekday:d.weekday,on:src.on,ranges:src.ranges.map(r=>({...r}))});});
     changed();const full=(da?DA_DAYS:EN_DAYS)[weekday-1];
-    setMessage(da?`Tiderne fra ${full} er kopieret til alle dage. Tryk Gem for at gemme.`:`Times from ${full} were copied to all days. Tap Save to save.`);
+    setMessage(da?`Tiderne fra ${full} er kopieret til alle dage.`:`Times from ${full} were copied to all days.`);
   },[changed,da]);
   const toggleEnabled=(on:boolean)=>{
     setEnabled(on);
@@ -206,12 +267,12 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
   useEffect(()=>{ if(loading||!base)return; return whenIdle(()=>warmTimezones(extraZone,lang)); },[loading,!!base,extraZone,lang]);
   const zoneText=useMemo(()=>zone?timezoneLabel(zone,lang):"",[zone,lang]);
   const detectedText=useMemo(()=>detected?timezoneLabel(detected,lang):"",[detected,lang]);
-  if(loading)return <CardSkeleton lang={lang} label={da?"Henter modtagetider…":"Loading receiving times…"} minHeight={500} rows={[60,"gap",90,90,90,90,90,90,90,"gap",45,80,"gap","button"]} />;
+  if(loading)return <CardSkeleton lang={lang} label={da?"Henter modtagetider…":"Loading receiving times…"} minHeight={500} rows={[60,"gap",90,90,90,90,90,90,90,"gap",45,80]} />;
   if(!base)return <><p className="err" role="alert">{error}</p><button type="button" onClick={()=>void load()}>{da?"Prøv igen":"Try again"}</button></>;
   const showAuto=mode==="auto"&&!controllerElsewhere&&!!detectedText;
   const copyWeekday=days.find(d=>d.on)?.weekday;
   return <div className="times">
-    <fieldset className="receive-fields" disabled={busy}>
+    <fieldset className="receive-fields">
       <div className="setting-row times-enable">
         <div className="setting-text"><span className="setting-title" id="times-enable-label">{t.windowsOn}</span></div>
         <button type="button" role="switch" className="toggle-switch" aria-checked={enabled} aria-labelledby="times-enable-label" onClick={()=>toggleEnabled(!enabled)}><span className="switch-knob" aria-hidden="true"/></button>
@@ -224,7 +285,7 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
             <label className="switch tz-option"><input type="radio" name="timezone-mode" value="fixed" checked={mode==="fixed"} onChange={()=>{setMode("fixed");setTakeOver(false);changed();}}/><span className="tz-text"><span className="tz-title">{da?"Brug en fast tidszone":"Use a fixed timezone"}</span>{mode==="fixed"&&zoneText&&<span className="tz-value tz-chosen">{zoneText}</span>}</span></label>
             {mode==="fixed" && (listReady ? <TimezonePicker lang={lang} zone={zone} extra={extraZone} onPick={onPickZone}/> : <div className="tz-picker tz-picker-wait" aria-hidden="true"/>)}
             {mode==="auto" && controllerElsewhere && <div className="notice"><p>{da?"Modtagetiderne følger en anden enhed.":"Receiving times follow another device."}</p><button type="button" className="ghost" disabled={!autoAvailable} onClick={()=>{setTakeOver(true);setZone(detected??"");changed();}}>{da?"Brug denne enhed":"Use this device"}</button></div>}
-            {mode==="auto"&&takeOver&&<p className="notice">{da?"Denne enhed vil fremover bestemme tidszonen for dine modtagetider. Tryk Gem for at bekræfte.":"This device will control your receiving timezone. Press Save to confirm."}</p>}
+            {mode==="auto"&&takeOver&&<p className="notice">{da?"Denne enhed vil fremover bestemme tidszonen for dine modtagetider.":"This device will control your receiving timezone from now on."}</p>}
           </fieldset>
           {requiresDevice&&!autoAvailable&&<p className="notice">{da?"Vi kunne ikke følge denne enheds tidszone. Vælg en fast tidszone.":"We could not follow this device’s timezone. Choose a fixed timezone."}</p>}
           <h3 className="days-title">{da?"Tidsrum for beskeder":"Message times"}</h3>
@@ -236,12 +297,9 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
           </div>
           {days.some(d=>d.on&&d.ranges.some(r=>r.end_minute<r.start_minute))&&<p className="meta wnote">{da?"Slutter et tidsrum før det starter, fortsætter det over midnat.":"A window that ends before it starts continues past midnight."}</p>}
           {issues.length>0&&<div className="field-hint-block" role="alert">{[...new Set(issues.map(x=>`${x.kind}:${x.weekday}`))].map(k=>{const [kind,d]=k.split(":");const day=(da?DA_DAYS:EN_DAYS)[+d-1];return <p key={k} className="field-hint">{kind==="overlap"?(da?`Tiderne overlapper for ${day}.`:`The times overlap on ${day}.`):(da?`Start og slut er ens for ${day}.`:`Start and end are the same on ${day}.`)}</p>;})}</div>}
-          {needsWindow&&<p className={nudge?"field-hint":"meta"} role={nudge?"alert":"status"}>{da?"Tilføj mindst ét tidsrum, eller slå modtagetider fra, før du gemmer.":"Add at least one time window, or turn receive times off, before saving."}</p>}
+          {needsWindow&&<p className={nudge?"field-hint":"meta"} role={nudge?"alert":"status"}>{da?"Tilføj mindst ét tidsrum, eller slå modtagetider fra.":"Add at least one time window, or turn receive times off."}</p>}
+          {message&&<p className="meta times-copied" role="status">{message}</p>}
         </div>
-      </div>
-      <div className="times-actions sheet-actions">
-        {message&&<p className="meta times-saved" role="status">{message}</p>}
-        <button type="button" className="times-save" disabled={busy} aria-disabled={!canSave||undefined} onClick={()=>void save()}>{busy?(da?"Gemmer…":"Saving…"):t.save}</button>
       </div>
     </fieldset>
     {error&&<p className="err" role="alert">{error}</p>}{conflict&&<button type="button" className="ghost" onClick={()=>{dirty.current=false;void load();}}>{da?"Hent gemte indstillinger":"Reload saved settings"}</button>}
