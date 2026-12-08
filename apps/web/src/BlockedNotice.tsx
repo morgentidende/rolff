@@ -47,7 +47,7 @@ export function BlockedNotice({ lang, reason, house, explanation: given, spans, 
           <button type="button" className="blockbox-use" onClick={onUse}>{t.useSuggestion}</button>
         </div>
       ) : null}
-      {onReport && <button type="button" className="blockbox-report" onClick={onReport}>{da ? "Rapportér til Rolff-teamet" : "Report to the Rolff team"}</button>}
+      {onReport && <button type="button" className="blockbox-report" onClick={onReport}>{da ? "Fejl? Rapportér til Rolff-teamet" : "Mistake? Report to the Rolff team"}</button>}
     </div>
   );
 }
