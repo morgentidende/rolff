@@ -18,7 +18,7 @@ import { DELAYED_SEND_SECONDS, isHeldMessage, isPendingSend, pendingSeconds, soo
 import { invActions, invBarTitle, invMissing, invProgress, invText, type PendingInv } from "./inviteText";
 import { useInviteContactPick } from "./InviteContactPick";
 import { clearInviteEmailDrafts, getInviteEmailDraft, setInviteEmailDraft, shouldIgnoreInviteSubmit } from "./native/contactPicker";
-import { Toast, showToast, copyText, osShowsClipboardConfirm } from "./toast";
+import { Toast, showToast, copyText, osShowsClipboardConfirmAsync } from "./toast";
 import { ConfirmHost, confirmDialog } from "./confirmDialog";
 import { downgradeConfirmCopy } from "./planText";
 import { BulletList } from "./bulletList";
@@ -1356,7 +1356,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     if (!link) { showToast(tx.failed, { at: "top", ms: 3000 }); return null; }
     const ok = await copyText(link, tx.copied, { tone: "success", at: "top", ms: 6000 });
     // On Android 13+ the system already confirms the copy; show the link field with the 72-hour note instead of a second pill.
-    return ok && !osShowsClipboardConfirm() ? null : link;
+    return ok && !(await osShowsClipboardConfirmAsync()) ? null : link;
   };
   const d = convDisplay({ others, pending_invitee: conv.pending_invitee, pending_alias: conv.pending_alias }, da); const label = d.title;
   const replyWho = (m: Pick<ReplyTarget, "mine" | "sender_id" | "sender_name" | "sender_email">) => {

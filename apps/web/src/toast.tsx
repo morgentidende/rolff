@@ -20,11 +20,44 @@ export function osShowsClipboardConfirm(ua = typeof navigator !== "undefined" ? 
   return !!m && Number(m[1]) >= 13;
 }
 
+type UserAgentDataLike = {
+  getHighEntropyValues?: (hints: string[]) => Promise<{ platformVersion?: string }>;
+};
+type NavigatorLike = { userAgent?: string; userAgentData?: UserAgentDataLike };
+
+/** Real Android major version per browser, asked only once. Chrome has frozen the Android version in the user-agent string to "Android 10" since v110, so the UA alone can never say 13+ in Chrome. */
+const platformVersionCache = new WeakMap<object, Promise<number | null>>();
+function realAndroidVersion(nav: NavigatorLike | undefined): Promise<number | null> {
+  if (!nav || typeof nav !== "object") return Promise.resolve(null);
+  const cached = platformVersionCache.get(nav);
+  if (cached) return cached;
+  const asked: Promise<number | null> = (async () => {
+    const get = nav.userAgentData?.getHighEntropyValues;
+    if (typeof get !== "function") return null;
+    try {
+      const data = await get.call(nav.userAgentData, ["platformVersion"]);
+      const major = parseInt(data?.platformVersion ?? "", 10);
+      return Number.isFinite(major) ? major : null;
+    } catch {
+      return null;
+    }
+  })();
+  platformVersionCache.set(nav, asked);
+  return asked;
+}
+
+/** Same question as osShowsClipboardConfirm, but asks the browser for the real platform version first and falls back to the user-agent parse when userAgentData is missing or the call fails. The optional nav is for tests; callers use the real navigator. */
+export async function osShowsClipboardConfirmAsync(nav: NavigatorLike | undefined = typeof navigator !== "undefined" ? (navigator as NavigatorLike) : undefined): Promise<boolean> {
+  const v = await realAndroidVersion(nav);
+  if (v !== null) return v >= 13;
+  return osShowsClipboardConfirm(nav?.userAgent);
+}
+
 /** Copy text and, when the OS will not already confirm, show the shared success pill. Returns false if the copy itself failed (caller shows the error pill, or a fallback field). */
 export async function copyText(text: string, ok: string, opts: { tone?: ToastTone; ms?: number; at?: ToastPlace } = {}): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
-    if (!osShowsClipboardConfirm()) showToast(ok, opts);
+    if (!(await osShowsClipboardConfirmAsync())) showToast(ok, opts);
     return true;
   } catch {
     return false;

@@ -9,6 +9,8 @@ const ANDROID_14 = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 
 const ANDROID_13 = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 const ANDROID_12 = 'Mozilla/5.0 (Linux; Android 12; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+// What Chrome actually sends on every Android phone since v110: the version is frozen to 10 and the model to K.
+const FROZEN_UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
 async function toastMod() {
   const out = await esbuild.build({
@@ -39,12 +41,29 @@ function setUA(w, ua) {
   Object.defineProperty(w.navigator, 'userAgent', { configurable: true, value: ua });
 }
 
+function setUserAgentData(w, platformVersion, { fail = false } = {}) {
+  Object.defineProperty(w.navigator, 'userAgentData', {
+    configurable: true,
+    value: {
+      getHighEntropyValues: async () => {
+        if (fail) throw new Error('denied');
+        return { platformVersion };
+      },
+    },
+  });
+}
+
 async function openChat(d) {
   await click(d.querySelector('.convbtn'));
 }
 
 async function copyMessage(w, d) {
-  d.querySelector('.msg').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  // Under parallel load the chat can take a moment to render after opening;
+  // wait for the message row instead of assuming the fixed delays are enough.
+  let msg = null;
+  for (let i = 0; i < 40 && !(msg = d.querySelector('.msg')); i++) await delay(50);
+  assert.ok(msg, 'message row renders before copy');
+  msg.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await delay(30);
   await click(button(d, 'Kopiér'));
   await delay(20);
@@ -63,6 +82,40 @@ test('osShowsClipboardConfirm is only Android 13 and later', async () => {
   assert.equal(osShowsClipboardConfirm(IPHONE), false);
   assert.equal(osShowsClipboardConfirm('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/120.0.0.0'), false);
   assert.equal(osShowsClipboardConfirm(''), false);
+});
+
+test('osShowsClipboardConfirmAsync reads the real version from userAgentData, not the frozen UA', async () => {
+  const { osShowsClipboardConfirmAsync } = await toastMod();
+  const withVersion = (platformVersion, ua = FROZEN_UA) => ({
+    userAgent: ua,
+    userAgentData: { getHighEntropyValues: async () => ({ platformVersion }) },
+  });
+  // Chrome freezes the UA to Android 10 on every phone; the real version (14) still says yes.
+  assert.equal(await osShowsClipboardConfirmAsync(withVersion('14.0.0')), true);
+  assert.equal(await osShowsClipboardConfirmAsync(withVersion('13.0.0')), true);
+  assert.equal(await osShowsClipboardConfirmAsync(withVersion('12.0.0')), false);
+  // No userAgentData: fall back to the UA parse.
+  assert.equal(await osShowsClipboardConfirmAsync({ userAgent: FROZEN_UA }), false);
+  assert.equal(await osShowsClipboardConfirmAsync({ userAgent: ANDROID_14 }), true);
+  assert.equal(await osShowsClipboardConfirmAsync({ userAgent: IPHONE }), false);
+  assert.equal(await osShowsClipboardConfirmAsync(undefined), false);
+  // A failing high-entropy call also falls back to the UA parse.
+  const failing = { userAgent: ANDROID_14, userAgentData: { getHighEntropyValues: async () => { throw new Error('denied'); } } };
+  assert.equal(await osShowsClipboardConfirmAsync(failing), true);
+  const failingFrozen = { userAgent: FROZEN_UA, userAgentData: { getHighEntropyValues: async () => { throw new Error('denied'); } } };
+  assert.equal(await osShowsClipboardConfirmAsync(failingFrozen), false);
+});
+
+test('osShowsClipboardConfirmAsync asks userAgentData only once per browser', async () => {
+  const { osShowsClipboardConfirmAsync } = await toastMod();
+  let calls = 0;
+  const nav = {
+    userAgent: FROZEN_UA,
+    userAgentData: { getHighEntropyValues: async () => { calls += 1; return { platformVersion: '14.0.0' }; } },
+  };
+  assert.equal(await osShowsClipboardConfirmAsync(nav), true);
+  assert.equal(await osShowsClipboardConfirmAsync(nav), true);
+  assert.equal(calls, 1, 'platform version is cached');
 });
 
 test('copying a message shows exactly one Kopieret toast', { timeout: 10000 }, async () => {
@@ -107,6 +160,52 @@ test('Android 13+ copy writes the text and skips the in-app toast, so only the s
     await openAndCopy(w, d);
     assert.equal(clip.copied(), 'Kun en opdigtet testbesked.');
     assert.equal(d.querySelectorAll('.toast-pill').length, 0, 'no second in-app pill on Android 13+');
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('frozen Chrome UA with real Android 14 skips the in-app toast', { timeout: 10000 }, async () => {
+  const fixture = await env();
+  const { w, d } = fixture;
+  try {
+    const clip = stubClipboard(w);
+    setUA(w, FROZEN_UA);
+    setUserAgentData(w, '14.0.0');
+    await openAndCopy(w, d);
+    assert.equal(clip.copied(), 'Kun en opdigtet testbesked.');
+    assert.equal(d.querySelectorAll('.toast-pill').length, 0, 'frozen UA must not bring back the second pill on Android 14');
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('frozen Chrome UA with real Android 12 still shows the in-app toast', { timeout: 10000 }, async () => {
+  const fixture = await env();
+  const { w, d } = fixture;
+  try {
+    const clip = stubClipboard(w);
+    setUA(w, FROZEN_UA);
+    setUserAgentData(w, '12.0.0');
+    await openAndCopy(w, d);
+    assert.equal(clip.copied(), 'Kun en opdigtet testbesked.');
+    assert.equal(d.querySelectorAll('.toast-pill').length, 1);
+    assert.equal(d.querySelector('.toast-pill').textContent, 'Kopieret');
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('frozen Chrome UA without userAgentData falls back to the UA check and shows the toast', { timeout: 10000 }, async () => {
+  const fixture = await env();
+  const { w, d } = fixture;
+  try {
+    const clip = stubClipboard(w);
+    setUA(w, FROZEN_UA);
+    await openAndCopy(w, d);
+    assert.equal(clip.copied(), 'Kun en opdigtet testbesked.');
+    assert.equal(d.querySelectorAll('.toast-pill').length, 1, 'no userAgentData means the frozen UA (10) still shows the pill');
+    assert.equal(d.querySelector('.toast-pill').textContent, 'Kopieret');
   } finally {
     await fixture.close();
   }
