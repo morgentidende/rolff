@@ -9,6 +9,8 @@ const ANDROID_14 = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 
 const ANDROID_13 = 'Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 const ANDROID_12 = 'Mozilla/5.0 (Linux; Android 12; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+const WINDOWS_11 = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+const MACOS_14 = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 // What Chrome actually sends on every Android phone since v110: the version is frozen to 10 and the model to K.
 const FROZEN_UA = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
 
@@ -106,6 +108,21 @@ test('osShowsClipboardConfirmAsync reads the real version from userAgentData, no
   assert.equal(await osShowsClipboardConfirmAsync(failingFrozen), false);
 });
 
+test('osShowsClipboardConfirmAsync never suppresses the pill on desktop, even when platformVersion is 13+', async () => {
+  const { osShowsClipboardConfirmAsync } = await toastMod();
+  const desktop = (platformVersion, ua, platform) => ({
+    userAgent: ua,
+    userAgentData: { platform, getHighEntropyValues: async () => ({ platformVersion }) },
+  });
+  // Desktop Chrome reports the OS version as platformVersion (Windows 11 and macOS 14 are both >= 13), but desktops show no system pill, so ours must stay.
+  assert.equal(await osShowsClipboardConfirmAsync(desktop('14.0.0', WINDOWS_11, 'Windows')), false);
+  assert.equal(await osShowsClipboardConfirmAsync(desktop('14.2.1', MACOS_14, 'macOS')), false);
+  // Same without the platform field: the UA alone must gate it.
+  assert.equal(await osShowsClipboardConfirmAsync(desktop('15.0.0', WINDOWS_11, undefined)), false);
+  // And a phone with the platform field still suppresses on Android 14.
+  assert.equal(await osShowsClipboardConfirmAsync(desktop('14.0.0', FROZEN_UA, 'Android')), true);
+});
+
 test('osShowsClipboardConfirmAsync asks userAgentData only once per browser', async () => {
   const { osShowsClipboardConfirmAsync } = await toastMod();
   let calls = 0;
@@ -175,6 +192,22 @@ test('frozen Chrome UA with real Android 14 skips the in-app toast', { timeout: 
     await openAndCopy(w, d);
     assert.equal(clip.copied(), 'Kun en opdigtet testbesked.');
     assert.equal(d.querySelectorAll('.toast-pill').length, 0, 'frozen UA must not bring back the second pill on Android 14');
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('desktop Chrome with platformVersion 14 still shows the in-app toast', { timeout: 10000 }, async () => {
+  const fixture = await env();
+  const { w, d } = fixture;
+  try {
+    const clip = stubClipboard(w);
+    setUA(w, WINDOWS_11);
+    setUserAgentData(w, '14.0.0');
+    await openAndCopy(w, d);
+    assert.equal(clip.copied(), 'Kun en opdigtet testbesked.');
+    assert.equal(d.querySelectorAll('.toast-pill').length, 1, 'desktop shows no system pill, so ours must show');
+    assert.equal(d.querySelector('.toast-pill').textContent, 'Kopieret');
   } finally {
     await fixture.close();
   }
