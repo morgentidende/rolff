@@ -21,6 +21,8 @@ export function osShowsClipboardConfirm(ua = typeof navigator !== "undefined" ? 
 }
 
 type UserAgentDataLike = {
+  /** Low-entropy platform name, e.g. "Android", "Windows", "macOS". */
+  platform?: string;
   getHighEntropyValues?: (hints: string[]) => Promise<{ platformVersion?: string }>;
 };
 type NavigatorLike = { userAgent?: string; userAgentData?: UserAgentDataLike };
@@ -48,9 +50,12 @@ function realAndroidVersion(nav: NavigatorLike | undefined): Promise<number | nu
 
 /** Same question as osShowsClipboardConfirm, but asks the browser for the real platform version first and falls back to the user-agent parse when userAgentData is missing or the call fails. The optional nav is for tests; callers use the real navigator. */
 export async function osShowsClipboardConfirmAsync(nav: NavigatorLike | undefined = typeof navigator !== "undefined" ? (navigator as NavigatorLike) : undefined): Promise<boolean> {
+  // platformVersion is the OS version on every platform, and on desktop Chrome it is often 13 or higher (Windows 11, macOS 13+) — but desktops show no system clipboard pill, so only Android may suppress ours. The frozen UA still contains the word "Android", and userAgentData.platform says "Android" on phones.
+  const ua = nav?.userAgent ?? "";
+  if (!/Android/i.test(ua) && nav?.userAgentData?.platform !== "Android") return false;
   const v = await realAndroidVersion(nav);
   if (v !== null) return v >= 13;
-  return osShowsClipboardConfirm(nav?.userAgent);
+  return osShowsClipboardConfirm(ua);
 }
 
 /** Copy text and, when the OS will not already confirm, show the shared success pill. Returns false if the copy itself failed (caller shows the error pill, or a fallback field). */
