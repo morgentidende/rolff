@@ -41,6 +41,9 @@ function webauthn(over = {}) {
 }
 const fixture = (wa, lock) => env(false, false, (w) => { wa.setup(w); if (lock) w.__QA_LOCK = lock; });
 const hide = async (w, hidden) => { Object.defineProperty(w.document, 'visibilityState', { configurable: true, get: () => hidden ? 'hidden' : 'visible' }); w.document.dispatchEvent(new w.Event('visibilitychange')); await delay(30); };
+// Same dispatch, but returns at once: the synchronous cover must already be applied, before React has re-rendered.
+const hideNow = (w, hidden) => { Object.defineProperty(w.document, 'visibilityState', { configurable: true, get: () => hidden ? 'hidden' : 'visible' }); w.document.dispatchEvent(new w.Event('visibilitychange')); };
+const coverOn = (d) => d.documentElement.classList.contains('rolff-lock-cover');
 const lockScreen = (d) => d.querySelector('dialog.app-lock[open]');
 async function openLockSheet(d) {
   await click(label(d, 'Menu')); await delay(20);
@@ -170,6 +173,50 @@ test('back in the app after 5 minutes locks it; after less it does not (default 
     assert.ok(lockScreen(d), '5 min: locked');
     assert.equal(lockScreen(d).querySelector('h1').textContent, 'Rolff er låst');
     assert.ok(button(d, 'Lås op'));
+  } finally { await f.close(); }
+});
+
+test('leaving the app hides the chat list at once, before the lock screen has painted', async () => {
+  const wa = webauthn(); const f = await fixture(wa, RECORD(5)); const { d, w } = f;
+  try {
+    await click(button(d, 'Lås op')); await delay(500); // the phone prompt window has passed
+    assert.equal(coverOn(d), false, 'unlocked and in use: chats visible');
+    hideNow(w, true);
+    assert.equal(coverOn(d), true, 'hidden at once, with no await in between');
+    await delay(30);
+    assert.ok(lockScreen(d), 'the cover dialog is up as well');
+    const css = fs.readFileSync(path.join(__dirname, '../../src/styles.css'), 'utf8');
+    assert.match(css, /html\.rolff-lock-cover #root\{visibility:hidden\}/, 'the class really hides the app');
+  } finally { await f.close(); }
+});
+
+test('back after the delay: the chats stay hidden until the phone check has passed', async () => {
+  const wa = webauthn(); const f = await fixture(wa, RECORD(5)); const { d, w } = f;
+  const realNow = Date.now; let t = realNow();
+  w.Date = class extends Date { static now() { return t; } };
+  try {
+    await click(button(d, 'Lås op')); await delay(500);
+    await hide(w, true);
+    assert.equal(coverOn(d), true);
+    t += 6 * 60_000; await hide(w, false);
+    assert.ok(lockScreen(d), 'locked');
+    assert.equal(coverOn(d), true, 'still hidden while locked');
+    await click(button(d, 'Lås op')); await delay(50);
+    assert.equal(lockScreen(d), null);
+    assert.equal(coverOn(d), false, 'visible again once unlocked');
+  } finally { await f.close(); }
+});
+
+test('back before the delay: the chats come back and the cover is gone', async () => {
+  const wa = webauthn(); const f = await fixture(wa, RECORD(5)); const { d, w } = f;
+  let t = Date.now(); w.Date = class extends Date { static now() { return t; } };
+  try {
+    await click(button(d, 'Lås op')); await delay(500);
+    await hide(w, true);
+    assert.equal(coverOn(d), true);
+    t += 60_000; await hide(w, false);
+    assert.equal(lockScreen(d), null, '1 min: not locked');
+    assert.equal(coverOn(d), false, 'chats visible again');
   } finally { await f.close(); }
 });
 

@@ -869,6 +869,10 @@ dialog.app-lock{position:fixed;inset:0;width:100%;height:100%;max-width:none;max
 dialog.app-lock[open]{display:flex;align-items:center;justify-content:center;animation:none}
 dialog.app-lock::backdrop{background:var(--bg);animation:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 :root:has(dialog.app-lock[open]) #root{visibility:hidden}
+/* Synchronous cover (lockCore.applyLockCover): hides the app the moment it is hidden, before React re-renders and the
+   lock dialog has painted — so the frame the phone keeps cannot show the chat list on return. The dialog itself sets
+   visibility:visible above, so the lock screen still shows while this class is on. */
+html.rolff-lock-cover #root{visibility:hidden}
 .app-lock-body{width:min(100%,360px);box-sizing:border-box;padding:24px;display:flex;flex-direction:column;align-items:stretch;gap:12px;text-align:center}
 .app-lock-logo{align-self:center;border-radius:16px;margin-bottom:4px}
 .app-lock-title{margin:0;font-size:24px;line-height:1.25}
