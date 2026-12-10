@@ -35,6 +35,21 @@ export function lockDue(hiddenAt: number | null, now: number, delay: LockDelay):
   return gone < 0 || gone >= delay * 60_000;
 }
 
+/**
+ * Class on <html> that hides the app (#root) while the lock is on. It is applied synchronously, with plain DOM, the
+ * moment the app is hidden — not through React state. The phone may freeze the page before React has re-rendered and
+ * the lock dialog has painted; the frame it keeps would otherwise show the chat list when the app is opened again,
+ * for a fraction of a second before the lock screen appears. The lock dialog itself sets `visibility: visible`, so it
+ * still shows while this class is on; with no dialog open the page is just the blank app background. See styles.css.
+ */
+export const LOCK_COVER_CLASS = "rolff-lock-cover";
+export function applyLockCover(on: boolean): void {
+  try {
+    if (typeof document === "undefined") return;
+    document.documentElement.classList.toggle(LOCK_COVER_CLASS, on);
+  } catch { /* no DOM / private mode */ }
+}
+
 const b64u = (b: ArrayBuffer | Uint8Array) => { const a = b instanceof Uint8Array ? b : new Uint8Array(b); let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
 const unb64u = (s: string) => { const p = s.replace(/-/g, "+").replace(/_/g, "/"), bin = atob(p + "=".repeat((4 - p.length % 4) % 4)); return Uint8Array.from(bin, c => c.charCodeAt(0)); };
 const challenge = () => crypto.getRandomValues(new Uint8Array(32));

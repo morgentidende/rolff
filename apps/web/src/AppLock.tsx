@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { clearLock, enrollLock, isPrompting, LOCK_DELAYS, LOCK_KEY, lockDue, lockSupport, LockError, readLock, verifyLock, writeLock, DEFAULT_LOCK_DELAY, type LockDelay, type LockRecord, type LockSupport } from "./lockCore";
+import { applyLockCover, clearLock, enrollLock, isPrompting, LOCK_DELAYS, LOCK_KEY, lockDue, lockSupport, LockError, readLock, verifyLock, writeLock, DEFAULT_LOCK_DELAY, type LockDelay, type LockRecord, type LockSupport } from "./lockCore";
 import type { Lang } from "./i18n";
 
 /**
  * Lock state for the whole app. `uid` is the signed-in user (null when signed out); `authReady` is true once the first
  * session read has finished (before that we cannot tell whose lock it is, so the lock simply stays closed over everything).
  * The lock is read from the device synchronously in the first render: on a cold start the lock screen is part of the very
- * first paint, so no chat content can flash before it.
+ * first paint, so no chat content can flash before it. The same idea applies when the app is left: the chat list is hidden
+ * synchronously (a plain class on <html>, see lockCore.applyLockCover) the moment the app is hidden, because the phone
+ * may freeze the page before React has re-rendered and the lock dialog has painted — the frame it keeps would otherwise
+ * show the chat list for a fraction of a second when the app is opened again, before the lock screen appears.
  */
 export function useAppLock(uid: string | null, authReady: boolean) {
   const [rec, setRec] = useState<LockRecord | null>(() => readLock());
   const [locked, setLocked] = useState(() => !!readLock());
   const [covered, setCovered] = useState(false);
   const recRef = useRef(rec); recRef.current = rec;
+  const lockedRef = useRef(locked); lockedRef.current = locked;
   const hiddenAt = useRef<number | null>(null);
   // Signed out (session expired, logged out) or a different account than the one the lock was made for: the lock has
   // nothing left to protect on this device, so it is removed. Turning it on again is a normal setting.
@@ -21,15 +25,29 @@ export function useAppLock(uid: string | null, authReady: boolean) {
     clearLock(); setRec(null); setLocked(false); setCovered(false);
   }, [authReady, uid, rec]);
   // Lock when the app has been in the background long enough. While hidden, the screen is covered (best effort for the
-  // phone's app switcher); with "straight away" the lock itself is raised at that moment.
+  // phone's app switcher); with "straight away" the lock itself is raised at that moment. The chats are hidden
+  // synchronously first (applyLockCover), before any React state: that is what keeps the frozen frame blank.
   useEffect(() => {
     const onVis = () => {
-      const r = recRef.current; if (!r || isPrompting()) return;
-      if (document.visibilityState === "hidden") { hiddenAt.current = Date.now(); setCovered(true); if (r.delay === 0) setLocked(true); }
-      else { setCovered(false); if (lockDue(hiddenAt.current, Date.now(), r.delay)) setLocked(true); hiddenAt.current = null; }
+      const r = recRef.current;
+      if (document.visibilityState === "hidden") {
+        hiddenAt.current = Date.now();
+        if (r) applyLockCover(true);
+        if (!r || isPrompting()) return;
+        setCovered(true); if (r.delay === 0) setLocked(true);
+      } else {
+        const willLock = !!r && !isPrompting() && lockDue(hiddenAt.current, Date.now(), r.delay);
+        hiddenAt.current = null;
+        setCovered(false);
+        if (willLock) setLocked(true);
+        else if (!lockedRef.current) applyLockCover(false);
+      }
     };
     document.addEventListener("visibilitychange", onVis); return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
+  // Keep the synchronous cover in step with the lock state, whatever path set it (cold start, unlock, turning the lock
+  // off, another account). The visibility handler sets it first; this is the backstop that also removes it again.
+  useEffect(() => { applyLockCover(locked || covered); }, [locked, covered]);
   // Another tab turned the lock on or off.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => { if (e.key === LOCK_KEY || e.key === null) setRec(readLock()); };
