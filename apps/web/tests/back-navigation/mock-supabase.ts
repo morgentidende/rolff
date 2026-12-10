@@ -225,6 +225,13 @@ export async function callFn(name: string, args: any) {
         if (mode === 'gone') { const qa = (globalThis as any).__QA_FIXTURE; if (qa?.messages) qa.messages = qa.messages.filter((x: any) => x.id !== args.resume_message_id); return { status: 409, data: { error: 'no_longer_pending' } }; }
         return { status: 503, data: { status: 'technical_error' } };
     }
+    // Saving an edit goes through the same moderation pipeline server-side (fabricated outcome):
+    // the stored text is replaced and a fresh full delay starts.
+    if (name === 'send-message' && args?.edit_message_id) {
+        const m = ((globalThis as any).__QA_FIXTURE?.messages ?? []).find((x: any) => x.id === args.edit_message_id);
+        if (m) { m.body = args.body; m.held = false; m.deliver_after = new Date(Date.now() + 30000).toISOString(); }
+        return { status: 200, data: { status: 'accepted', message_id: args.edit_message_id } };
+    }
     if (name === 'invite-email' && args?.action === 'member')
         return { status: 403, data: { error: 'plan_required' } };
     return { status: 200, data: { status: 'accepted' } };
