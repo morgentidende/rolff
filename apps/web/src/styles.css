@@ -864,8 +864,12 @@ dialog[open]::backdrop{animation:rolff-fade-in var(--card-in-ms) ease-out both}
 .blockbox-report{align-self:flex-start;min-height:36px;margin-top:2px;padding:4px 0;background:transparent;border:0;color:var(--accent);font:inherit;font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
 
 /* App lock ("Lås Rolff"): a full-screen native modal <dialog> above every card and dialog. It is opaque (no blur, no
-   see-through), appears at once (no card animation), and the app behind it is hidden as well as inert. */
-dialog.app-lock{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box;border:0;border-radius:0;background:var(--bg);color:var(--text);overflow:auto;visibility:visible;animation:none;transform:none}
+   see-through), appears at once (no card animation), and the app behind it is hidden as well as inert. The dialog is
+   centred in the viewport, so its height must not move while the app opens: height:100svh (small viewport height)
+   never changes when the browser chrome shows or hides, unlike 100% of the layout viewport, which can settle a few
+   pixels in the first fraction of a second and drag the centred logo down with it. height:100% stays as the fallback
+   for browsers without svh. */
+dialog.app-lock{position:fixed;inset:0;width:100%;height:100%;height:100svh;max-width:none;max-height:none;margin:0;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);box-sizing:border-box;border:0;border-radius:0;background:var(--bg);color:var(--text);overflow:auto;visibility:visible;animation:none;transform:none}
 dialog.app-lock[open]{display:flex;align-items:center;justify-content:center;animation:none}
 dialog.app-lock::backdrop{background:var(--bg);animation:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 :root:has(dialog.app-lock[open]) #root{visibility:hidden}
