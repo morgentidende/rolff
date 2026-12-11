@@ -54,19 +54,30 @@ Deno.test("Edits of delayed messages are re-moderated in send-message; delivery 
   assert(mig.includes("release_delayed_message") && mig.includes("cancel_delayed_message"), "send-now and delete");
 });
 
-Deno.test("Ret pauses a delayed message on the server; Send saves, Genoptag resumes, Slet discards; no auto-resume; da + en", async () => {
+Deno.test("Ret pauses a delayed message on the server; the plain composer edits it — Send saves and restarts the delay, emptying the field discards it; no banner, no auto-restore; da + en", async () => {
   const app = await Deno.readTextFile("apps/web/src/App.tsx");
   const bubble = await Deno.readTextFile("apps/web/src/MessageBubble.tsx");
-  const banner = await Deno.readTextFile("apps/web/src/EditComposer.tsx");
   const mig = await Deno.readTextFile("supabase/migrations/20261120160000_delayed_edit_hold.sql");
   assert(app.includes("hold_delayed_message") && app.includes("resume_message_id"), "client holds on Ret and resumes through send-message");
   assert(!app.includes("resume_delayed_message") && !mig.includes("resume_delayed_message"), "no client-callable un-pause without moderation");
   assert(app.indexOf("hold_delayed_message") < app.indexOf("setEditId(selected.id)"), "hold is requested before the editor opens");
   assert(app.includes("Beskeden er allerede sendt, så den kan ikke rettes.") && app.includes("has already been sent"), "race message da + en");
-  assert(banner.includes("sat på pause") && banner.includes("paused"), "editor banner mentions the pause");
-  assert(banner.includes("Genoptag") && banner.includes('"Resume"') && banner.includes("Slet") && banner.includes('"Delete"'), "resume and delete live on the composer, da + en");
-  assert(app.includes("timelineMsgs") && app.includes("isHeldMessage"), "held messages are kept out of the chat timeline");
-  assert(app.includes("setText(latest.body)"), "reload restores the held text into the composer");
+  // No edit banner anymore: Ret opens the text in the plain composer, with no Genoptag/Slet buttons in edit mode.
+  assert(!app.includes("EditComposer") && !app.includes("Retter besked"), "no edit banner component or text in the app");
+  let bannerGone = false;
+  try { await Deno.readTextFile("apps/web/src/EditComposer.tsx"); } catch (e) { bannerGone = e instanceof Deno.errors.NotFound; }
+  assert(bannerGone, "EditComposer.tsx is deleted");
+  assert(bubble.includes('da ? "Genoptag" : "Resume"'), "Genoptag lives on the paused bubble, not in the composer");
+  // Send IS the resume: the edited text is saved through edit_message_id and a fresh full delay starts.
+  assert(app.includes("edit_message_id"), "send saves the edit through send-message");
+  // Emptying the field while editing discards the paused message, with no confirm dialog.
+  assert(app.includes("onComposerText") && app.includes("cancelHeldMessage") && app.includes("cancel_delayed_message"), "emptying the field cancels the held message");
+  assert(app.includes("void cancelHeldMessage(id)"), "discard runs from the composer text handler");
+  // A paused message shows as a paused bubble on reload; only the message being edited is hidden from the timeline.
+  assert(app.includes("!(isHeldMessage(m) && m.id === editId)"), "only the edited message is kept out of the timeline");
+  assert(!app.includes("setText(latest.body)"), "no auto-restore of the held text into the composer");
+  assert(app.includes("localStorage.removeItem(draftKey)"), "the edited text is not a draft and does not come back on reload");
+  assert(bubble.includes("sat på pause") && bubble.includes("paused"), "paused bubble still shows its state, da + en");
   assert(mig.includes("'infinity'::timestamptz"), "held = deliver_after infinity, so every existing release path refuses it");
   assert(mig.includes("pg_advisory_xact_lock(hashtextextended('rolff:receive:'"), "hold serialises with the release path");
   assert(mig.includes("get_resumable_message") && mig.includes("resume_held_message") && mig.includes("to service_role"), "resume is service-role only and needs an approval");

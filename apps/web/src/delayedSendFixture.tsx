@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { EditComposer } from "./EditComposer";
 import { ComposerInput } from "./ComposerInput";
 import { MessageBubble, type Message } from "./MessageBubble";
 import { countdownAria } from "./delayedSend";
@@ -28,7 +27,8 @@ const pending: Message = {
   created_at: "2026-11-13T08:00:00.000Z", mine: true, deliver_after: deliverAfter,
 };
 
-// Paused state: Ret was tapped, the server holds the message. It is not shown as a bubble; the text is only in the composer.
+// Paused state: Ret was tapped, the server holds the message. It is shown as a paused bubble
+// with Ret/Genoptag/Slet; the text only moves to the composer while it is being edited.
 const held: Message = { ...pending, id: "h1", deliver_after: null, held: true };
 
 function MenuOpen() {
@@ -71,12 +71,12 @@ function Fixture() {
       </header>
       <div className="msgs">
         <MessageBubble m={theirs} lang={lang} tailed onReply={() => {}} />
-        {view === "held" ? null : <MessageBubble m={pending} lang={lang} tailed pendingSec={27} onReply={() => {}} onEdit={() => {}} onDelete={() => {}} />}
+        {view === "held" ? <MessageBubble m={held} lang={lang} tailed onReply={() => {}} onEdit={() => {}} onResume={() => {}} onDelete={() => {}} /> : <MessageBubble m={pending} lang={lang} tailed pendingSec={27} onReply={() => {}} onEdit={() => {}} onDelete={() => {}} />}
       </div>
       <div className="card composer">
         <ComposerInput
           lang={lang}
-          text={view === "held" ? held.body : text}
+          text={text}
           onText={setText}
           textareaRef={ref}
           plan="text"
@@ -85,8 +85,8 @@ function Fixture() {
           file={null}
           onFile={() => {}}
           openPlans={() => {}}
-          canSend={view === "held" || !!text.trim()}
-          leading={view === "held" ? <EditComposer lang={lang} onResume={() => {}} onDelete={() => {}} /> : null}
+          canSend={!!text.trim()}
+          leading={null}
           countdownUntil={view === "menu" || view === "held" ? null : deliverAfter}
           onSend={() => {}}
           onSendNow={() => {}}
