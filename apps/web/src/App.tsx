@@ -1211,6 +1211,38 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   // edited is hidden from the timeline while its text sits in the composer. A paused message
   // is never restored into the composer on reload — the user taps Ret on the bubble to edit it.
   const timelineMsgs = msgs.filter((m) => !(isHeldMessage(m) && m.id === editId));
+  // WhatsApp-style slide-in for newly arrived bubbles: only messages appended
+  // after the ones already on screen slide in. History and the initial load
+  // never animate — the first non-empty render is the opening history, and
+  // older messages loaded above it sit before the last seen one.
+  const [slideIds, setSlideIds] = useState<ReadonlySet<string>>(new Set());
+  const seenMsgIds = useRef<Set<string>>(new Set());
+  const lastSeenMsgId = useRef<string | null>(null);
+  const slideInit = useRef(false);
+  const slideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useLayoutEffect(() => {
+    if (!slideInit.current) {
+      if (!timelineMsgs.length) return;
+      timelineMsgs.forEach((m) => seenMsgIds.current.add(m.id));
+      lastSeenMsgId.current = timelineMsgs[timelineMsgs.length - 1].id;
+      slideInit.current = true;
+      return;
+    }
+    const lastIdx = lastSeenMsgId.current ? timelineMsgs.findIndex((m) => m.id === lastSeenMsgId.current) : -1;
+    const fresh: string[] = [];
+    timelineMsgs.forEach((m, i) => {
+      if (!seenMsgIds.current.has(m.id)) {
+        seenMsgIds.current.add(m.id);
+        if (i > lastIdx) fresh.push(m.id);
+      }
+    });
+    if (timelineMsgs.length) lastSeenMsgId.current = timelineMsgs[timelineMsgs.length - 1].id;
+    if (!fresh.length) return;
+    setSlideIds((prev) => { const next = new Set(prev); fresh.forEach((id) => next.add(id)); return next; });
+    if (slideTimer.current) clearTimeout(slideTimer.current);
+    slideTimer.current = setTimeout(() => { setSlideIds(new Set()); slideTimer.current = null; }, 400);
+  }, [timelineMsgs]);
+  useEffect(() => () => { if (slideTimer.current) clearTimeout(slideTimer.current); }, []);
   const pendingSend = soonestPending(msgs, tickNow);
   const pendingLeft = pendingSend ? pendingSeconds(pendingSend.deliver_after, tickNow) : null;
   const releasing = useRef(new Set<string>());
@@ -1514,7 +1546,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
         {groupMessagesByDay(timelineMsgs).map((g) => <section className="day-group" key={g.key}>
           <div className="day-sep" role="separator" aria-label={dayLabel(g.msgs[0].created_at, lang)}><span>{dayLabel(g.msgs[0].created_at, lang)}</span></div>
-          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !m.att_mime && !blocked ? beginEdit : undefined} onResume={m.mine && isHeldMessage(m) && !blocked ? resumeHeld : undefined} onDelete={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !blocked ? askCancelDelayed : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
+          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} slideIn={slideIds.has(m.id)} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !m.att_mime && !blocked ? beginEdit : undefined} onResume={m.mine && isHeldMessage(m) && !blocked ? resumeHeld : undefined} onDelete={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !blocked ? askCancelDelayed : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
         </section>)}
         {eventsBefore(events, timelineMsgs, timelineMsgs.length).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}
         <div ref={endRef} />

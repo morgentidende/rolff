@@ -147,6 +147,13 @@ function acceptSend(args: any) {
 // Optional: next send-* call returns this exact response body (e.g. a blocked result with an explanation).
 let nextSend: any = null, nextSendStatus = 200;
 export function setNextSend(data: any, status = 200) { nextSend = data; nextSendStatus = status; }
+let incomingSeq = 100;
+/** Append an incoming (theirs) message, as if the other person just sent it. The next load() picks it up. */
+export function receiveMessage(body: string) {
+    const id = `40000000-0000-4000-8000-${String(incomingSeq++).padStart(12, '0')}`;
+    messages = [...messages, { id, sender_id: other, sender_email: 'kontakt@example.invalid', body, created_at: new Date().toISOString(), mine: false }];
+    return id;
+}
 // Optional: a pending downgrade (plan stays text_attachments, switch to 'text' at period_end).
 let pendingPlan: string | null = null;
 export function setPendingPlan(p: string | null) { pendingPlan = p; }
