@@ -46,6 +46,17 @@ Deno.serve(async (req) => {
     if (held.error || !held.data?.[0]) return json({ status: "technical_error" }, 503);
     if (held.data[0].conversation_id !== conv) return json({ error: "bad_request" }, 400);
     body = heldBody = String(held.data[0].body);
+  } else if (editId0 !== null) {
+    // Editing a held message: the STORED text is the message being edited, not a "repeat" of the
+    // edit and not context for it. Without this, saving an edit that leaves the text unchanged
+    // (or only changes punctuation/case/spacing) is blocked as "you just sent the same message",
+    // because prepare_send's recent history includes the held message itself. Same exclusion as
+    // resume above; body stays the new edited text.
+    const held = await admin.rpc("get_resumable_message", { p_sender: uid, p_id: editId0 });
+    if (held.error && /no_longer_pending|not_found/.test(held.error.message)) return json({ error: "no_longer_pending" }, 409);
+    if (held.error || !held.data?.[0]) return json({ status: "technical_error" }, 503);
+    if (held.data[0].conversation_id !== conv) return json({ error: "bad_request" }, 400);
+    heldBody = String(held.data[0].body);
   }
   if (body.trim().length === 0) return json({ error: "length" }, 400);
 
