@@ -1238,8 +1238,26 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   // composer stays pinned at the bottom. Never use scrollIntoView here — it also
   // scrolls the page and pushed the composer off-screen after approval.
   const atBottom = useRef(true);
-  const toBottom = useCallback(() => { const l = listRef.current; if (l) { l.scrollTop = l.scrollHeight; atBottom.current = true; } }, []);
-  useLayoutEffect(() => { if (q === null) toBottom(); }, [msgs.length, toBottom]);
+  // New messages glide in instead of jumping the list: when Luna approves a send, the bubble
+  // appears at the bottom and the list used to snap there in one frame. First paint stays
+  // instant (no slide-in on open), and reduced-motion keeps the instant jump.
+  const toBottom = useCallback((smooth = false) => {
+    const l = listRef.current; if (!l) return;
+    if (smooth) {
+      try { if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) smooth = false; } catch { /* no matchMedia (tests): smooth */ }
+      if (smooth && typeof l.scrollTo !== "function") smooth = false; // jsdom has no Element.scrollTo
+    }
+    if (smooth) l.scrollTo({ top: l.scrollHeight, behavior: "smooth" });
+    else l.scrollTop = l.scrollHeight;
+    atBottom.current = true;
+  }, []);
+  const prevMsgLen = useRef(msgs.length);
+  useLayoutEffect(() => {
+    const grew = msgs.length > prevMsgLen.current;
+    prevMsgLen.current = msgs.length;
+    if (q !== null || !grew) return; // searching, or nothing new: never move the list
+    toBottom(fullMsgs.current && atBottom.current);
+  }, [msgs.length, q, toBottom]);
   useEffect(() => {
     const l = listRef.current; if (!l) return;
     const onScroll = () => { atBottom.current = l.scrollHeight - l.scrollTop - l.clientHeight < 24; };
