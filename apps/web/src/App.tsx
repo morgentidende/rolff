@@ -1227,11 +1227,13 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   }, [conv.id]);
   useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
   // A paused delayed message is shown as a paused bubble; only the message currently being
-  // edited is hidden from the timeline while its text sits in the composer — and only once its
-  // exit animation is done (exitingEditId), so Ret does not make the bubble vanish in one frame.
-  // A paused message is never restored into the composer on reload — the user taps Ret on the
-  // bubble to edit it.
-  const timelineMsgs = msgs.filter((m) => !(isHeldMessage(m) && m.id === editId && m.id !== exitingEditId));
+  // edited is hidden from the timeline while its text sits in the composer — except while it
+  // is gliding out (exitingEditId), so Ret does not make the bubble vanish in one frame.
+  // exitingEditId is only ever set when motion is on (startEditExit returns early in jsdom
+  // and with prefers-reduced-motion), so tests and reduced-motion users keep the instant
+  // removal. A paused message is never restored into the composer on reload — the user taps
+  // Ret on the bubble to edit it.
+  const timelineMsgs = msgs.filter((m) => !(isHeldMessage(m) && m.id === editId) || m.id === exitingEditId);
   // WhatsApp-style slide-in for newly arrived bubbles: only messages appended
   // after the ones already on screen slide in. History and the initial load
   // never animate — the first non-empty render is the opening history, and
