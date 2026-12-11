@@ -212,21 +212,18 @@ test('Resume when the message is already gone: clear toast, bubble is gone', asy
     await e.close();
 });
 
-test('Slet on the paused bubble: after confirm the held message is gone, not in the chat or the composer', async () => {
+test('Slet on the paused bubble: the held message is deleted straight away, with no confirmation', async () => {
     const e = await env(); const { w, d } = e;
     await open(w, d, [theirs, mine({ held: true, deliver_after: null })]);
     assert.equal(composer(d).value, '');
     assert.equal(mineBubbles(d).length, 1);
-    await click(bubbleBtn(d, 'Slet')); await delay(40);
-    const confirm = d.querySelector('.confirm-card');
-    assert.ok(confirm, 'delete confirmation');
-    const ok = [...confirm.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Slet');
-    assert.ok(ok);
-    await click(ok); await delay(80);
+    await click(bubbleBtn(d, 'Slet')); await delay(80);
+    assert.equal(d.querySelector('.confirm-card'), null, 'no confirm dialog for deleting a delayed message');
     assert.equal(cancel(w).length, 1);
     assert.equal(d.querySelector('.reply-composer'), null);
     assert.equal(composer(d).value, '');
     assert.equal(mineBubbles(d).length, 0);
+    assert.match(d.body.textContent, /Beskeden er slettet/);
     assert.doesNotMatch(d.querySelector('.msgs')?.textContent ?? '', /Godmorgen hej/);
     await e.close();
 });
