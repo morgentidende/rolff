@@ -59,6 +59,14 @@ label{display:block;margin:10px 0 4px;color:var(--muted);font-size:var(--type-la
 .msg.tailed::before{content:"";position:absolute;top:0;width:0;height:0;pointer-events:none;z-index:0;border-style:solid}
 .msg.mine.tailed::before{right:-7px;border-width:0 0 11px 8px;border-color:transparent transparent transparent var(--mine)}
 .msg.theirs.tailed::before{left:-7px;border-width:0 8px 11px 0;border-color:transparent var(--theirs) transparent transparent}
+/* New messages slide in from the side, WhatsApp-style: mine from the right, theirs from the left. */
+.msg.slide-in-mine{animation:msg-slide-in-mine .25s ease-out both}
+.msg.slide-in-theirs{animation:msg-slide-in-theirs .25s ease-out both}
+.msg.just-accepted.slide-in-mine{animation:msg-accept-glow .72s ease-out both,msg-slide-in-mine .25s ease-out both}
+.msg.just-accepted.slide-in-theirs{animation:msg-accept-glow .72s ease-out both,msg-slide-in-theirs .25s ease-out both}
+@keyframes msg-slide-in-mine{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+@keyframes msg-slide-in-theirs{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.msg.slide-in-mine,.msg.slide-in-theirs{animation:none}}
 [data-theme=dark] .msg.theirs{border-color:transparent}
 .msg.hit.tailed::before{filter:drop-shadow(0 0 1px var(--accent))}
 .meta{font-size:var(--type-meta-size);line-height:var(--type-meta-leading);color:var(--muted)}mark{background:var(--warn-b);color:#000;border-radius:3px}
