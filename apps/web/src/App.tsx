@@ -28,7 +28,7 @@ import { activeMute, muteMenuLabel, muteUntilText, type MuteDuration, type MuteR
 import { onDeepLink } from "./native/deepLinks";
 import { isNative } from "./native/platform";
 import { afterSettle } from "./viewportSettle";
-import { cardOverlayProps, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
+import { cardOverlayProps, motionConfig, reducedMotion, useBackdropDismiss, useModalLayer, useUnderChatHeader } from "./modalLayer";
 import { isContactPickInFlight } from "./native/contactPicker";
 import { playPage, preparePage, whenPageSettled, type PendingPage } from "./pageTransition";
 import { fetchCard, peekCard, prefetchCard, setCardCacheOwner } from "./cardCache";
@@ -886,6 +886,8 @@ const homeCache = new Map<string, { convs: ConvRow[]; mutes: MuteRow[]; blocks: 
 const chatCache = new Map<string, Msg[]>();
 const inviteCache = new Map<string, PendingInv[]>();
 const SLIDE_TAIL = 24;
+// Ret: how long the edited bubble fades/slides out of the timeline (matches the CSS animation in styles.css).
+const EDIT_EXIT_MS = 250;
 
 /** Seed the pending-invite bar from the conversation list (or a previous visit) so it is in place on the first slide frame. */
 function seedInvites(c: Conv): PendingInv[] {
@@ -1127,6 +1129,23 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   };
   const [editId, setEditId] = useState<string | null>(null);
   const editBusy = useRef(false);
+  // Ret glides: the edited bubble fades/slides out of the timeline while its text moves into the
+  // composer, instead of vanishing in the same frame as the keyboard opens. The bubble stays mounted
+  // for EDIT_EXIT_MS and only leaves the timeline once the exit animation is done. Off in jsdom
+  // (motionConfig) and with prefers-reduced-motion, so tests and reduced-motion users keep the
+  // instant removal.
+  const [exitingEditId, setExitingEditId] = useState<string | null>(null);
+  const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (exitTimer.current) clearTimeout(exitTimer.current); }, []);
+  // If edit mode ends while the bubble is still fading out (send/delete/resume), drop the exit
+  // state at once instead of flashing the bubble back in.
+  useEffect(() => { if (!editId) setExitingEditId(null); }, [editId]);
+  const startEditExit = (id: string) => {
+    if (!motionConfig.enabled || reducedMotion()) return;
+    if (exitTimer.current) clearTimeout(exitTimer.current);
+    setExitingEditId(id);
+    exitTimer.current = setTimeout(() => { setExitingEditId(null); exitTimer.current = null; }, EDIT_EXIT_MS);
+  };
   const resumeBusy = useRef(false);
   const [tickNow, setTickNow] = useState(() => Date.now());
   // Never auto-reload for a new app version mid-send or with an attachment picked (text drafts survive a reload).
@@ -1208,9 +1227,11 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   }, [conv.id]);
   useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
   // A paused delayed message is shown as a paused bubble; only the message currently being
-  // edited is hidden from the timeline while its text sits in the composer. A paused message
-  // is never restored into the composer on reload — the user taps Ret on the bubble to edit it.
-  const timelineMsgs = msgs.filter((m) => !(isHeldMessage(m) && m.id === editId));
+  // edited is hidden from the timeline while its text sits in the composer — and only once its
+  // exit animation is done (exitingEditId), so Ret does not make the bubble vanish in one frame.
+  // A paused message is never restored into the composer on reload — the user taps Ret on the
+  // bubble to edit it.
+  const timelineMsgs = msgs.filter((m) => !(isHeldMessage(m) && m.id === editId && m.id !== exitingEditId));
   // WhatsApp-style slide-in for newly arrived bubbles: only messages appended
   // after the ones already on screen slide in. History and the initial load
   // never animate — the first non-empty render is the opening history, and
@@ -1270,13 +1291,25 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   // composer stays pinned at the bottom. Never use scrollIntoView here — it also
   // scrolls the page and pushed the composer off-screen after approval.
   const atBottom = useRef(true);
+  // While a smooth scroll to the bottom is running (entering edit mode), the ResizeObserver must
+  // not snap scrollTop to the bottom on every list resize — that would cancel the smooth scroll.
+  const glideUntil = useRef(0);
   const toBottom = useCallback(() => { const l = listRef.current; if (l) { l.scrollTop = l.scrollHeight; atBottom.current = true; } }, []);
+  // Entering edit mode glides the list to the bottom instead of snapping there, so the message being
+  // edited stays in view while the keyboard opens. jsdom has no Element.scrollTo — fall back to the
+  // instant jump there (and with reduced motion).
+  const smoothToBottom = useCallback(() => {
+    const l = listRef.current; if (!l) return;
+    atBottom.current = true;
+    if (typeof l.scrollTo === "function") { glideUntil.current = Date.now() + 500; l.scrollTo({ top: l.scrollHeight, behavior: "smooth" }); }
+    else toBottom();
+  }, [toBottom]);
   useLayoutEffect(() => { if (q === null) toBottom(); }, [msgs.length, toBottom]);
   useEffect(() => {
     const l = listRef.current; if (!l) return;
     const onScroll = () => { atBottom.current = l.scrollHeight - l.scrollTop - l.clientHeight < 24; };
     // Notices, Luna, the reply bar or the keyboard can shrink the list; keep the newest message in view.
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (atBottom.current) l.scrollTop = l.scrollHeight; });
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(() => { if (atBottom.current && Date.now() >= glideUntil.current) l.scrollTop = l.scrollHeight; });
     l.addEventListener("scroll", onScroll, { passive: true }); ro?.observe(l);
     return () => { l.removeEventListener("scroll", onScroll); ro?.disconnect(); };
   }, []);
@@ -1291,12 +1324,16 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   }, []);
   // Every Besvar must bring the composer into view and focus it — even when
   // the same message is already selected, the keyboard is open, or focus was kept.
+  // editId is a dependency so the effect can tell Ret (edit mode: glide the list down) from
+  // Besvar (instant jump); the handled guard keeps an editId change alone from re-running the focus.
+  const handledReplyFocus = useRef(0);
   useLayoutEffect(() => {
-    if (!replyFocus) return;
+    if (!replyFocus || handledReplyFocus.current === replyFocus) return;
     let cancelled = false;
     const bring = () => {
       if (cancelled) return;
-      toBottom();
+      handledReplyFocus.current = replyFocus;
+      if (editId && motionConfig.enabled && !reducedMotion()) smoothToBottom(); else toBottom();
       composerRootRef.current?.scrollIntoView({ block: "nearest" });
       const input = composerRef.current;
       if (!input) return;
@@ -1306,7 +1343,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     };
     const id = requestAnimationFrame(() => requestAnimationFrame(bring));
     return () => { cancelled = true; cancelAnimationFrame(id); };
-  }, [replyFocus, toBottom]);
+  }, [replyFocus, editId, toBottom, smoothToBottom]);
   useEffect(() => { if (!editId) localStorage.setItem(draftKey, text); }, [text, draftKey, editId]);
   useEffect(() => { if (reply) localStorage.setItem(replyKey, reply.id); else localStorage.removeItem(replyKey); }, [reply?.id, replyKey]);
   const searchRef = useRef<HTMLInputElement>(null); const searchBtnRef = useRef<HTMLButtonElement>(null);
@@ -1419,6 +1456,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
       setMsgs((cur) => cur.map((x) => x.id === selected.id ? { ...x, held: true, deliver_after: null } : x));
       setReply(null);
       setEditId(selected.id);
+      startEditExit(selected.id);
       setText(selected.body);
       // The edited text is not a draft: it must not come back into the composer on reload.
       localStorage.removeItem(draftKey);
@@ -1451,7 +1489,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
       load();
       return false;
     }
-    if (msg && editId !== id) { setReply(null); setEditId(id); setText(msg.body); }
+    if (msg && editId !== id) { setReply(null); setEditId(id); startEditExit(id); setText(msg.body); }
     showSendFailure(r, msg?.body ?? "");
     load();
     return false;
@@ -1546,7 +1584,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
         {groupMessagesByDay(timelineMsgs).map((g) => <section className="day-group" key={g.key}>
           <div className="day-sep" role="separator" aria-label={dayLabel(g.msgs[0].created_at, lang)}><span>{dayLabel(g.msgs[0].created_at, lang)}</span></div>
-          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} slideIn={slideIds.has(m.id)} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !m.att_mime && !blocked ? beginEdit : undefined} onResume={m.mine && isHeldMessage(m) && !blocked ? resumeHeld : undefined} onDelete={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !blocked ? askCancelDelayed : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
+          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} slideIn={slideIds.has(m.id)} editingOut={m.id === exitingEditId} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !m.att_mime && !blocked ? beginEdit : undefined} onResume={m.mine && isHeldMessage(m) && !blocked ? resumeHeld : undefined} onDelete={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !blocked ? askCancelDelayed : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
         </section>)}
         {eventsBefore(events, timelineMsgs, timelineMsgs.length).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}
         <div ref={endRef} />
@@ -1563,7 +1601,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
           <div className="conv-blocked-actions"><button type="button" onClick={() => { void askBlock(false); }}>{da ? "Afblokér" : "Unblock"}</button></div>
         </div>
       ) : !left && conv.role !== "reader" ? (
-        <div className="card composer" ref={composerRootRef}><fieldset className="composer-fields" disabled={sending}>
+        <div className={`card composer${editId ? " is-editing" : ""}`} ref={composerRootRef}><fieldset className="composer-fields" disabled={sending}>
           <ComposerInput lang={lang} text={text} onText={onComposerText} textareaRef={composerRef} plan={plan} cap={cap} busy={sending} file={file} onFile={setFile} openPlans={openPlans} retry={!!retryKey} canSend={!!file || !!text.trim()} onSend={() => { if (file) attachmentSend.current?.(); else send(); }} countdownUntil={!file && !text.trim() && !editId && pendingSend ? pendingSend.deliver_after : null} onSendNow={() => { if (pendingSend) void releaseNow(pendingSend.id); }} leading={reply ? <ReplyComposer who={replyWho(reply)} body={reply.body} unavailable={reply.body == null} lang={lang} onCancel={() => { setReply(null); composerRef.current?.focus(); }} /> : null} statusSlot={<LunaIndicator checking={sending} accepted={status?.kind === "accepted"} label={t.sending} pendingText={sending ? (file ? (text.trim() || file.name) : text) : undefined} />} recipientBlocks={recipientBlocks} />
           <AttachBar lang={lang} conv={conv.id} plan={plan} openPlans={openPlans} caption={text} file={file} setFile={setFile} sendRef={attachmentSend} cap={cap} replyTo={reply?.id ?? null} onBusy={setAttachmentBusy} limitMsg={limitMsg} sent={(messageId) => { setText(""); setReply(null); localStorage.removeItem(draftKey); localStorage.removeItem(replyKey); setStatus({ kind: "accepted" }); setAcceptedSeq((x) => x + 1); armFlash(messageId); load(); loadLim(); }} />
           {(() => { const wait = lim?.next_at ? Math.ceil((new Date(lim.next_at).getTime() - Date.now()) / 1000) : 0; return wait > 0 ? <p className="meta" role="status">{da ? `Du kan sende igen ${waitText(wait, true)}.` : `You can send again ${waitText(wait, false)}.`}</p> : null; })()}
