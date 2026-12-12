@@ -1293,10 +1293,23 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   // composer stays pinned at the bottom. Never use scrollIntoView here — it also
   // scrolls the page and pushed the composer off-screen after approval.
   const atBottom = useRef(true);
-  // While a smooth scroll to the bottom is running (entering edit mode), the ResizeObserver must
-  // not snap scrollTop to the bottom on every list resize — that would cancel the smooth scroll.
+  // While a smooth scroll to the bottom is running (entering edit mode, or a new message
+  // gliding in), the ResizeObserver must not snap scrollTop to the bottom on every list
+  // resize — that would cancel the smooth scroll.
   const glideUntil = useRef(0);
-  const toBottom = useCallback(() => { const l = listRef.current; if (l) { l.scrollTop = l.scrollHeight; atBottom.current = true; } }, []);
+  // New messages glide in instead of jumping the list: when Luna approves a send, the bubble
+  // appears at the bottom and the list used to snap there in one frame. First paint stays
+  // instant (no slide-in on open), and reduced-motion keeps the instant jump.
+  const toBottom = useCallback((smooth = false) => {
+    const l = listRef.current; if (!l) return;
+    if (smooth) {
+      try { if (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches) smooth = false; } catch { /* no matchMedia (tests): smooth */ }
+      if (smooth && typeof l.scrollTo !== "function") smooth = false; // jsdom has no Element.scrollTo
+    }
+    if (smooth) { glideUntil.current = Date.now() + 500; l.scrollTo({ top: l.scrollHeight, behavior: "smooth" }); }
+    else l.scrollTop = l.scrollHeight;
+    atBottom.current = true;
+  }, []);
   // Entering edit mode glides the list to the bottom instead of snapping there, so the message being
   // edited stays in view while the keyboard opens. jsdom has no Element.scrollTo — fall back to the
   // instant jump there (and with reduced motion).
@@ -1306,7 +1319,13 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     if (typeof l.scrollTo === "function") { glideUntil.current = Date.now() + 500; l.scrollTo({ top: l.scrollHeight, behavior: "smooth" }); }
     else toBottom();
   }, [toBottom]);
-  useLayoutEffect(() => { if (q === null) toBottom(); }, [msgs.length, toBottom]);
+  const prevMsgLen = useRef(msgs.length);
+  useLayoutEffect(() => {
+    const grew = msgs.length > prevMsgLen.current;
+    prevMsgLen.current = msgs.length;
+    if (q !== null || !grew) return; // searching, or nothing new: never move the list
+    toBottom(fullMsgs.current && atBottom.current);
+  }, [msgs.length, q, toBottom]);
   useEffect(() => {
     const l = listRef.current; if (!l) return;
     const onScroll = () => { atBottom.current = l.scrollHeight - l.scrollTop - l.clientHeight < 24; };
@@ -1496,7 +1515,8 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     load();
     return false;
   };
-  // Delete a paused delayed message (no confirm here — the caller decides).
+  // Delete a paused delayed message straight away, with no confirmation: it has not been
+  // delivered yet, so there is nothing to undo — Slet just deletes it.
   const cancelHeldMessage = async (id: string) => {
     const { error } = await supabase.rpc("cancel_delayed_message", { p_id: id });
     if (error) { showToast(da ? "Beskeden kunne ikke slettes. Den er måske allerede sendt." : "The message could not be deleted. It may already have been sent.", { at: "top", ms: 3000 }); load(); return; }
@@ -1504,17 +1524,6 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     setMsgs((cur) => cur.filter((x) => x.id !== id));
     showToast(da ? "Beskeden er slettet" : "Message deleted", { tone: "success", at: "top", ms: 2500 });
     load();
-  };
-  const askCancelDelayed = async (selected: Message) => {
-    const ok = await confirmDialog({
-      title: da ? "Slet den forsinkede besked?" : "Delete the delayed message?",
-      body: da ? "Beskeden er ikke leveret endnu og bliver slettet." : "The message has not been delivered yet and will be deleted.",
-      confirm: da ? "Slet" : "Delete",
-      cancel: da ? "Annuller" : "Cancel",
-      danger: true,
-    });
-    if (!ok) return;
-    await cancelHeldMessage(selected.id);
   };
   const beginReply = (selected: Message) => {
     if (sending) return;
@@ -1586,7 +1595,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
         {groupMessagesByDay(timelineMsgs).map((g) => <section className="day-group" key={g.key}>
           <div className="day-sep" role="separator" aria-label={dayLabel(g.msgs[0].created_at, lang)}><span>{dayLabel(g.msgs[0].created_at, lang)}</span></div>
-          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} slideIn={slideIds.has(m.id)} editingOut={m.id === exitingEditId} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !m.att_mime && !blocked ? beginEdit : undefined} onResume={m.mine && isHeldMessage(m) && !blocked ? resumeHeld : undefined} onDelete={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !blocked ? askCancelDelayed : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
+          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} slideIn={slideIds.has(m.id)} editingOut={m.id === exitingEditId} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !m.att_mime && !blocked ? beginEdit : undefined} onResume={m.mine && isHeldMessage(m) && !blocked ? resumeHeld : undefined} onDelete={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !blocked ? (mm) => void cancelHeldMessage(mm.id) : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
         </section>)}
         {eventsBefore(events, timelineMsgs, timelineMsgs.length).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}
         <div ref={endRef} />
