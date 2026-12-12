@@ -63,6 +63,29 @@ test('Ret with motion on: bubble fades/slides out, then leaves the timeline', as
     } finally { await e.close(); }
 });
 
+test('Ret: composer is focused without scrolling the page (no reveal-scroll above the keyboard)', async () => {
+    const e = await env(); const { w, d } = e;
+    try {
+        await open(w, d, [theirs, mine()]);
+        const focusOpts = []; const scrolls = [];
+        const origFocus = w.HTMLTextAreaElement.prototype.focus;
+        w.HTMLTextAreaElement.prototype.focus = function (opts) { focusOpts.push(opts); return origFocus.call(this, opts); };
+        w.HTMLElement.prototype.scrollIntoView = function (opts) { scrolls.push(opts); };
+        await click(button(d, 'Ret')); await delay(120);
+        assert.equal(d.activeElement, composer(d), 'composer has focus after Ret');
+        assert.ok(focusOpts.length >= 1, 'composer was focused');
+        assert.ok(focusOpts.every((o) => o && o.preventScroll === true), `every focus prevents scroll, got ${JSON.stringify(focusOpts)}`);
+        assert.deepEqual(scrolls, [], 'nothing scrolls the page into view on Ret');
+    } finally { await e.close(); }
+});
+
+test('Source: keyboard reveal-scroll is undone, pinch-zoom pan is left alone', () => {
+    const src = fs.readFileSync(path.join(__dirname, '../../src/App.tsx'), 'utf8');
+    assert.match(src, /if \(kbd && window\.scrollY && !\(v && v\.scale > 1\.01\)\) window\.scrollTo\(0, 0\)/);
+    assert.match(src, /v\?\.addEventListener\("scroll", onChange\)/);
+    assert.doesNotMatch(src, /!v\?\.offsetTop/);
+});
+
 test('CSS: column glides with the keyboard, edit exit + composer settle are 250 ms ease-out, all off with reduced motion', () => {
     const css = fs.readFileSync(path.join(__dirname, '../../src/styles.css'), 'utf8');
     assert.match(css, /\.wrap\.chat-wrap\{[^}]*transition:height \.25s ease-out/);
