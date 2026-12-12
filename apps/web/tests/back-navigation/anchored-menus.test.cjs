@@ -308,10 +308,13 @@ test('message menu CSS blocks native text selection and callout', async () => {
 });
 
 
-// Besvar must scroll/focus the composer every time, including a repeat on the
+// Besvar must focus the composer every time, including a repeat on the
 // same message, a second Besvar while a reply is already active, and after cancel.
+// It must NOT scrollIntoView: the composer is pinned at the bottom of the fixed
+// chat column, and scrolling the page to it left the chat shifted up with empty
+// space above the keyboard on Android (2026-12-12).
 for (const strict of [false, true])
-    test(`Besvar scrolls to composer and focuses every time (StrictMode=${strict})`, { timeout: 10000 }, async () => {
+    test(`Besvar focuses composer without scrolling the page, every time (StrictMode=${strict})`, { timeout: 10000 }, async () => {
         const fixture = await env(strict);
         const { w, d } = fixture;
         try {
@@ -341,8 +344,9 @@ for (const strict of [false, true])
                 assert.match(d.querySelector('.reply-composer-who').textContent, /Svarer dig selv/);
                 assert.ok(d.querySelector('.composer-entry.has-reply'));
                 assert.equal(d.activeElement, d.querySelector('textarea'), 'composer focused');
-                assert.ok(scrolls.length > beforeScroll, 'scrollIntoView ran');
+                assert.equal(scrolls.length, beforeScroll, 'scrollIntoView must not run');
                 assert.ok(focusCalls.length > beforeFocus, 'focus ran');
+                assert.equal(focusCalls[focusCalls.length - 1].preventScroll, true, 'focus uses preventScroll');
             }
 
             // First Besvar.
