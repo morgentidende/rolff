@@ -1071,7 +1071,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   useEffect(() => { if (fullMsgs.current) chatCache.set(conv.id, msgs); }, [conv.id, msgs]);
   type ReplyTarget = { id: string; body: string | null; mine: boolean; sender_id: string | null; sender_name: string | null; sender_email?: string | null };
   const [reply, setReply] = useState<ReplyTarget | null>(() => { const id = localStorage.getItem(replyKey); return id && /^[0-9a-f-]{36}$/i.test(id) ? { id, body: null, mine: false, sender_id: null, sender_name: null } : null; });
-  const composerRef = useRef<HTMLTextAreaElement>(null); const composerRootRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [replyFocus, setReplyFocus] = useState(0);
   const [invs, setInvs] = useState<Pending[]>(() => seedInvites(conv));
   const [text, setText] = useState(localStorage.getItem(draftKey) ?? "");
@@ -1338,13 +1338,22 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   useEffect(() => {
     const v = window.visualViewport, root = document.documentElement;
     let full = window.innerHeight, width = window.innerWidth;
-    const fit = () => { if (window.innerWidth !== width) { width = window.innerWidth; full = window.innerHeight; } full = Math.max(full, window.innerHeight); const h = Math.round(v ? v.height : window.innerHeight); root.style.setProperty("--app-h", `${h}px`); if (h < full * 0.75) root.dataset.kbd = ""; else delete root.dataset.kbd; if (window.scrollY && !v?.offsetTop) window.scrollTo(0, 0); };
+    const fit = () => { if (window.innerWidth !== width) { width = window.innerWidth; full = window.innerHeight; } full = Math.max(full, window.innerHeight); const h = Math.round(v ? v.height : window.innerHeight); root.style.setProperty("--app-h", `${h}px`); const kbd = h < full * 0.75; if (kbd) root.dataset.kbd = ""; else delete root.dataset.kbd; if (kbd && window.scrollY && !(v && v.scale > 1.01)) window.scrollTo(0, 0); };
+    // The height transition lags the keyboard, so for a moment the composer sits below the visible
+    // viewport and Chrome scrolls the page up to reveal the focused field; when the glide ends the
+    // column then floats far above the keyboard with empty page below it. The chat page itself must
+    // never scroll, so undo that reveal-scroll whenever it happens (resize or visual-viewport
+    // scroll), except while pinch-zoomed, where panning is the user's own.
     const onChange = afterSettle(fit); // not on the transient sizes of an app switch (viewportSettle.ts)
-    fit(); v?.addEventListener("resize", onChange); window.addEventListener("resize", onChange);
-    return () => { onChange.cancel(); v?.removeEventListener("resize", onChange); window.removeEventListener("resize", onChange); root.style.removeProperty("--app-h"); delete root.dataset.kbd; };
+    fit(); v?.addEventListener("resize", onChange); v?.addEventListener("scroll", onChange); window.addEventListener("resize", onChange);
+    return () => { onChange.cancel(); v?.removeEventListener("resize", onChange); v?.removeEventListener("scroll", onChange); window.removeEventListener("resize", onChange); root.style.removeProperty("--app-h"); delete root.dataset.kbd; };
   }, []);
-  // Every Besvar must bring the composer into view and focus it — even when
-  // the same message is already selected, the keyboard is open, or focus was kept.
+  // Every Besvar/Ret must focus the composer — even when the same message is already
+  // selected, the keyboard is open, or focus was kept. The composer is pinned at the bottom
+  // of the fixed-height column, so it is always in view once the column fits above the
+  // keyboard; never scrollIntoView or focus-scroll here — while the column height glides,
+  // the composer is briefly below the visible viewport, and the browser's reveal-scroll
+  // then leaves the whole chat shifted up with empty page between composer and keyboard.
   // editId is a dependency so the effect can tell Ret (edit mode: glide the list down) from
   // Besvar (instant jump); the handled guard keeps an editId change alone from re-running the focus.
   const handledReplyFocus = useRef(0);
@@ -1355,12 +1364,10 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
       if (cancelled) return;
       handledReplyFocus.current = replyFocus;
       if (editId && motionConfig.enabled && !reducedMotion()) smoothToBottom(); else toBottom();
-      composerRootRef.current?.scrollIntoView({ block: "nearest" });
       const input = composerRef.current;
       if (!input) return;
       if (document.activeElement === input) input.blur();
-      input.focus({ preventScroll: false });
-      input.scrollIntoView({ block: "nearest" });
+      input.focus({ preventScroll: true });
     };
     const id = requestAnimationFrame(() => requestAnimationFrame(bring));
     return () => { cancelled = true; cancelAnimationFrame(id); };
@@ -1612,7 +1619,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
           <div className="conv-blocked-actions"><button type="button" onClick={() => { void askBlock(false); }}>{da ? "Afblokér" : "Unblock"}</button></div>
         </div>
       ) : !left && conv.role !== "reader" ? (
-        <div className={`card composer${editId ? " is-editing" : ""}`} ref={composerRootRef}><fieldset className="composer-fields" disabled={sending}>
+        <div className={`card composer${editId ? " is-editing" : ""}`}><fieldset className="composer-fields" disabled={sending}>
           <ComposerInput lang={lang} text={text} onText={onComposerText} textareaRef={composerRef} plan={plan} cap={cap} busy={sending} file={file} onFile={setFile} openPlans={openPlans} retry={!!retryKey} canSend={!!file || !!text.trim()} onSend={() => { if (file) attachmentSend.current?.(); else send(); }} countdownUntil={!file && !text.trim() && !editId && pendingSend ? pendingSend.deliver_after : null} onSendNow={() => { if (pendingSend) void releaseNow(pendingSend.id); }} leading={reply ? <ReplyComposer who={replyWho(reply)} body={reply.body} unavailable={reply.body == null} lang={lang} onCancel={() => { setReply(null); composerRef.current?.focus(); }} /> : null} statusSlot={<LunaIndicator checking={sending} accepted={status?.kind === "accepted"} label={t.sending} pendingText={sending ? (file ? (text.trim() || file.name) : text) : undefined} />} recipientBlocks={recipientBlocks} />
           <AttachBar lang={lang} conv={conv.id} plan={plan} openPlans={openPlans} caption={text} file={file} setFile={setFile} sendRef={attachmentSend} cap={cap} replyTo={reply?.id ?? null} onBusy={setAttachmentBusy} limitMsg={limitMsg} sent={(messageId) => { setText(""); setReply(null); localStorage.removeItem(draftKey); localStorage.removeItem(replyKey); setStatus({ kind: "accepted" }); setAcceptedSeq((x) => x + 1); armFlash(messageId); load(); loadLim(); }} />
           {(() => { const wait = lim?.next_at ? Math.ceil((new Date(lim.next_at).getTime() - Date.now()) / 1000) : 0; return wait > 0 ? <p className="meta" role="status">{da ? `Du kan sende igen ${waitText(wait, true)}.` : `You can send again ${waitText(wait, false)}.`}</p> : null; })()}
