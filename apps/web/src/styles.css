@@ -67,6 +67,10 @@ label{display:block;margin:10px 0 4px;color:var(--muted);font-size:var(--type-la
 @keyframes msg-slide-in-mine{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
 @keyframes msg-slide-in-theirs{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:translateX(0)}}
 @media (prefers-reduced-motion:reduce){.msg.slide-in-mine,.msg.slide-in-theirs{animation:none}}
+/* Ret: the edited bubble fades/slides out of the timeline while its text moves into the composer. */
+.msg.editing-out{animation:msg-edit-out .25s ease-out both;pointer-events:none}
+@keyframes msg-edit-out{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(14px)}}
+@media (prefers-reduced-motion:reduce){.msg.editing-out{animation:none}}
 [data-theme=dark] .msg.theirs{border-color:transparent}
 .msg.hit.tailed::before{filter:drop-shadow(0 0 1px var(--accent))}
 .meta{font-size:var(--type-meta-size);line-height:var(--type-meta-leading);color:var(--muted)}mark{background:var(--warn-b);color:#000;border-radius:3px}
@@ -276,6 +280,10 @@ button.danger{background:var(--danger-fill);color:#fff;border-color:var(--danger
 /* Checking keeps the same slim height as the idle composer (robot + one line of the pending text). */
 .composer-entry.is-checking{padding:.5px 2.5px;min-height:48px}
 .composer-entry.has-luna .luna-in-composer{border-bottom:0}
+/* Ret: the composer settles into edit mode instead of swapping its content in one frame. */
+.card.composer.is-editing .composer-entry{animation:composer-edit-in .25s ease-out both}
+@keyframes composer-edit-in{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.card.composer.is-editing .composer-entry{animation:none}}
 .composer-entry-row{display:flex;align-items:flex-end;min-width:0;width:100%}.composer-entry-row[hidden]{display:none!important}
 .composer-input-row .message-input,.composer-entry .message-input{font:inherit;flex:1;min-width:0;width:0;min-height:44px;max-height:180px;padding:10px 6px;line-height:24px;margin:0;border:0;border-radius:20px;background:transparent;outline:none;box-shadow:none;resize:none;overflow-wrap:anywhere;white-space:pre-wrap;box-sizing:border-box}
 .composer-input-row .message-input::placeholder,.composer-entry .message-input::placeholder{color:var(--muted);opacity:1}
@@ -303,13 +311,16 @@ button.danger{background:var(--danger-fill);color:#fff;border-color:var(--danger
 .receive-fields{border:0;padding:0;margin:0;min-width:0}.timezone-choices{border:1px solid var(--border);border-radius:14px;padding:8px 12px;margin:8px 0;min-width:0}.timezone-choices legend{font-size:var(--type-label-size);font-weight:var(--type-label-weight);line-height:var(--type-label-leading);color:var(--muted)}.timezone-choices .notice p{margin:0 0 8px}.timezone-detected{margin:0 0 8px 0;padding-left:2px}
 
 
-/* Chat = fixed-height column (WhatsApp-like): only .msgs scrolls, composer stays pinned at the bottom. */
-.wrap.chat-wrap{height:100vh;height:100dvh;height:var(--app-h,100dvh);min-height:0;overflow:hidden;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+/* Chat = fixed-height column (WhatsApp-like): only .msgs scrolls, composer stays pinned at the bottom. The height
+   glides instead of snapping when the keyboard opens/closes: --app-h tracks the visual viewport, and the
+   transition turns each new height into a short glide that follows the keyboard. */
+.wrap.chat-wrap{height:100vh;height:100dvh;height:var(--app-h,100dvh);min-height:0;overflow:hidden;padding-bottom:calc(8px + env(safe-area-inset-bottom));transition:height .25s ease-out}
 .chat-wrap > *{flex-shrink:0}
 /* The test-version note stays visible in the pinned chat, so keep it to one slim line; hide it while the keyboard is open. */
-.chat-wrap > .notice[role=note]:first-child{font-size:12px;line-height:1.35;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-/* Keyboard open: hide the test banner to save room — but not while searching, so the header and invite card do not jump. */
-:root[data-kbd] .chat-wrap:not(:has(.searchbar)) > .notice[role=note]:first-child{display:none}
+.chat-wrap > .notice[role=note]:first-child{font-size:12px;line-height:1.35;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-height:32px;transition:max-height .25s ease-out,opacity .2s ease-out,padding-top .25s ease-out,padding-bottom .25s ease-out}
+/* Keyboard open: collapse the test banner to save room instead of hiding it in one frame — but not while searching, so the header and invite card do not jump. */
+:root[data-kbd] .chat-wrap:not(:has(.searchbar)) > .notice[role=note]:first-child{max-height:0;opacity:0;padding-top:0;padding-bottom:0;visibility:hidden}
+@media (prefers-reduced-motion:reduce){.wrap.chat-wrap{transition:none}.chat-wrap > .notice[role=note]:first-child{transition:none}}
 .chat-wrap > .msgs{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 /* One shared toast pill ("Kopieret", saved settings, errors): floats above the composer, never affects layout. Colours and type come from --toast-* tokens. */
 .toast-region{position:fixed;left:0;right:0;z-index:1100;display:flex;justify-content:center;pointer-events:none;padding:0 16px}
