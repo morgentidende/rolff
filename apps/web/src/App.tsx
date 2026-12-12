@@ -13,7 +13,7 @@ import { blockedAttachmentNotice, type RecipientAttachmentBlocks } from "./attac
 import { effectiveCharLimit, textRetryKey } from "./composerLimits";
 import { MessageBubble, ReplyComposer, type Message } from "./MessageBubble";
 import { MessageReportForm, messageReportTitle, type MessageReportDraft } from "./MessageReport";
-import { DELAYED_SEND_SECONDS, isHeldMessage, isPendingSend, pendingSeconds, soonestPending } from "./delayedSend";
+import { isHeldMessage, isPendingSend, pendingSeconds, soonestPending } from "./delayedSend";
 import { invActions, invBarTitle, invMissing, invProgress, invText, type PendingInv } from "./inviteText";
 import { useInviteContactPick } from "./InviteContactPick";
 import { clearInviteEmailDrafts, getInviteEmailDraft, setInviteEmailDraft, shouldIgnoreInviteSubmit } from "./native/contactPicker";
@@ -1137,7 +1137,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   const [exitingEditId, setExitingEditId] = useState<string | null>(null);
   const exitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (exitTimer.current) clearTimeout(exitTimer.current); }, []);
-  // If edit mode ends while the bubble is still fading out (send/delete/resume), drop the exit
+  // If edit mode ends while the bubble is still fading out (send/delete), drop the exit
   // state at once instead of flashing the bubble back in.
   useEffect(() => { if (!editId) setExitingEditId(null); }, [editId]);
   const startEditExit = (id: string) => {
@@ -1146,7 +1146,6 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     setExitingEditId(id);
     exitTimer.current = setTimeout(() => { setExitingEditId(null); exitTimer.current = null; }, EDIT_EXIT_MS);
   };
-  const resumeBusy = useRef(false);
   const [tickNow, setTickNow] = useState(() => Date.now());
   // Never auto-reload for a new app version mid-send or with an attachment picked (text drafts survive a reload).
   useEffect(() => { const k = `composer:${conv.id}`; setReloadBlocked(k, sending || !!file || !!editId); return () => setReloadBlocked(k, false); }, [sending, file, editId, conv.id]);
@@ -1395,7 +1394,8 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     if (r.status === 200 && r.data?.status === "accepted") { setText(""); setReply(null); setEditId(null); localStorage.removeItem(draftKey); localStorage.removeItem(replyKey); localStorage.removeItem(keyStore); setStatus({ kind: "accepted" }); setAcceptedSeq((x) => x + 1); armFlash(r.data?.message_id); load(); }
     else showSendFailure(r, text);
   };
-  // In edit mode there are no Genoptag/Slet buttons anywhere: Send IS the resume. The only
+  // In edit mode there is no Slet button anywhere: Send is how a paused message is sent
+  // (re-moderation plus a fresh delay). The only
   // way to delete while editing is to empty the field — that discards the paused message
   // with no confirm dialog.
   const onComposerText = (v: string) => {
@@ -1408,7 +1408,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     }
     setText(v);
   };
-  // Same replies for every send-message outcome that is not "accepted" (send, edit-save and resume).
+  // Same replies for every send-message outcome that is not "accepted" (send and edit-save).
   const showSendFailure = (r: { status: number; data: any }, shown: string) => {
     if (r.status === 200 && r.data?.status === "clarification_required") setStatus({ kind: "clarification" });
     else if (r.status === 200 && r.data?.status === "blocked") setStatus({ kind: "blocked", spans: r.data.spans ?? [], blockedText: shown, suggestion: typeof r.data.suggestion === "string" ? r.data.suggestion : "", reason: r.data.reason_code, explanation: cleanExplanation(r.data.explanation), house: cleanHouse(r.data.house) });
@@ -1493,35 +1493,6 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
       load();
     } finally { editBusy.current = false; }
   };
-  // "Genoptag" on a paused bubble. Never a plain "un-pause": the stored text goes through
-  // the full moderation pipeline again (house rules, blocked words/topics, model) against the CURRENT recipient
-  // lists, in send-message. Only if it still passes does a fresh full delay start. Otherwise it stays paused, the
-  // normal block reply is shown and the editor opens on the text so it can be changed or deleted (fail strict).
-  const resumeHeld = async (selected: Message | string) => {
-    const id = typeof selected === "string" ? selected : selected.id;
-    const msg = msgs.find((x) => x.id === id);
-    if (resumeBusy.current) return false;
-    resumeBusy.current = true; setBusy(true); setStatus(null);
-    let r: { status: number; data: any }; try { r = await callFn("send-message", { conversation_id: conv.id, body: msg?.body ?? "", idempotency_key: crypto.randomUUID(), lang, resume_message_id: id }); } catch { r = { status: 0, data: null }; }
-    resumeBusy.current = false; setBusy(false);
-    if (r.status === 200 && r.data?.status === "accepted") {
-      if (editId === id) { setEditId(null); setText(""); }
-      setMsgs((cur) => cur.map((x) => x.id === id ? { ...x, held: false, deliver_after: new Date(Date.now() + DELAYED_SEND_SECONDS * 1000).toISOString() } : x));
-      load();
-      return true;
-    }
-    if (r.data?.error === "no_longer_pending") {
-      setEditId(null); setText("");
-      setMsgs((cur) => cur.filter((x) => x.id !== id));
-      showToast(da ? "Beskeden findes ikke længere som ventende." : "The message is no longer waiting to be sent.", { at: "top", ms: 3000 });
-      load();
-      return false;
-    }
-    if (msg && editId !== id) { setReply(null); setEditId(id); startEditExit(id); setText(msg.body); }
-    showSendFailure(r, msg?.body ?? "");
-    load();
-    return false;
-  };
   // Delete a paused delayed message straight away, with no confirmation: it has not been
   // delivered yet, so there is nothing to undo — Slet just deletes it.
   const cancelHeldMessage = async (id: string) => {
@@ -1602,7 +1573,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
         {msgs.length === 0 && <p className="meta">{t.empty}</p>}
         {groupMessagesByDay(timelineMsgs).map((g) => <section className="day-group" key={g.key}>
           <div className="day-sep" role="separator" aria-label={dayLabel(g.msgs[0].created_at, lang)}><span>{dayLabel(g.msgs[0].created_at, lang)}</span></div>
-          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} slideIn={slideIds.has(m.id)} editingOut={m.id === exitingEditId} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !m.att_mime && !blocked ? beginEdit : undefined} onResume={m.mine && isHeldMessage(m) && !blocked ? resumeHeld : undefined} onDelete={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !blocked ? (mm) => void cancelHeldMessage(mm.id) : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
+          {g.msgs.map((m, j) => { const i = g.start + j; const newDay = j === 0; return <Fragment key={m.id}>{eventsBefore(events, timelineMsgs, i).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}<MessageBubble m={m} lang={lang} index={i} hit={i === curIdx} tailed={newDay || !sameSender(timelineMsgs[i - 1], m)} flash={m.mine && m.id === flashId} slideIn={slideIds.has(m.id)} editingOut={m.id === exitingEditId} canReply={!left && conv.role !== "reader" && !sending && !blocked} canReact={!left && conv.role !== "reader" && !isPendingSend(m.deliver_after, tickNow) && !blocked} onReply={beginReply} onThumb={toggleThumb} pendingSec={pendingSeconds(m.deliver_after, tickNow)} onEdit={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !m.att_mime && !blocked ? beginEdit : undefined} onDelete={m.mine && (isPendingSend(m.deliver_after, tickNow) || isHeldMessage(m)) && !blocked ? (mm) => void cancelHeldMessage(mm.id) : undefined} onBlock={!m.mine ? () => { setSheet("words"); } : undefined} onReport={!m.mine ? (msg) => openFilterReport({ kind: "received", conversationId: conv.id, messageId: msg.id, messageText: (msg.body || "").trim() || (msg.att_name ? `[${msg.att_name}]` : "–"), who: replyWho(msg), sentAt: msg.created_at }) : undefined}>{q ? markAll(m.body, q, i === curIdx) : m.body}{m.att_mime && <AttachmentView lang={lang} m={m} />}</MessageBubble></Fragment>; })}
         </section>)}
         {eventsBefore(events, timelineMsgs, timelineMsgs.length).map((e) => <EventNotice key={e.id} e={e} lang={lang} />)}
         <div ref={endRef} />
