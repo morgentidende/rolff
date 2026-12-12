@@ -10,7 +10,6 @@ const icons = {
   copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6" /><path d="M12 7.5v.01" /></>,
   edit: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>,
-  resume: <path d="M7 4.5v15l12-7.5Z" />,
   trash: <><path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="M6 6l1 14h10l1-14" /></>,
   block: <><circle cx="12" cy="12" r="9" /><path d="M7.2 7.2l9.6 9.6" /></>,
   report: <><path d="M4 21V4" /><path d="M4 4h12l-2 4 2 4H4" /></>,
@@ -41,8 +40,8 @@ export function ReplyComposer({ who, body, unavailable = false, lang, onCancel }
   );
 }
 const clearSelection = () => { try { window.getSelection()?.removeAllRanges(); } catch { /* ignore */ } };
-export function MessageBubble({ m, lang, children, onReply, canReply = true, onThumb, canReact = true, hit = false, index, tailed = false, flash = false, slideIn = false, editingOut = false, pendingSec = null, onEdit, onDelete, onResume, onBlock, onReport }: { m: Message; lang: string; children?: React.ReactNode; onReply: (m: Message) => void; canReply?: boolean; onThumb?: (m: Message) => void; canReact?: boolean; hit?: boolean; index?: number; tailed?: boolean; flash?: boolean; slideIn?: boolean; editingOut?: boolean; pendingSec?: number | null; onEdit?: (m: Message) => void; onDelete?: (m: Message) => void; onResume?: (m: Message) => void; onBlock?: () => void; onReport?: (m: Message) => void }) {
-  // held = the sender tapped Ret: the server keeps the message back (no countdown) until it is saved, resumed or deleted.
+export function MessageBubble({ m, lang, children, onReply, canReply = true, onThumb, canReact = true, hit = false, index, tailed = false, flash = false, slideIn = false, editingOut = false, pendingSec = null, onEdit, onDelete, onBlock, onReport }: { m: Message; lang: string; children?: React.ReactNode; onReply: (m: Message) => void; canReply?: boolean; onThumb?: (m: Message) => void; canReact?: boolean; hit?: boolean; index?: number; tailed?: boolean; flash?: boolean; slideIn?: boolean; editingOut?: boolean; pendingSec?: number | null; onEdit?: (m: Message) => void; onDelete?: (m: Message) => void; onBlock?: () => void; onReport?: (m: Message) => void }) {
+  // held = the sender tapped Ret: the server keeps the message back (no countdown) until it is sent (Ret, then Send) or deleted.
   const held = m.mine && !!m.held;
   const pending = m.mine && (held || (pendingSec != null && pendingSec > 0));
   const da = lang === "da";
@@ -164,7 +163,7 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
   const doThumb = () => { if (canToggleThumb) onThumb?.(m); };
   return <>
     <div className={`msg-cluster${m.mine ? " mine" : ""}`}>
-    <div ref={bubble} tabIndex={0} data-i={index} className={`msg ${m.mine ? "mine" : "theirs"}${slideIn ? (m.mine ? " slide-in-mine" : " slide-in-theirs") : ""}${editingOut ? " editing-out" : ""}${tailed ? " tailed" : ""}${hit ? " hit" : ""}${flash ? " just-accepted" : ""}${pending ? " pending-send" : ""}${held ? " is-held" : ""}${thumbs > 0 ? " has-thumb" : ""}`} aria-label={held ? (da ? "Besked sat på pause. Ret, genoptag eller slet." : "Message paused. Edit, resume or delete.") : pending ? (da ? `Forsinket besked, sendes om ${pendingSec} s. Ret eller slet, eller tryk på send for at sende nu.` : `Delayed message, sending in ${pendingSec} s. Edit or delete, or tap send to send now.`) : (da ? "Besked. Hold inde for handlinger, eller tryk Enter." : "Message. Hold for actions, or press Enter.")} aria-haspopup="menu" aria-expanded={!!panel}
+    <div ref={bubble} tabIndex={0} data-i={index} className={`msg ${m.mine ? "mine" : "theirs"}${slideIn ? (m.mine ? " slide-in-mine" : " slide-in-theirs") : ""}${editingOut ? " editing-out" : ""}${tailed ? " tailed" : ""}${hit ? " hit" : ""}${flash ? " just-accepted" : ""}${pending ? " pending-send" : ""}${held ? " is-held" : ""}${thumbs > 0 ? " has-thumb" : ""}`} aria-label={held ? (da ? "Besked sat på pause. Ret eller slet." : "Message paused. Edit or delete.") : pending ? (da ? `Forsinket besked, sendes om ${pendingSec} s. Ret eller slet, eller tryk på send for at sende nu.` : `Delayed message, sending in ${pendingSec} s. Edit or delete, or tap send to send now.`) : (da ? "Besked. Hold inde for handlinger, eller tryk Enter." : "Message. Hold for actions, or press Enter.")} aria-haspopup="menu" aria-expanded={!!panel}
       onPointerDown={e => { cancel(); if (e.button !== 0 || (e.target as HTMLElement).closest("button,a,input,textarea")) return; start.current = { x: e.clientX, y: e.clientY }; timer.current = setTimeout(() => openActions(true), 500); }}
       onPointerMove={e => { if (start.current && Math.hypot(e.clientX - start.current.x, e.clientY - start.current.y) > 10) cancel(); }} onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel}
       onContextMenu={e => { if ((e.target as HTMLElement).closest("button,a")) return; e.preventDefault(); openActions(false); }}
@@ -178,7 +177,6 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
     </div>
     {pending && !editingOut && <div className="msg-pending-actions">
       {onEdit && !m.att_mime && <button type="button" className="ghost" onClick={() => onEdit(m)}>{da ? "Ret" : "Edit"}</button>}
-      {held && onResume && <button type="button" className="ghost" onClick={() => onResume(m)}>{da ? "Genoptag" : "Resume"}</button>}
       {onDelete && <button type="button" className="ghost danger" onClick={() => onDelete(m)}>{da ? "Slet" : "Delete"}</button>}
     </div>}
     </div>
@@ -192,7 +190,6 @@ export function MessageBubble({ m, lang, children, onReply, canReply = true, onT
         <div className="card-scroll" onScroll={onCardScroll}>
         {panel === "actions" ? <>
           {pending && onEdit && !m.att_mime && <button type="button" role="menuitem" onClick={guarded(() => { close(); onEdit(m); })}><ActionIcon d={icons.edit} /><span>{da ? "Ret" : "Edit"}</span></button>}
-          {held && onResume && <button type="button" role="menuitem" onClick={guarded(() => { close(); onResume(m); })}><ActionIcon d={icons.resume} /><span>{da ? "Genoptag" : "Resume"}</span></button>}
           {pending && onDelete && <button type="button" role="menuitem" onClick={guarded(() => { close(); onDelete(m); })}><ActionIcon d={icons.trash} /><span>{da ? "Slet" : "Delete"}</span></button>}
           {!pending && <button type="button" role="menuitem" className="message-thumb-item" aria-label={thumbAria} aria-pressed={iThumbed} disabled={!canToggleThumb} onClick={guarded(() => { close(); doThumb(); })}><span className="message-thumb-emoji" aria-hidden="true">👍</span><span>{thumbLabel}</span></button>}
           {!pending && <div className="message-menu-sep" role="separator" />}

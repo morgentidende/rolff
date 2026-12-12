@@ -58,17 +58,17 @@ Deno.test("Ret pauses a delayed message on the server; the plain composer edits 
   const app = await Deno.readTextFile("apps/web/src/App.tsx");
   const bubble = await Deno.readTextFile("apps/web/src/MessageBubble.tsx");
   const mig = await Deno.readTextFile("supabase/migrations/20261120160000_delayed_edit_hold.sql");
-  assert(app.includes("hold_delayed_message") && app.includes("resume_message_id"), "client holds on Ret and resumes through send-message");
+  assert(app.includes("hold_delayed_message") && app.includes("edit_message_id") && !app.includes("resume_message_id"), "client holds on Ret and sends a paused message via Ret then Send (edit_message_id), with no resume call");
   assert(!app.includes("resume_delayed_message") && !mig.includes("resume_delayed_message"), "no client-callable un-pause without moderation");
   assert(app.indexOf("hold_delayed_message") < app.indexOf("setEditId(selected.id)"), "hold is requested before the editor opens");
   assert(app.includes("Beskeden er allerede sendt, så den kan ikke rettes.") && app.includes("has already been sent"), "race message da + en");
-  // No edit banner anymore: Ret opens the text in the plain composer, with no Genoptag/Slet buttons in edit mode.
+  // No edit banner anymore: Ret opens the text in the plain composer, with no Slet button in edit mode and no Genoptag button anywhere.
   assert(!app.includes("EditComposer") && !app.includes("Retter besked"), "no edit banner component or text in the app");
   let bannerGone = false;
   try { await Deno.readTextFile("apps/web/src/EditComposer.tsx"); } catch (e) { bannerGone = e instanceof Deno.errors.NotFound; }
   assert(bannerGone, "EditComposer.tsx is deleted");
-  assert(bubble.includes('da ? "Genoptag" : "Resume"'), "Genoptag lives on the paused bubble, not in the composer");
-  // Send IS the resume: the edited text is saved through edit_message_id and a fresh full delay starts.
+  assert(!bubble.includes('da ? "Genoptag" : "Resume"') && !bubble.includes("onResume"), "no Genoptag/Resume button on the paused bubble: Ret then Send does the same job");
+  // Send is how a paused message is sent: the text is saved through edit_message_id and a fresh full delay starts.
   assert(app.includes("edit_message_id"), "send saves the edit through send-message");
   // Emptying the field while editing discards the paused message, with no confirm dialog.
   assert(app.includes("onComposerText") && app.includes("cancelHeldMessage") && app.includes("cancel_delayed_message"), "emptying the field cancels the held message");

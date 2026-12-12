@@ -28,7 +28,7 @@ const pending: Message = {
 };
 
 // Paused state: Ret was tapped, the server holds the message. It is shown as a paused bubble
-// with Ret/Genoptag/Slet; the text only moves to the composer while it is being edited.
+// with Ret/Slet; the text only moves to the composer while it is being edited.
 const held: Message = { ...pending, id: "h1", deliver_after: null, held: true };
 
 function MenuOpen() {
@@ -71,7 +71,7 @@ function Fixture() {
       </header>
       <div className="msgs">
         <MessageBubble m={theirs} lang={lang} tailed onReply={() => {}} />
-        {view === "held" ? <MessageBubble m={held} lang={lang} tailed onReply={() => {}} onEdit={() => {}} onResume={() => {}} onDelete={() => {}} /> : <MessageBubble m={pending} lang={lang} tailed pendingSec={27} onReply={() => {}} onEdit={() => {}} onDelete={() => {}} />}
+        {view === "held" ? <MessageBubble m={held} lang={lang} tailed onReply={() => {}} onEdit={() => {}} onDelete={() => {}} /> : <MessageBubble m={pending} lang={lang} tailed pendingSec={27} onReply={() => {}} onEdit={() => {}} onDelete={() => {}} />}
       </div>
       <div className="card composer">
         <ComposerInput
