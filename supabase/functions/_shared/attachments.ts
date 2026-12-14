@@ -158,3 +158,116 @@ export function blockedAttachmentStatus(kind: AttachmentKind, flags: AttachmentB
   if (kind === "files" && flags.block_files) return "blocked_files";
   return null;
 }
+
+/** Remove embedded metadata (EXIF GPS/timestamps, XMP, text chunks, PDF info)
+ * before moderation and storage, so the recipient never receives it.
+ * Pure byte surgery: image data is untouched. Malformed input is returned
+ * unchanged (checkFile has already validated type/size; a file we cannot
+ * parse structurally keeps its bytes rather than being corrupted). */
+export function stripMetadata(b: Uint8Array, mime: AttMime): Uint8Array {
+  try {
+    if (mime === "image/jpeg") return stripJpeg(b);
+    if (mime === "image/png") return stripPng(b);
+    if (mime === "image/webp") return stripWebp(b);
+    if (mime === "image/gif") return stripGif(b);
+    if (mime === "application/pdf") return stripPdf(b);
+  } catch { return b; }
+  return b;
+}
+const concat = (parts: Uint8Array[]) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+};
+function stripJpeg(b: Uint8Array): Uint8Array {
+  if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8) return b;
+  const parts: Uint8Array[] = [b.subarray(0, 2)];
+  let i = 2;
+  while (i + 4 <= b.length) {
+    if (b[i] !== 0xff) return b; // not a marker where expected: bail out unchanged
+    const marker = b[i + 1];
+    if (marker === 0xda) { parts.push(b.subarray(i)); return concat(parts); } // SOS: rest is image data
+    if (marker === 0xd9) { parts.push(b.subarray(i, i + 2)); return concat(parts); }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return b;
+    // Drop APP1 (EXIF/XMP), APP12 (Ducky), APP13 (Photoshop IRB), APP14? keep (Adobe color), COM.
+    const drop = marker === 0xe1 || marker === 0xec || marker === 0xed || marker === 0xfe;
+    if (!drop) parts.push(b.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  return b;
+}
+function stripPng(b: Uint8Array): Uint8Array {
+  if (b.length < 8) return b;
+  const drop = new Set(["eXIf", "tEXt", "iTXt", "zTXt", "tIME"]);
+  const parts: Uint8Array[] = [b.subarray(0, 8)];
+  let i = 8;
+  while (i + 12 <= b.length) {
+    const len = ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+    const type = ascii(b, i + 4, i + 8);
+    if (i + 12 + len > b.length) return b;
+    if (!drop.has(type)) parts.push(b.subarray(i, i + 12 + len));
+    i += 12 + len;
+    if (type === "IEND") return concat(parts);
+  }
+  return b;
+}
+function stripWebp(b: Uint8Array): Uint8Array {
+  if (b.length < 20) return b;
+  const parts: Uint8Array[] = [];
+  let i = 12, changed = false;
+  while (i + 8 <= b.length) {
+    const type = ascii(b, i, i + 4);
+    const len = (b[i + 4] | (b[i + 5] << 8) | (b[i + 6] << 16) | (b[i + 7] << 24)) >>> 0;
+    const total = 8 + len + (len % 2);
+    if (i + total > b.length) return b;
+    if (type === "EXIF" || type === "XMP ") { changed = true; }
+    else {
+      const chunk = new Uint8Array(b.subarray(i, i + total));
+      if (type === "VP8X" && chunk.length >= 9) chunk[8] &= ~0x0c; // clear EXIF/XMP feature flags
+      parts.push(chunk);
+    }
+    i += total;
+  }
+  if (!changed) return b;
+  const body = concat(parts);
+  const out = new Uint8Array(12 + body.length);
+  out.set(b.subarray(0, 12)); out.set(body, 12);
+  const riff = out.length - 8;
+  out[4] = riff & 0xff; out[5] = (riff >> 8) & 0xff; out[6] = (riff >> 16) & 0xff; out[7] = (riff >> 24) & 0xff;
+  return out;
+}
+function stripGif(b: Uint8Array): Uint8Array {
+  // Remove comment extensions (0x21 0xFE ... sub-blocks). Conservative scan:
+  // only removes well-formed comment blocks; anything odd returns input.
+  const parts: Uint8Array[] = [];
+  let i = 0, changed = false;
+  while (i < b.length) {
+    if (b[i] === 0x21 && b[i + 1] === 0xfe) {
+      let j = i + 2, ok = true;
+      while (j < b.length) { const n = b[j]; j += 1 + n; if (n === 0) break; if (j > b.length) { ok = false; break; } }
+      if (!ok || j > b.length) return b;
+      changed = true; i = j; continue;
+    }
+    parts.push(b.subarray(i, i + 1)); i++;
+  }
+  return changed ? concat(parts) : b;
+}
+function stripPdf(b: Uint8Array): Uint8Array {
+  // Blank out document-info values in place (same length, so xref offsets
+  // stay valid): /Title /Author /Creator /Producer /Subject /Keywords and
+  // /CreationDate /ModDate, literal (...) and hex <...> forms.
+  const out = new Uint8Array(b);
+  const s = latin1(b);
+  const keys = "Title|Author|Creator|Producer|Subject|Keywords|CreationDate|ModDate|Trapped";
+  const re = new RegExp(`/(${keys})\\s*(\\((?:\\\\.|[^\\\\()])*\\)|<[0-9A-Fa-f\\s]*>)`, "g");
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(s))) {
+    const valStart = m.index + m[0].length - m[2].length;
+    for (let k = valStart + 1; k < valStart + m[2].length - 1; k++) out[k] = 0x20;
+  }
+  // XMP metadata stream: blank the XML payload between <x:xmpmeta and </x:xmpmeta>.
+  const xmp = /<x:xmpmeta[\s\S]*?<\/x:xmpmeta>/g;
+  while ((m = xmp.exec(s))) for (let k = m.index; k < m.index + m[0].length; k++) if (out[k] !== 0x0a) out[k] = 0x20;
+  return out;
+}
