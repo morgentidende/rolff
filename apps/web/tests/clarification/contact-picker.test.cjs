@@ -108,7 +108,7 @@ test('uniqueEmails and the Web Contact Picker API fill the field from a Mor-like
     assert.equal(JSON.stringify(ue([])), JSON.stringify([]));
     assert.equal(JSON.stringify(ue({})), JSON.stringify([]));
     assert.equal(JSON.stringify(ue(null)), JSON.stringify([]));
-    assert.equal(JSON.stringify(ue([{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com', 'k.sennels@example.invalid'] }])), JSON.stringify(['katrine.sof@gmail.com', 'k.sennels@example.invalid']));
+    assert.equal(JSON.stringify(ue([{ name: ['Katrine Sofie Sennels'], email: ['testperson@example.com', 'k.sennels@example.invalid'] }])), JSON.stringify(['testperson@example.com', 'k.sennels@example.invalid']));
 
     w.QA.setContactEmailPicker(null);
     w.QA.clearInviteEmailDrafts();
@@ -138,12 +138,12 @@ test('two emails from the Web Contact Picker fill the first address and do not s
     Object.defineProperty(w.navigator, 'contacts', {
       configurable: true,
       value: {
-        select: async () => [{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com', 'k.sennels@example.invalid'] }],
+        select: async () => [{ name: ['Katrine Sofie Sennels'], email: ['testperson@example.com', 'k.sennels@example.invalid'] }],
       },
     });
     await openFrontInvite(d);
     await click(btn(d, 'Vælg fra kontakter')); await delay(40);
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.equal(d.getElementById('ie').value, 'testperson@example.com');
     assert.match(d.querySelector('.contact-emails').textContent, /Kontakten har flere e-mails/);
     assert.equal(d.querySelector('#ie-err'), null, 'no validation error');
     assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
@@ -154,16 +154,16 @@ test('a leftover submit after the picker does not show a validation error or sen
   const f = await env(); const { d, w } = f; try {
     w.QA.setContactEmailPicker({
       supported: () => true,
-      pickEmails: async () => ['katrine.sof@gmail.com', 'k.sennels@example.invalid'],
+      pickEmails: async () => ['testperson@example.com', 'k.sennels@example.invalid'],
     });
     await openFrontInvite(d);
     await click(btn(d, 'Vælg fra kontakter')); await delay(20);
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.equal(d.getElementById('ie').value, 'testperson@example.com');
     d.getElementById('ie').form.requestSubmit();
     await delay(30);
     assert.equal(d.querySelector('#ie-err'), null, 'ghost submit is ignored');
     assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.equal(d.getElementById('ie').value, 'testperson@example.com');
   } finally { await f.close(); }
 });
 
@@ -171,15 +171,15 @@ test('the picked address survives a remount of the invite card', async () => {
   const f = await env(); const { d, w } = f; try {
     w.QA.setContactEmailPicker({
       supported: () => true,
-      pickEmails: async () => ['katrine.sof@gmail.com', 'k.sennels@example.invalid'],
+      pickEmails: async () => ['testperson@example.com', 'k.sennels@example.invalid'],
     });
     await openFrontInvite(d);
     await click(btn(d, 'Vælg fra kontakter')); await delay(20);
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.equal(d.getElementById('ie').value, 'testperson@example.com');
     d.querySelector('.sheet [aria-label="Luk"]').click(); await delay(40);
     assert.ok(!d.getElementById('ie'));
     await openFrontInvite(d);
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com', 'draft fills the remounted field');
+    assert.equal(d.getElementById('ie').value, 'testperson@example.com', 'draft fills the remounted field');
   } finally { await f.close(); }
 });
 
@@ -200,11 +200,11 @@ test('popstate while the system picker is open does not close the card or lose t
     w.history.back();
     await delay(40);
     assert.ok(d.querySelector('.sheet'), 'invite card stays open during the native sheet');
-    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com', 'k.sennels@example.invalid'] }]);
+    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['testperson@example.com', 'k.sennels@example.invalid'] }]);
     await opened;
     await delay(40);
     assert.ok(d.querySelector('.sheet'));
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.equal(d.getElementById('ie').value, 'testperson@example.com');
   } finally { await f.close(); }
 });
 
@@ -255,11 +255,11 @@ test('a leftover backdrop tap after the 800 ms window does not close the card be
     await delay(30);
     assert.equal(d.querySelector('#ie-err'), null, 'submit is still ignored while the picker is open');
     assert.equal(w.QA.calls.filter(c => c.function === 'invite-email').length, 0);
-    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com', 'k.sennels@example.invalid'] }]);
+    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['testperson@example.com', 'k.sennels@example.invalid'] }]);
     await opened;
     await delay(40);
     assert.ok(d.querySelector('.sheet'));
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com');
+    assert.equal(d.getElementById('ie').value, 'testperson@example.com');
     assert.equal(d.querySelector('#ie-err'), null);
     assert.equal(d.querySelector('.contact-diag'), null, 'Fejlinfo is not shown');
     assert.ok(!/Fejlinfo/.test(d.body.textContent));
@@ -281,11 +281,11 @@ test('closing the card while select() is still pending keeps the address for a r
     await delay(20);
     d.querySelector('.sheet [aria-label="Luk"]').click(); await delay(40);
     assert.ok(!d.getElementById('ie'), 'card can still be closed with X');
-    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['katrine.sof@gmail.com'] }]);
+    resolveSelect([{ name: ['Katrine Sofie Sennels'], email: ['testperson@example.com'] }]);
     await opened;
     await delay(40);
     await openFrontInvite(d);
-    assert.equal(d.getElementById('ie').value, 'katrine.sof@gmail.com', 'draft is written even if the card unmounted mid-pick');
+    assert.equal(d.getElementById('ie').value, 'testperson@example.com', 'draft is written even if the card unmounted mid-pick');
   } finally { await f.close(); }
 });
 
