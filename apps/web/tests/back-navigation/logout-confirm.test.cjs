@@ -76,7 +76,7 @@ test('Bliv logget ind, X, outside tap and Back close the card without signing ou
     }
 });
 
-test('Confirming Log ud signs out, and an unsent draft in localStorage is left as before', { timeout: 10000 }, async () => {
+test('Confirming Log ud signs out and clears unsent drafts from localStorage', { timeout: 10000 }, async () => {
     const fixture = await env(false);
     const { w, d } = fixture;
     try {
@@ -88,7 +88,7 @@ test('Confirming Log ud signs out, and an unsent draft in localStorage is left a
         assert.ok(!d.querySelector('.confirm-card'));
         assert.ok(!d.querySelector('.convbtn'), 'signed out');
         assert.ok(d.querySelector('input[type=email]'), 'login form is shown');
-        assert.equal(w.localStorage.getItem(draftKey), 'Kun en opdigtet kladde.', 'composer drafts are not cleared on logout');
+        assert.equal(w.localStorage.getItem(draftKey), null, 'composer drafts are cleared on logout (shared-device privacy)');
     } finally {
         await fixture.close();
     }
