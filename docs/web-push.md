@@ -177,7 +177,7 @@ pg_net temporarily stores a decrypted request token; protect DB logins and queue
 ## Narrow, separately approved rollout checklist — nothing below was run
 
 1. Review the dispatch contract above and obtain explicit release/config/DB approval. Target ONLY
-   Supabase **dubwlbqazbllnwpsqrjv**. Installed Supabase connector points to the WRONG
+   Supabase **<rolff-projekt-ref>**. Installed Supabase connector points to the WRONG
    project (haeanmqzdrpcvsqrkwln) and MUST NOT be used for this rollout.
 2. Run synthetic PostgreSQL concurrency test in a fresh guarded CI database; PGlite
    cannot prove real advisory-lock or competing-connection behavior. No apt/PG install needed.

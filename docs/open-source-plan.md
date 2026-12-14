@@ -55,7 +55,7 @@ Scan 2026-11-02 (hele historikken, alle refs, 27 commits):
 Tjekliste (gælder især hvis koden flyttes/udgives):
 - [ ] Nyt repo starter med **ren historik** (kopi af udvalgte filer, ikke fork) → intet fra privat historik følger med.
 - [ ] Gentag gitleaks + trufflehog på det nye repo + tilføj gitleaks i CI.
-- [ ] Fjern projekt-ref `dubwlbqazbllnwpsqrjv`, Hostinger-domæne og `supabase/.temp/` (er committet i dag – bør fjernes og gitignores også i det private repo).
+- [ ] Fjern projekt-ref `<rolff-projekt-ref>`, Hostinger-domæne og `supabase/.temp/` (er committet i dag – bør fjernes og gitignores også i det private repo).
 - [ ] Ingen testkonto-adresser (`*@mail.grokbot.com`), ingen kodeord-referencer; tests bruger `*.invalid`.
 - [ ] Interne README-noter og `docs/moderation-results.md` (nævner projekt-ref) gennemgås.
 - [ ] Testkorpus (`tests/moderation/corpus.json`, 57 syntetiske eksempler inkl. sårende tekst): syntetisk og må gerne med, men med forklaring; overvej at udelade de mest grove.
