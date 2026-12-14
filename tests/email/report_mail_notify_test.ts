@@ -8,8 +8,8 @@ Deno.test("REPORT_EMAIL_TO wins over FEEDBACK_TO; invalid or missing yields null
   assertEquals(E.reportRecipient(), null);
   Deno.env.set("FEEDBACK_TO", "old@example.test");
   assertEquals(E.reportRecipient(), "old@example.test");
-  Deno.env.set("REPORT_EMAIL_TO", "nicolaipetersen108@gmail.com");
-  assertEquals(E.reportRecipient(), "nicolaipetersen108@gmail.com");
+  Deno.env.set("REPORT_EMAIL_TO", "testperson@example.com");
+  assertEquals(E.reportRecipient(), "testperson@example.com");
   Deno.env.set("REPORT_EMAIL_TO", "not-an-email");
   assertEquals(E.reportRecipient(), "old@example.test", "invalid REPORT_EMAIL_TO falls back");
   Deno.env.set("REPORT_EMAIL_TO", "evil@x.test\nBcc: x@y.test");
