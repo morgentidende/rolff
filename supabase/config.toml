@@ -17,3 +17,13 @@ verify_jwt = true
 verify_jwt = false
 [functions.notification-dispatch]
 verify_jwt = false # x-cron-secret validated inside handler; never a public scheduler
+[functions.account-mail]
+verify_jwt = false # "recover" (forgot password) is called without login; handler rate-limits and never enumerates accounts. "change_email" re-authenticates with password inside handler.
+[functions.delete-account]
+verify_jwt = true
+[functions.export-data]
+verify_jwt = true
+[functions.report]
+verify_jwt = true
+[functions.inactivity-sweep]
+verify_jwt = false # x-cron-secret validated inside handler; called by pg_cron
