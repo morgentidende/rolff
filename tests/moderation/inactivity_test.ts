@@ -4,7 +4,7 @@ const allowed = (email: string, env: string, allow: string) => env === "producti
 Deno.test("test-miljø: kun bot-indbakke tilladt", () => {
   const re = "^morgentidende-rapport(\\+[a-z0-9-]+)?@mail\\.grokbot\\.com$";
   assert(allowed("morgentidende-rapport+inact@mail.grokbot.com", "test", re));
-  assert(!allowed("nicolaipetersen108@gmail.com", "test", re));
+  assert(!allowed("testperson@example.com", "test", re));
   assert(!allowed("someone@example.com", "test", ""));
 });
 Deno.test("advarselsmail uden indhold", () => {
