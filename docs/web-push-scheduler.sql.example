@@ -1,5 +1,5 @@
 -- REVIEW/APPROVAL TEMPLATE ONLY. NOT part of an automatic migration. DO NOT RUN yet.
--- Target ONLY project dubwlbqazbllnwpsqrjv, after release approval and canary verification.
+-- Target ONLY project <rolff-projekt-ref>, after release approval and canary verification.
 -- Required installed Supabase extensions: pg_cron, pg_net, vault.
 -- Provision Vault secret 'rolff_push_cron_secret' separately with the same >=32-character
 -- cryptographically random value as Edge PUSH_CRON_SECRET. No secret literals in SQL/git.
@@ -8,7 +8,7 @@ select cron.schedule(
  'rolff-web-push-minute', '* * * * *',
  $scheduler$
  select net.http_post(
-   url := 'https://dubwlbqazbllnwpsqrjv.supabase.co/functions/v1/notification-dispatch',
+   url := 'https://<rolff-projekt-ref>.supabase.co/functions/v1/notification-dispatch',
    headers := jsonb_build_object('Content-Type','application/json','x-cron-secret',
      (select decrypted_secret from vault.decrypted_secrets where name='rolff_push_cron_secret')),
    body := '{}'::jsonb,

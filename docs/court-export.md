@@ -13,7 +13,7 @@ Status: bygget og testet, **ikke frigivet**. Intet her er anvendt i produktion.
 - Fairness: `conversation_events` viser "X har lavet en udskrift af samtalen" i samtalen for alle deltagere, der kan se tidspunktet.
 
 ## Frigivelse (kræver Nicolais godkendelse)
-1. Migration `supabase/migrations/20261109120000_conversation_exports.sql` på projekt **dubwlbqazbllnwpsqrjv** (via den officielle migrations-vej; ikke den forkert bundne connector).
+1. Migration `supabase/migrations/20261109120000_conversation_exports.sql` på projekt **<rolff-projekt-ref>** (via den officielle migrations-vej; ikke den forkert bundne connector).
 2. Secrets på projektet (sættes manuelt, aldrig i git):
    ```sh
    # selvsigneret testcertifikat (kan senere erstattes af et AATL-certifikat i samme format)
@@ -22,7 +22,7 @@ Status: bygget og testet, **ikke frigivet**. Intet her er anvendt i produktion.
      -subj "/CN=ROLFF udskrift/O=ROLFF/C=DK" \
      -addext "keyUsage=critical,digitalSignature,nonRepudiation"
    openssl pkcs12 -export -inkey rolff-sign.key -in rolff-sign.crt -out rolff-sign.p12 -name "ROLFF udskrift" -passout pass:"$P12_PASS"
-   supabase secrets set --project-ref dubwlbqazbllnwpsqrjv \
+   supabase secrets set --project-ref <rolff-projekt-ref> \
      EXPORT_SIGNING_P12_B64="$(base64 -w0 rolff-sign.p12)" EXPORT_SIGNING_P12_PASSWORD="$P12_PASS" \
      VERIFY_IP_SALT="$(openssl rand -hex 32)"
    shred -u rolff-sign.key   # opbevar .p12 + kodeord sikkert offline

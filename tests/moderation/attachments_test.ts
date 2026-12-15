@@ -122,3 +122,72 @@ Deno.test("image token estimate: 'high' is already bounded (<= 3000 tokens per i
   assertEquals(patchTokens(4000, 3000) <= 3000, true);
   assertEquals(5 * patchTokens(1170, 2532), 11520); // worst realistic day per sender
 });
+
+import { stripMetadata } from "../../supabase/functions/_shared/attachments.ts";
+const dec = (b: Uint8Array) => new TextDecoder("latin1").decode(b);
+Deno.test("stripMetadata removes JPEG EXIF APP1 and COM, keeps image data", () => {
+  const seg = (marker: number, payload: string) => {
+    const p = enc(payload), len = p.length + 2;
+    return new Uint8Array([0xff, marker, len >> 8, len & 0xff, ...p]);
+  };
+  const jpeg = new Uint8Array([
+    0xff, 0xd8,
+    ...seg(0xe0, "JFIF\0"),
+    ...seg(0xe1, "Exif\0\0GPSDATA-55.6761-12.5683"),
+    ...seg(0xfe, "secret comment"),
+    ...seg(0xdb, "\0".repeat(8)),
+    0xff, 0xda, 0x00, 0x08, 1, 2, 3, 0xff, 0xd9,
+  ]);
+  const out = stripMetadata(jpeg, "image/jpeg");
+  const s = dec(out);
+  assertEquals(s.includes("GPSDATA"), false);
+  assertEquals(s.includes("secret comment"), false);
+  assertEquals(s.includes("JFIF"), true);
+  assertEquals(out[out.length - 1], 0xd9);
+});
+Deno.test("stripMetadata removes PNG text/EXIF chunks", () => {
+  const chunk = (type: string, data: string) => {
+    const d = enc(data), len = d.length;
+    return new Uint8Array([len >> 24, len >> 16, len >> 8, len, ...enc(type), ...d, 0, 0, 0, 0]);
+  };
+  const png = new Uint8Array([
+    0x89, ...enc("PNG\r\n\x1a\n"),
+    ...chunk("IHDR", "\0".repeat(13)),
+    ...chunk("tEXt", "GPS\0 55.6761"),
+    ...chunk("eXIf", "exifbytes"),
+    ...chunk("IDAT", "imagedata"),
+    ...chunk("IEND", ""),
+  ]);
+  const s = dec(stripMetadata(png, "image/png"));
+  assertEquals(s.includes("55.6761"), false);
+  assertEquals(s.includes("exifbytes"), false);
+  assertEquals(s.includes("imagedata"), true);
+  assertEquals(s.includes("IEND"), true);
+});
+Deno.test("stripMetadata removes WebP EXIF chunk and fixes RIFF size", () => {
+  const chunk = (type: string, data: string) => {
+    const d = enc(data);
+    return new Uint8Array([...enc(type), d.length, 0, 0, 0, ...d, ...(d.length % 2 ? [0] : [])]);
+  };
+  const body = new Uint8Array([...chunk("VP8 ", "imagedata!"), ...chunk("EXIF", "gpshere")]);
+  const riff = 4 + body.length;
+  const webp = new Uint8Array([...enc("RIFF"), riff, 0, 0, 0, ...enc("WEBP"), ...body]);
+  const out = stripMetadata(webp, "image/webp");
+  assertEquals(dec(out).includes("gpshere"), false);
+  assertEquals(dec(out).includes("imagedata!"), true);
+  assertEquals(out[4] | (out[5] << 8), out.length - 8);
+});
+Deno.test("stripMetadata blanks PDF info values and XMP, same length", () => {
+  const pdf = enc("%PDF-1.7 /Type /Page /Title (Min adresse) /Author (Navn) /CreationDate (D:20261214) <x:xmpmeta>gps</x:xmpmeta> trailer");
+  const out = stripMetadata(pdf, "application/pdf");
+  assertEquals(out.length, pdf.length);
+  const s = dec(out);
+  assertEquals(s.includes("Min adresse"), false);
+  assertEquals(s.includes("20261214"), false);
+  assertEquals(s.includes("gps"), false);
+  assertEquals(s.includes("/Type /Page"), true);
+});
+Deno.test("stripMetadata leaves malformed input unchanged", () => {
+  const bad = enc("\xff\xd8garbage");
+  assertEquals(stripMetadata(bad, "image/jpeg"), bad);
+});

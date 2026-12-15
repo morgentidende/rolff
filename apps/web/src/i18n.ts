@@ -52,7 +52,10 @@ const en: typeof da = {
   signupChecks: "Tick every box to create the account.",
 };
 export const strings = { da, en };
-export const detectLang = (): Lang => (localStorage.getItem("lang") as Lang) || (navigator.language.startsWith("da") ? "da" : "en");
+export const detectLang = (): Lang => {
+  try { const saved = localStorage.getItem("lang"); if (saved === "da" || saved === "en") return saved; } catch { /* private mode */ }
+  return navigator.language.startsWith("da") ? "da" : "en";
+};
 
 /** Copy for the front-page “Log ud” confirmation card. */
 export function logoutConfirmCopy(lang: Lang): { title: string; body: string; dismiss: string; confirm: string } {

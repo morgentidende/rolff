@@ -80,8 +80,8 @@ type Peek = { inviter_email: string; invitee_email: string; expires_at: string }
 // Invite link: #invite=TOKEN. Kept in sessionStorage until accepted, then removed from URL.
 function readInviteToken(): string | null {
   const m = location.hash.match(/invite=([0-9a-f]{16,128})/);
-  if (m) { sessionStorage.setItem("invite", m[1]); history.replaceState(history.state, "", location.pathname + location.search); }
-  return sessionStorage.getItem("invite");
+  if (m) { try { sessionStorage.setItem("invite", m[1]); } catch { /* private mode */ } history.replaceState(history.state, "", location.pathname + location.search); return m[1]; }
+  try { return sessionStorage.getItem("invite"); } catch { return null; }
 }
 
 // Push tap -> conversation: #open=<uuid> (cold start) or a ROLFF_OPEN_CONVERSATION message from the service worker.
@@ -100,6 +100,19 @@ function readOpenPrivacy(): boolean {
   if (!/(?:^#|&)privacy(?:&|$)/.test(location.hash)) return false;
   history.replaceState(history.state, "", location.pathname + location.search);
   return true;
+}
+
+/** localStorage read that never throws (private mode / blocked storage). */
+const safeGet = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
+/** Drafts and idempotency records hold message text in plain text. They must
+ * not survive logout or an account switch on a shared device. */
+export function clearDraftKeys() {
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith("draft:") || k.startsWith("draft-reply:") || k.startsWith("idem:"))) localStorage.removeItem(k);
+    }
+  } catch { /* private mode */ }
 }
 
 type Sheet = "notifications" | "members" | "privacy" | "words" | null | "lang" | "times" | "faq" | "feedback" | "invite" | "export" | "addMember" | "report" | "filterReport" | "account" | "newpw" | "recover" | "plans" | "applock";
@@ -142,7 +155,7 @@ export function App() {
   }, []);
   useEffect(() => {
     let uid:string|null=null, active=true, observed=0;
-    const apply=(s:Session|null)=>{if(!active)return;const next=s?.user.id??null;setReceiveTimezoneUser(next);setPushOwner(s?{id:s.user.id,token:s.access_token}:null);if(uid!==next){homeCache.clear(); chatCache.clear(); inviteCache.clear();clearCachedMessages();if(uid&&next)void cacheClear();setCardCacheOwner(next);resetBackNavigation();clearInviteEmailDrafts();setConv(null);resetSheet();setRenameContacts(null);uid=next;}setSession(s);setAuthReady(true);};
+    const apply=(s:Session|null)=>{if(!active)return;const next=s?.user.id??null;setReceiveTimezoneUser(next);setPushOwner(s?{id:s.user.id,token:s.access_token}:null);if(uid!==next){homeCache.clear(); chatCache.clear(); inviteCache.clear();clearCachedMessages();if(uid&&next)void cacheClear();setCardCacheOwner(next);resetBackNavigation();clearInviteEmailDrafts();if(uid)clearDraftKeys();setConv(null);resetSheet();setRenameContacts(null);uid=next;}setSession(s);setAuthReady(true);};
     const { data } = supabase.auth.onAuthStateChange((event, s) => {if(event==="INITIAL_SESSION"&&observed)return;observed++;apply(s);});
     const start=observed;
     supabase.auth.getSession().then(({ data }) => {if(observed===start)apply(data.session);});
@@ -210,7 +223,7 @@ export function App() {
   },[session?.user.id]);
   // Same clean-up for the ⋮ menu's "Log ud" and the lock screen's "Log ud og log ind igen".
   const signOutNow = () => {
-    homeCache.clear(); chatCache.clear(); inviteCache.clear(); setCardCacheOwner(null); setPushOwner(null); resetBackNavigation(); clearInviteEmailDrafts(); setConv(null); resetSheet();
+    homeCache.clear(); chatCache.clear(); inviteCache.clear(); setCardCacheOwner(null); setPushOwner(null); resetBackNavigation(); clearInviteEmailDrafts(); clearDraftKeys(); setConv(null); resetSheet();
     return cacheClear().finally(() => supabase.auth.signOut()).then(() => {});
   };
   const menu: MenuItem[] = [
@@ -926,6 +939,7 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
   const dropHint = () => { setHintGone(true); try { localStorage.setItem(CONV_HINT_KEY, "1"); } catch { /* private mode */ } };
   // v2 adds the latest visible message (server-filtered: own or released to me) and sorts by it.
   // Falls back to v1 while the v2 migration is not deployed.
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
     // Results that arrive while the page slides in are committed right after the slide (no re-render mid-slide).
     void supabase.rpc("my_conversation_mutes").then(async ({ data, error }: { data: unknown; error: unknown }) => { if (!error && Array.isArray(data)) { await whenPageSettled(); setMutes(data as MuteRow[]); } }, () => {});
@@ -936,11 +950,18 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
       for (const c of rows) if (c.pending_invitation_id || c.pending_invitee) prefetchInvites(c.id);
       setConvs((cur) => cur && JSON.stringify(cur) === JSON.stringify(rows) ? cur : rows);
     };
-    if (!v2.error) { await whenPageSettled(); put((v2.data as ConvRow[]) ?? []); return; }
-    const { data } = await supabase.rpc("list_my_conversations"); await whenPageSettled(); put((data as ConvRow[]) ?? []);
+    if (!v2.error) { await whenPageSettled(); setLoadError(false); put((v2.data as ConvRow[]) ?? []); return; }
+    const { data, error } = await supabase.rpc("list_my_conversations"); await whenPageSettled();
+    // A failed fetch must never look like "no conversations": keep any cached
+    // list and show an honest error with retry instead of the empty state.
+    if (error) { setLoadError(true); return; }
+    setLoadError(false); put((data as ConvRow[]) ?? []);
   }, []);
   useEffect(() => { load(); }, [load, refreshKey]);
   useEffect(() => { const f = () => { if (document.visibilityState === "visible") load(); }; document.addEventListener("visibilitychange", f); return () => document.removeEventListener("visibilitychange", f); }, [load]);
+  // Same 8-second poll as the chat, only while visible, so new messages and
+  // invitations appear on the front page without leaving it.
+  useEffect(() => { const i = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 8000); return () => clearInterval(i); }, [load]);
   const [muteNow, setMuteNow] = useState(() => Date.now());
   useEffect(() => {
     const next = mutes.map((m) => { const t = m.always || m.mute_until == null ? NaN : Date.parse(m.mute_until); return Number.isFinite(t) && t > Date.now() ? t : null; }).filter((t): t is number => t != null).sort((a, b) => a - b)[0];
@@ -965,7 +986,10 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
       <h2 id="convlist-title" className="sr-only">{t.conversations}</h2>
       <div className="convlist-head"><DownloadWebApp lang={lang} />
         {!!convs?.length && <button type="button" className="invite-btn" aria-haspopup="dialog" onClick={invite}><InviteIcon />{da ? "Invitér til Rolff" : "Invite to Rolff"}</button>}</div>
-      {convs?.length === 0 && <div className="convempty"><span className="convempty-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg></span><p><strong>{da ? "Ingen samtaler endnu." : "No conversations yet."}</strong></p>
+      {loadError && !convs?.length && <div className="convempty" role="alert"><p><strong>{da ? "Kunne ikke hente dine samtaler." : "Could not load your conversations."}</strong></p>
+        <p className="meta">{da ? "Det kan være forbindelsen. Dine samtaler er ikke væk." : "It may be the connection. Your conversations are not gone."}</p>
+        <button type="button" className="invite-btn invite-btn-lg" onClick={() => void load()}>{da ? "Prøv igen" : "Try again"}</button></div>}
+      {convs?.length === 0 && !loadError && <div className="convempty"><span className="convempty-icon" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" /></svg></span><p><strong>{da ? "Ingen samtaler endnu." : "No conversations yet."}</strong></p>
         <p className="meta">{da ? "Inviter den person, du vil skrive med – fx den anden forælder. I får en fælles samtale, så snart invitationen er taget imod." : "Invite the person you want to write with – e.g. the other parent. You get a shared conversation as soon as the invitation is accepted."}</p>
         <button type="button" className="invite-btn invite-btn-lg" aria-haspopup="dialog" onClick={invite}><InviteIcon />{da ? "Invitér til Rolff" : "Invite to Rolff"}</button></div>}
       {!!convs?.length && <ul className="convitems">
@@ -1070,11 +1094,11 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   const fullMsgs = useRef(false);
   useEffect(() => { if (fullMsgs.current) chatCache.set(conv.id, msgs); }, [conv.id, msgs]);
   type ReplyTarget = { id: string; body: string | null; mine: boolean; sender_id: string | null; sender_name: string | null; sender_email?: string | null };
-  const [reply, setReply] = useState<ReplyTarget | null>(() => { const id = localStorage.getItem(replyKey); return id && /^[0-9a-f-]{36}$/i.test(id) ? { id, body: null, mine: false, sender_id: null, sender_name: null } : null; });
+  const [reply, setReply] = useState<ReplyTarget | null>(() => { const id = safeGet(replyKey); return id && /^[0-9a-f-]{36}$/i.test(id) ? { id, body: null, mine: false, sender_id: null, sender_name: null } : null; });
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const [replyFocus, setReplyFocus] = useState(0);
   const [invs, setInvs] = useState<Pending[]>(() => seedInvites(conv));
-  const [text, setText] = useState(localStorage.getItem(draftKey) ?? "");
+  const [text, setText] = useState(() => safeGet(draftKey) ?? "");
   const [status, setStatus] = useState<{ kind: string; spans?: string[]; blockedText?: string; suggestion?: string; reason?: string; explanation?: string; house?: HouseKind; fixed?: boolean } | null>(null);
   const [acceptedSeq, setAcceptedSeq] = useState(0);
   const [busy, setBusy] = useState(false); const [attachmentBusy, setAttachmentBusy] = useState(false); const sending = busy || attachmentBusy;
@@ -1149,7 +1173,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   const [tickNow, setTickNow] = useState(() => Date.now());
   // Never auto-reload for a new app version mid-send or with an attachment picked (text drafts survive a reload).
   useEffect(() => { const k = `composer:${conv.id}`; setReloadBlocked(k, sending || !!file || !!editId); return () => setReloadBlocked(k, false); }, [sending, file, editId, conv.id]);
-  const retryKey = !file ? textRetryKey(localStorage.getItem(`idem:${conv.id}`), text, reply?.id ?? null) : null;
+  const retryKey = !file ? textRetryKey(safeGet(`idem:${conv.id}`), text, reply?.id ?? null) : null;
   const attachmentSend = useRef<(() => void) | null>(null);
   const loadLim = useCallback(async () => { const { data } = await supabase.rpc("get_my_send_limits", { conv: conv.id }); setLim((data as SendLimits[])?.[0] ?? null); }, [conv.id]);
   useEffect(() => { loadLim(); }, [loadLim, msgs.length]);
@@ -1200,6 +1224,10 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
   const closeSearch = () => { refocusSearchBtn.current = true; setQ(null); };
   useBackLayer(q!==null,closeSearch);
   const endRef = useRef<HTMLDivElement>(null); const listRef = useRef<HTMLDivElement>(null);
+  // Fingerprints of the last applied poll results: an unchanged poll must not
+  // re-render, re-encrypt or rewrite the IndexedDB cache.
+  const lastMsgsJson = useRef<string | null>(null);
+  const lastInvsJson = useRef<string | null>(null);
   const load = useCallback(async () => {
     const uid = (await supabase.auth.getSession()).data.session?.user.id;
     // Cold start: if the slide began before decrypt finished, still paint the encrypted cache
@@ -1213,18 +1241,20 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     // Opening the chat slides it in; render the fetched messages after the slide, not in the middle of it.
     if (data || error) await whenPageSettled();
     // Same rows as on screen (the 8-second refresh, mostly): keep the current array so nothing re-renders.
-    if (data) { const rows = data as Msg[], same = (cur: Msg[]) => cur.length === rows.length && JSON.stringify(cur) === JSON.stringify(rows); fullMsgs.current = true; setMsgs((cur) => same(cur) ? cur : rows); setReply(r => { if (!r) return null; const m = (data as Msg[]).find(x => x.id === r.id); return m ? { id: m.id, body: m.body ?? null, mine: m.mine, sender_id: m.sender_id, sender_name: m.sender_name, sender_email: m.sender_email } : { ...r, body: null }; }); if (uid) cacheSet(uid, conv.id, data); }
+    if (data) { const rows = data as Msg[]; const json = JSON.stringify(rows); fullMsgs.current = true;
+      if (json !== lastMsgsJson.current) { lastMsgsJson.current = json; setMsgs(rows); setReply(r => { if (!r) return null; const m = rows.find(x => x.id === r.id); return m ? { id: m.id, body: m.body ?? null, mine: m.mine, sender_id: m.sender_id, sender_name: m.sender_name, sender_email: m.sender_email } : { ...r, body: null }; }); if (uid) cacheSet(uid, conv.id, data); } }
     else if (error && uid) { const c = await cacheGet<Msg[]>(uid, conv.id); if (c) { fullMsgs.current = true; setMsgs(c); } }
     const p = await supabase.rpc("my_pending_count", { p_conv: conv.id }); setPending((p.data as number) ?? 0);
     const i = await supabase.rpc("list_pending_invitations", { conv: conv.id });
     const rows = (i.data as Pending[]) ?? [];
-    inviteCache.set(conv.id, rows);
-    // Already seeded from the list/cache on first paint; apply the network result after the slide so it cannot jerk the messages.
-    await whenPageSettled();
-    setInvs(rows);
+    const invsJson = JSON.stringify(rows);
+    if (invsJson !== lastInvsJson.current) { lastInvsJson.current = invsJson; inviteCache.set(conv.id, rows);
+      // Already seeded from the list/cache on first paint; apply the network result after the slide so it cannot jerk the messages.
+      await whenPageSettled();
+      setInvs(rows); }
     const d = await supabase.rpc("delayed_send_enabled", { conv: conv.id }); if (!d.error) setDelayedOn(!!d.data);
   }, [conv.id]);
-  useEffect(() => { load(); const i = setInterval(load, 8000); return () => clearInterval(i); }, [load]);
+  useEffect(() => { load(); const i = setInterval(() => { if (document.visibilityState === "visible") void load(); }, 8000); return () => clearInterval(i); }, [load]);
   // A paused delayed message is shown as a paused bubble; only the message currently being
   // edited is hidden from the timeline while its text sits in the composer — except while it
   // is gliding out (exitingEditId), so Ret does not make the bubble vanish in one frame.

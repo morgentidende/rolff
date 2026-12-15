@@ -4,11 +4,11 @@ In-app **Rapportér** / **Report** still stores only metadata in `report_log` (r
 
 ## Recipient (one-line change)
 
-The inbox is the Edge secret **`REPORT_EMAIL_TO`**. While Rolff is tested, set it to `nicolaipetersen108@gmail.com`. To move reports later (for example to `info@rolffapp.com`) change only that secret and redeploy the `report` function:
+The inbox is the Edge secret **`REPORT_EMAIL_TO`**. While Rolff is tested, set it to `rapport@example.com`. To move reports later (for example to `info@rolffapp.com`) change only that secret and redeploy the `report` function:
 
 ```
-supabase secrets set REPORT_EMAIL_TO=info@rolffapp.com --project-ref dubwlbqazbllnwpsqrjv
-supabase functions deploy report --project-ref dubwlbqazbllnwpsqrjv
+supabase secrets set REPORT_EMAIL_TO=info@rolffapp.com --project-ref <rolff-projekt-ref>
+supabase functions deploy report --project-ref <rolff-projekt-ref>
 ```
 
 If `REPORT_EMAIL_TO` is unset, `FEEDBACK_TO` is used. If neither is a valid address, the report is still saved; the mail failure is logged without content (`report_mail_failed`). The user gets a success response either way.

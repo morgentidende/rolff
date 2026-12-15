@@ -14,7 +14,7 @@ import { planLengthError } from "../_shared/planLimits.ts";
 import { checkPersonLimits } from "../_shared/limits.ts";
 import { checkRules, findBlockedWord, findSmiley, ruleResponse } from "../_shared/rules.ts";
 import { charCount, ModerationTechnicalError, prefilter, resolveSenderLang, timeoutFromEnv, UNCERTAIN_EXPLANATION } from "../_shared/moderation.ts";
-import { ATTACHMENT_DAILY_LIMIT, attachmentKind, blockedAttachmentStatus, checkFile, cleanName, filePromptForLang, MAX_BYTES, openaiFileModerate, parseAttachmentBlocks, validateFileResult } from "../_shared/attachments.ts";
+import { ATTACHMENT_DAILY_LIMIT, attachmentKind, blockedAttachmentStatus, checkFile, cleanName, filePromptForLang, MAX_BYTES, openaiFileModerate, parseAttachmentBlocks, sniff, stripMetadata, validateFileResult } from "../_shared/attachments.ts";
 
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 const sha = async (d: Uint8Array | string) => hex(await crypto.subtle.digest("SHA-256", (typeof d === "string" ? new TextEncoder().encode(d) : d) as BufferSource));
@@ -44,6 +44,9 @@ async function handle(req: Request, slotCtx: Ctx): Promise<Response> {
   const b64s = String(input?.file_b64 ?? "");
   if (b64s.length > Math.ceil(MAX_BYTES / 3) * 4 + 8) return json({ error: "too_large" }, 413);
   let bytes: Uint8Array; try { bytes = Uint8Array.from(atob(b64s), (c) => c.charCodeAt(0)); } catch { return json({ error: "bad_request" }, 400); }
+  // Strip EXIF/GPS/timestamps and other embedded metadata before anything
+  // else (hash, moderation, storage) so the recipient never receives it.
+  const sniffed = sniff(bytes); if (sniffed) bytes = stripMetadata(bytes, sniffed);
 
   const body = caption || `Vedhæftning: ${name}`;
   const reply = normalizeReplyId(input?.reply_to_id);
