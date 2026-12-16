@@ -31,7 +31,7 @@ test('text under the dropdown (da): short bullet list with the same facts (kept 
       'Vælger du en kortere tid, forsvinder ældre beskeder for dig.',
       'De slettes først fra serveren, når alle i samtalen har nået deres egen grænse. Den anden beholder sin kopi, hvis vedkommende har valgt længere tid.',
       '3 dage før får du en mail (og en notifikation, hvis de er slået til).',
-      'Vil du gemme samtalen? Tryk ⋮ i samtalen → Eksportér samtale, eller vælg en længere tid.',
+      'Vil du gemme samtalen? Tryk ... i samtalen → Eksportér samtale, eller vælg en længere tid.',
     ]);
     const txt = items.join(' ');
     for (const part of ['indtil du selv sletter dem eller din konto', 'Vælger du en kortere tid', 'beholder sin kopi', '3 dage før', 'mail', 'notifikation', 'Eksportér samtale', 'længere tid'])
@@ -53,7 +53,7 @@ test('choosing a shorter time saves exactly that choice; choosing the default ag
 });
 
 test('source: English labels, explanation and the new FAQ item exist in da and en without provider names', () => {
-  for (const part of ['Until I delete them (default)', 'Indtil jeg sletter dem (standard)', 'By default you keep your messages until you delete them or your account.', 'Are my old messages deleted automatically?', 'Bliver mine gamle beskeder slettet automatisk?', '3 days before the first messages disappear', '3 dage før de første beskeder forsvinder', 'export the conversation as a PDF', 'Want to save the conversation? Tap ⋮ in the conversation → Export conversation, or choose a longer time.'])
+  for (const part of ['Until I delete them (default)', 'Indtil jeg sletter dem (standard)', 'By default you keep your messages until you delete them or your account.', 'Are my old messages deleted automatically?', 'Bliver mine gamle beskeder slettet automatisk?', '3 days before the first messages disappear', '3 dage før de første beskeder forsvinder', 'export the conversation as a PDF', 'Want to save the conversation? Tap ... in the conversation → Export conversation, or choose a longer time.'])
     assert.ok(APP.includes(part), part);
   const faq = APP.slice(APP.indexOf('function Faq'), APP.indexOf('export const evidenceNote'));
   assert.doesNotMatch(faq.slice(faq.indexOf('Bliver mine gamle'), faq.indexOf('Bliver mine gamle') + 900), /OpenAI|ChatGPT|Gemini|Grok|Claude/i);
