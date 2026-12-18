@@ -16,6 +16,6 @@ Deno.test("Recipient settings have frequency only; composer uses sender plan onl
   const app=await Deno.readTextFile("apps/web/src/App.tsx");
   const settings=app.slice(app.indexOf("function PersonSettings("),app.indexOf("// ---------- Add to home screen"));
   for(const removed of ["Maks. længde på beskeder","Max message length","setLen(","LEN_MIN","max_chars: mc"])if(settings.includes(removed))throw new Error("Retired length control remains");
-  if(!settings.includes("Hvor ofte må der komme en besked")||!settings.includes("p_max_chars: null"))throw new Error("Frequency compatibility contract missing");
+  if(!settings.includes("kunne sende beskeder til dig?")||!settings.includes("p_max_chars: null"))throw new Error("Frequency compatibility contract missing");
   if(!app.includes("effectiveCharLimit(plan)")||app.includes("lim?.max_chars"))throw new Error("Composer still restricted by recipient");
 });
