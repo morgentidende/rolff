@@ -28,7 +28,7 @@ const reset=async()=>{await windowsOff();await query("update invitations set cre
 await query('update push_runtime set enabled=true,vapid_public_key=$1',[pub]);
 await as(U,'select save_my_push($1,$2,$3,null)',[endpoint,pub,auth]);
 // receive times off => always in window
-const windowsOff=async()=>{const s=(await as(U,'select get_my_receive_settings(null) s'))[0].s;await as(U,"select save_my_receive_settings($1,$3::jsonb,'fixed','UTC',null,$2)",[false,s.revision,'[]']);};
+const windowsOff=async()=>{const s=(await as(U,'select get_my_receive_settings(null) s'))[0].s;await as(U,"select save_my_receive_settings($1,$3::jsonb,'auto','UTC','30000000-0000-4000-8000-000000000001',$2)",[false,s.revision,'[]']);};
 await windowsOff();
 
 await test('accepting creates exactly one job for the inviter only, none before acceptance and none for the invitee',async()=>{
@@ -100,19 +100,19 @@ await test('receive times: queued until the conversation\'s window opens, then s
   const g=(await as(U,'select get_my_conversation_receive_settings($1,null) r',[a.conv]))[0].r;
   const dayAfterTomorrow=(((new Date().getUTCDay()+6)%7)+1+2)%7+1;
   const closed=JSON.stringify([{weekday:dayAfterTomorrow,start_minute:0,end_minute:60}]);
-  await as(U,"select save_my_conversation_receive_settings($1,true,$2::jsonb,'fixed','UTC',null,$3,false)",[a.conv,closed,g.revision]);
+  await as(U,"select save_my_conversation_receive_settings($1,true,$2::jsonb,'auto','UTC','30000000-0000-4000-8000-000000000001',$3,false)",[a.conv,closed,g.revision]);
   await as(a.invitee,'select accept_invitation($1)',[a.token]);
   assert.equal((await claim()).length,0,'window closed: nothing is claimed');
   const att=(await query('select * from push_attempts'));assert.equal(att.length,1,'but the attempt is queued');
   assert.equal((await jobs())[0].completed_at,null,'job stays open');
   // open the window
   const g2=(await as(U,'select get_my_conversation_receive_settings($1,null) r',[a.conv]))[0].r;
-  await as(U,"select save_my_conversation_receive_settings($1,false,'[]'::jsonb,'fixed','UTC',null,$2,false)",[a.conv,g2.revision]);
+  await as(U,"select save_my_conversation_receive_settings($1,false,'[]'::jsonb,'auto','UTC','30000000-0000-4000-8000-000000000001',$2,false)",[a.conv,g2.revision]);
   const w=await claim();assert.equal(w.length,1,'window open: now claimed');assert.equal((await prepare(w[0])).accept.c,a.conv);
   // 24-hour limit
   await reset();const b=await invite({accept:false});
   const gb=(await as(U,'select get_my_conversation_receive_settings($1,null) r',[b.conv]))[0].r;
-  await as(U,"select save_my_conversation_receive_settings($1,true,$2::jsonb,'fixed','UTC',null,$3,false)",[b.conv,closed,gb.revision]);
+  await as(U,"select save_my_conversation_receive_settings($1,true,$2::jsonb,'auto','UTC','30000000-0000-4000-8000-000000000001',$3,false)",[b.conv,closed,gb.revision]);
   await as(b.invitee,'select accept_invitation($1)',[b.token]);
   await query("update notification_jobs set created_at=clock_timestamp()-interval '25 hours'");
   assert.equal((await claim()).length,0);assert.ok((await jobs())[0].completed_at,'expired job is closed, not sent');

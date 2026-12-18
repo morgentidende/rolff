@@ -2,26 +2,19 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { env, delay, button, label, click, openConversation, openTimes, webRoot, AUTOSAVE_MS, waitUntil, waitSaved, closeTimes, toastPill } = require('./support.cjs');
 const label0 = label;
-// The long timezone list is built while the browser is idle (that is what keeps the card fast), so tests wait for it.
-async function zoneEl(d, sel = '#timezone-results') {
-  for (let i = 0; i < 100 && !d.querySelector(sel); i++) await delay(50);
-  const el = d.querySelector(sel); assert.ok(el, 'timezone picker appears: ' + sel); return el;
-}
 const enableSwitch = (d) => d.querySelector('.times-enable button[role=switch]');
+async function changeFirstStart(d, w, minutes) {
+  const sel = d.querySelector('.dayrow select');
+  assert.ok(sel, 'first time select');
+  sel.value = String(minutes);
+  sel.dispatchEvent(new w.Event('change', { bubbles: true }));
+  await delay(25);
+}
 async function turnOn(d) {
   const sw = enableSwitch(d);
   assert.ok(sw, 'Slå modtagetider til');
   if (sw.getAttribute('aria-checked') !== 'true') await click(sw);
 }
-const zoneOptions = (d) => [...d.querySelectorAll('#timezone-results [role=option]')];
-const zoneValue = (d) => d.querySelector('#timezone-results [aria-selected="true"]')?.getAttribute('data-zone') ?? '';
-async function pickZone(d, zone) {
-  const opt = zoneOptions(d).find((o) => o.getAttribute('data-zone') === zone);
-  assert.ok(opt, 'zone option: ' + zone);
-  await click(opt);
-}
-
-
 test('front-page menu no longer has Modtagetider; conversation menu does', { timeout: 10000 }, async () => {
   const fixture = await env(false);
   const { d } = fixture;
@@ -59,7 +52,9 @@ test('enabling modtagetider prefills Mon-Sun 18-19 as seven fixed day rows', { t
     assert.equal(toggle.getAttribute('aria-checked'), 'true', 'toggle on');
     assert.ok(d.querySelector('.times-details').classList.contains('is-open'), 'details expand when on');
     assert.equal(d.querySelectorAll('.dayrow').length, 7, 'one row per weekday');
-    assert.match(d.querySelector('#days-hint-on').textContent, /Uden for tiderne venter nye beskeder/);
+    assert.match(d.querySelector('#days-hint-on').textContent, /kun får nye beskeder i de tidsrum, du vælger her/);
+    assert.match(d.querySelector('#days-hint-on').textContent, /når frem, når næste tidsrum begynder/);
+    assert.match(d.querySelector('#days-hint-on').textContent, /følger altid telefonens tidszone/);
     const labels = [...d.querySelectorAll('.day-label')].map(n => n.textContent.trim());
     assert.deepEqual(labels, ['Mandag', 'Tirsdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lørdag', 'Søndag']);
     const on = [...d.querySelectorAll('.dayrow .toggle-switch')].every(b => b.getAttribute('aria-checked') === 'true');
@@ -127,59 +122,23 @@ test('start = end is explained and not saved; overnight windows are allowed and 
   } finally { await fixture.close(); }
 });
 
-test('timezone picker is always visible when a fixed zone is on', { timeout: 10000 }, async () => {
+test('no timezone choice anywhere: a saved fixed zone just opens the week, times follow the device', { timeout: 10000 }, async () => {
   const fixture = await env(false);
   const { d, w } = fixture;
   try {
-    await openTimes(d, w, { enabled: true, mode: 'fixed' });
-    assert.ok(!d.querySelector('.timezone-summary'), 'no redundant current-zone row');
-    assert.ok(![...d.querySelectorAll('button')].some(b => /^(Luk valg|Skift|Close choices|Change)$/.test(b.textContent.trim())));
-    const fieldset = d.querySelector('#timezone-choices');
-    assert.ok(fieldset, 'Vælg tidszone is visible without expanding');
-    assert.match(fieldset.querySelector('legend').textContent, /Vælg tidszone/);
-    const list = await zoneEl(d);
-    assert.equal(list.getAttribute('role'), 'listbox');
-    assert.equal(zoneValue(d), 'Europe/Copenhagen');
-    assert.ok(list.querySelector('[aria-selected="true"] .tz-option-check svg'), 'selected row has a check icon');
-    assert.ok(!/Opdateres, når du åbner/.test(d.querySelector('.times').textContent));
-  } finally { await fixture.close(); }
-});
-
-test('timezone list starts with UTC, shows UTC offsets, and can save UTC', { timeout: 10000 }, async () => {
-  const fixture = await env(false);
-  const { d, w } = fixture;
-  try {
-    await openTimes(d, w, { enabled: true, mode: 'fixed' });
-    await zoneEl(d);
-    const values = zoneOptions(d).map(o => o.getAttribute('data-zone'));
-    const labels = zoneOptions(d).map(o => o.textContent.trim());
-    assert.equal(values[0], 'UTC');
-    assert.equal(labels[0], 'UTC');
-    assert.ok(values.length > 300, 'full IANA list, got ' + values.length);
-    assert.ok(values.includes('Europe/Copenhagen'));
-    const cph = labels[values.indexOf('Europe/Copenhagen')];
-    assert.match(cph, /UTC[+-]\d/);
-    assert.match(cph, /København/);
+    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'America/New_York' });
+    assert.ok(d.querySelector('.times'), 'sheet shows receive settings');
+    assert.equal(d.querySelectorAll('.dayrow').length, 7, 'the week is shown');
+    assert.ok(!d.querySelector('#timezone-choices'), 'no timezone fieldset');
+    assert.ok(!d.querySelector('#timezone-results'), 'no timezone list');
+    assert.ok(!d.querySelector('#timezone-search'), 'no timezone search');
+    assert.ok(!d.querySelector('input[name=timezone-mode]'), 'no auto/fixed radio choice');
+    assert.ok(!/fast tidszone/.test(d.querySelector('.times').textContent), 'fixed timezone is not mentioned');
     const before = w.__receiveSaves ?? 0;
-    await pickZone(d, 'UTC');
+    await changeFirstStart(d, w, 17 * 60);
     await waitSaved(w, before);
-    assert.equal(w.__receiveLastSave.timezone, 'UTC');
-  } finally { await fixture.close(); }
-});
-
-test('timezone search filters the long list', { timeout: 10000 }, async () => {
-  const fixture = await env(false);
-  const { d, w } = fixture;
-  try {
-    await openTimes(d, w, { enabled: true, mode: 'fixed' });
-    const input = await zoneEl(d, '#timezone-search');
-    Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype, 'value').set.call(input, 'københavn');
-    input.dispatchEvent(new w.Event('input', { bubbles: true }));
-    for (let i = 0; i < 100 && zoneOptions(d).length > 30; i++) await delay(50);
-    const values = zoneOptions(d).map(o => o.getAttribute('data-zone'));
-    assert.ok(values.includes('Europe/Copenhagen'));
-    assert.ok(!values.includes('UTC'));
-    assert.ok(values.length < 30, 'search should narrow the list, got ' + values.length);
+    assert.equal(w.__receiveLastSave.mode, 'auto');
+    assert.equal(w.__receiveLastSave.timezone, w.Intl.DateTimeFormat().resolvedOptions().timeZone);
   } finally { await fixture.close(); }
 });
 
@@ -263,49 +222,6 @@ test('the week is edited like Google Business: Åben/Lukket, from–to, extra wi
   } finally { await fixture.close(); }
 });
 
-test('the chosen timezone is shown in the larger row text for fixed and for device zone, also when reopened', { timeout: 10000 }, async () => {
-  const fixture = await env(false);
-  const { d, w } = fixture;
-  try {
-    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'America/New_York' });
-    const chosen = d.querySelector('.tz-chosen');
-    assert.ok(chosen, 'fixed row shows the chosen zone');
-    assert.match(chosen.textContent, /^UTC-[45] · New York/);
-    assert.ok(chosen.closest('label').textContent.includes('Brug en fast tidszone'), 'zone sits inside the fixed row');
-    assert.ok(!d.querySelector('.timezone-detected'), 'no device line while fixed is chosen');
-    await zoneEl(d);
-    const before = w.__receiveSaves ?? 0;
-    await pickZone(d, 'Africa/Douala'); await delay(25);
-    assert.match(d.querySelector('.tz-chosen').textContent, /Douala – Cameroun/);
-    await waitSaved(w, before);
-    // Close and reopen the card: the saved zone is shown again at once.
-    await closeTimes(d);
-    await delay(300);
-    await click(label0(d, 'Menu'));
-    await click(button(d, 'Modtagetider'));
-    await delay(40);
-    assert.match(d.querySelector('.tz-chosen').textContent, /Douala – Cameroun/);
-    // Device timezone option shows the device zone in the same readable style.
-    await click(d.querySelector('input[name=timezone-mode][value=auto]'));
-    assert.ok(d.querySelector('.tz-value.timezone-detected'));
-    assert.ok(!d.querySelector('.tz-chosen'), 'fixed zone line is gone while the device zone is followed');
-  } finally { await fixture.close(); }
-});
-
-test('the long timezone list is not built or rendered until a fixed timezone is chosen', { timeout: 10000 }, async () => {
-  const fixture = await env(false);
-  const { d, w } = fixture;
-  try {
-    await openTimes(d, w, { enabled: true, mode: 'auto', timezone: 'Europe/Copenhagen' });
-    assert.ok(!d.querySelector('#timezone-results'), 'no listbox while following the device');
-    assert.ok(!d.querySelector('#timezone-search'));
-    assert.equal(d.querySelectorAll('.dayrow').length, 7, 'the card itself is complete without it');
-    await click(d.querySelector('input[name=timezone-mode][value=fixed]'));
-    await delay(30);
-    assert.ok(zoneOptions(await zoneEl(d)).length > 300);
-  } finally { await fixture.close(); }
-});
-
 test('the card has no Gem footer; time selects keep the shared chevron', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(webRoot, 'src/styles.css'), 'utf8');
   assert.doesNotMatch(css, /\.times-save\{/);
@@ -320,47 +236,21 @@ test('the card has no Gem footer; time selects keep the shared chevron', () => {
   assert.match(css, /\.times-details\.is-open\{grid-template-rows:1fr\}/);
   assert.match(css, /\.day-ranges\.is-open\{grid-template-rows:1fr\}/);
   assert.match(css, /prefers-reduced-motion:reduce\)\{\.times-details,\.day-ranges\{transition:none\}/);
-  assert.match(css, /\.tz-option-row\{[^}]*min-height:44px/);
-  assert.match(css, /\.tz-option-row\.is-selected\{background:color-mix\(in srgb,var\(--accent\)/);
-  assert.doesNotMatch(css, /timezone-choices select\[size\]/);
 });
-
-test('the timezone list is a custom listbox: keyboard, aria-selected and no native select', { timeout: 10000 }, async () => {
-  const fixture = await env(false);
-  const { d, w } = fixture;
-  try {
-    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
-    const list = await zoneEl(d);
-    await delay(30);
-    assert.equal(d.querySelectorAll('#timezone-results, #timezone-results select').length, 1, 'no native multi-row select');
-    assert.equal(list.tagName, 'DIV');
-    const selected = list.querySelector('[aria-selected="true"]');
-    assert.equal(selected.getAttribute('data-zone'), 'Europe/Copenhagen');
-    list.focus();
-    list.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
-    await delay(40);
-    assert.match(list.getAttribute('aria-activedescendant') || '', /timezone-opt-UTC$/, 'Home moves the active option to UTC');
-    list.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-    await delay(40);
-    assert.equal(zoneValue(d), 'UTC', 'Enter selects the active option');
-    const css = require('node:fs').readFileSync(require('node:path').join(webRoot, 'src/styles.css'), 'utf8');
-    assert.match(css, /\.tz-list::-webkit-scrollbar/);
-  } finally { await fixture.close(); }
-});
-
 
 test('a change is debounced and not saved immediately', { timeout: 10000 }, async () => {
   const fixture = await env(false);
   const { d, w } = fixture;
   try {
-    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
-    await zoneEl(d);
+    await openTimes(d, w, { enabled: true, windows: [{ weekday: 1, start_minute: 1080, end_minute: 1140 }] });
     const before = w.__receiveSaves ?? 0;
-    await pickZone(d, 'UTC');
+    await changeFirstStart(d, w, 17 * 60);
     await delay(Math.max(200, AUTOSAVE_MS - 350));
     assert.equal(w.__receiveSaves ?? 0, before, 'still waiting for the debounce');
     await waitSaved(w, before);
-    assert.equal(w.__receiveLastSave.timezone, 'UTC');
+    assert.equal(w.__receiveLastSave.mode, 'auto');
+    assert.equal(w.__receiveLastSave.timezone, w.Intl.DateTimeFormat().resolvedOptions().timeZone);
+    assert.deepEqual(JSON.parse(JSON.stringify(w.__receiveLastSave.windows)), [{ weekday: 1, start_minute: 1020, end_minute: 1140 }]);
   } finally { await fixture.close(); }
 });
 
@@ -368,10 +258,9 @@ test('closing the card flushes a pending save at once and shows the saved pill',
   const fixture = await env(false);
   const { d, w } = fixture;
   try {
-    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
-    await zoneEl(d);
+    await openTimes(d, w, { enabled: true, windows: [{ weekday: 1, start_minute: 1080, end_minute: 1140 }] });
     const before = w.__receiveSaves ?? 0;
-    await pickZone(d, 'UTC');
+    await changeFirstStart(d, w, 17 * 60);
     await closeTimes(d);
     await waitSaved(w, before, 'close flushes without waiting for the debounce');
     await waitUntil(() => toastPill(d)?.classList.contains('is-shown'), 'saved pill is shown');
@@ -420,11 +309,11 @@ test('English close pill uses the shared saved wording', { timeout: 10000 }, asy
   const fixture = await env(false, false, { lang: 'en' });
   const { d, w } = fixture;
   try {
-    await openTimes(d, w, { enabled: true, mode: 'fixed', timezone: 'Europe/Copenhagen' });
+    await openTimes(d, w, { enabled: true, windows: [{ weekday: 1, start_minute: 1080, end_minute: 1140 }] });
     assert.equal(d.querySelector('.sheet h2')?.textContent, 'Receive times');
-    await zoneEl(d);
+    assert.match(d.querySelector('#days-hint-on').textContent, /always follow your phone’s timezone/);
     const before = w.__receiveSaves ?? 0;
-    await pickZone(d, 'UTC');
+    await changeFirstStart(d, w, 17 * 60);
     await closeTimes(d);
     await waitSaved(w, before);
     await waitUntil(() => toastPill(d)?.classList.contains('is-shown'), 'EN saved pill is shown');

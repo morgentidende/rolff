@@ -2,6 +2,8 @@
 // No grants, trigger changes, fixture approval wrapper or direct message/delivery inserts.
 // Receive times now require at least one window. A window three weekdays away (UTC) is
 // "closed right now" without depending on the minute the test runs.
+// Receive times follow the device timezone only (mode 'auto'); a save without a
+// device id is rejected with device_required, so the fixture saves as a test device.
 export function closedWindows(now=new Date()){const today=((now.getUTCDay()+6)%7)+1;return JSON.stringify([{weekday:((today+2)%7)+1,start_minute:0,end_minute:60}]);}
 export async function notificationFixture(db,sender,recipient){
  const rows=async(sql,p=[])=>(await db.query(sql,p)).rows;
@@ -16,6 +18,6 @@ export async function notificationFixture(db,sender,recipient){
  const commit=async(id,text,key)=>(await service('select * from commit_message_reply($1,$2,$3,$4,$5,null)',[id,sender,conv,text,key]))[0];
  let sequence=0;
  const message=async()=>{const text=`Synthetic notification message ${++sequence}`;await service('select * from prepare_send($1,$2,$3)',[sender,conv,text]);const p=await snapshot();return(await commit(await issue(text,p.revision),text,`synthetic-notification-${conv}-${sequence}`)).message_id;};
- const window=async(enabled=true)=>{const s=(await owner(recipient,'select get_my_receive_settings(null) s'))[0].s;await owner(recipient,"select save_my_receive_settings($1,$3::jsonb,'fixed','UTC',null,$2)",[enabled,s.revision,enabled?closedWindows():'[]']);};
+ const window=async(enabled=true)=>{const s=(await owner(recipient,'select get_my_receive_settings(null) s'))[0].s;await owner(recipient,"select save_my_receive_settings($1,$3::jsonb,'auto','UTC','30000000-0000-4000-8000-000000000001',$2)",[enabled,s.revision,enabled?closedWindows():'[]']);};
  return{conv,owner,service,message,window,snapshot,issue,commit,digest};
 }

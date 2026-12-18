@@ -18,7 +18,7 @@ await as(U,'select set_invitation_alias($1,$2)',[inv.invitation_id,'Far']);
 await as(V,'select accept_invitation($1)',[inv.token]);
 const conv=inv.conversation_id;
 // receive times off for U
-const s=(await as(U,'select get_my_receive_settings(null) s'))[0].s;await as(U,"select save_my_receive_settings($1,$3::jsonb,'fixed','UTC',null,$2)",[false,s.revision,'[]']);
+const s=(await as(U,'select get_my_receive_settings(null) s'))[0].s;await as(U,"select save_my_receive_settings($1,$3::jsonb,'auto','UTC','30000000-0000-4000-8000-000000000001',$2)",[false,s.revision,'[]']);
 const digest=async t=>(await query("select encode(extensions.digest($1,'sha256'),'hex') h",[t]))[0].h;
 let n=0;
 const message=async()=>{const text=`Synthetic message ${++n}`;await svc('select * from prepare_send($1,$2,$3)',[sender,conv,text]);const snap=(await svc('select recipient_filter_snapshot($1,$2) s',[conv,sender]))[0].s;
