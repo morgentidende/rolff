@@ -1,6 +1,6 @@
 // POST {password} -> the caller's OWN data (GDPR art. 15) as JSON. Requires re-authentication and is
-// rate limited (3 per 24h, in SQL). Messages come via the caller's own JWT (get_messages rules), so
-// nothing the caller cannot see in the app is included. The files (JSON/CSV/ZIP) are built on the device.
+// rate limited (1 per 24h, in SQL). Messages come via the caller's own JWT (get_messages rules), so
+// nothing the caller cannot see in the app is included. The readable PDF is built on the device.
 // Logs never contain content.
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { authed, cors, json } from "../_shared/http.ts";
