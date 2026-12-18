@@ -31,7 +31,7 @@ await test('another account cannot revoke owner binding',async()=>{await as(V,'s
 const fixture=await notificationFixture(db,V,U);const {conv,message}=fixture;
 const blockWindow=fixture.window;
 let M;await test('pending delivery does not create a job or claim',async()=>{await blockWindow();M=await message();assert.equal((await svc('select push_release_tick() n'))[0].n,0);assert.equal((await claim()).length,0);assert.equal((await query('select released_at from message_deliveries where message_id=$1',[M]))[0].released_at,null);});
-await test('settings save does not release or enqueue',async()=>{await as(U,"select save_my_receive_settings(false,'[]','fixed','UTC',null,1)");assert.equal((await query('select count(*)::int n from notification_jobs'))[0].n,0);});
+await test('settings save does not release or enqueue',async()=>{await as(U,"select save_my_receive_settings(false,'[]','auto','UTC','30000000-0000-4000-8000-000000000001',1)");assert.equal((await query('select count(*)::int n from notification_jobs'))[0].n,0);});
 let work;await test('normal scheduler releases then atomically claims',async()=>{assert.equal((await svc('select push_release_tick() n'))[0].n,1);const w=await claim();assert.equal(w.length,1);work=w[0];assert.equal(work.subscription_id,S);assert((await prepare(work)).endpoint===endpoint);});
 await test('second claimant cannot take leased job',async()=>assert.equal((await claim()).length,0));
 await test('lease token fences prepare and finish',async()=>{const stale={...work,lease:'10000000-0000-4000-8000-000000000001'};assert.equal(await prepare(stale),null);await finish(stale,'accepted');assert.equal((await query('select done_at from push_attempts'))[0].done_at,null);});

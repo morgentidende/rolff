@@ -80,7 +80,7 @@ const reset=async()=>{await query('delete from notification_jobs');await query('
 const setRet=(uid,r)=>as(uid,'select set_my_data_prefs(false,$1)',[r]);
 const pushOn=async()=>{await as(U,'select save_my_push($1,$2,$3,null)',[endpoint,pub,auth]);};
 await pushOn();
-const windowsOff=async()=>{const s=(await as(U,'select get_my_receive_settings(null) s'))[0].s;await as(U,"select save_my_receive_settings($1,$3::jsonb,'fixed','UTC',null,$2)",[false,s.revision,'[]']);};
+const windowsOff=async()=>{const s=(await as(U,'select get_my_receive_settings(null) s'))[0].s;await as(U,"select save_my_receive_settings($1,$3::jsonb,'auto','UTC','30000000-0000-4000-8000-000000000001',$2)",[false,s.revision,'[]']);};
 await windowsOff();
 
 await test('keep forever is the default: no row -> get_my_privacy says unlimited; nothing ever expires, nothing is warned',async()=>{
@@ -169,7 +169,7 @@ await test('receive times: the notice waits for the global window; mute of a cha
   assert.ok(await prepare(w[0]));await as(U,'select clear_my_conversation_mute($1)',[conv]);
   await reset();await setRet(U,'1y');await msg('364 days');
   const s=(await as(U,'select get_my_receive_settings(null) s'))[0].s;
-  await as(U,"select save_my_receive_settings($1,$3::jsonb,'fixed','UTC',null,$2)",[true,s.revision,closedWindows()]);
+  await as(U,"select save_my_receive_settings($1,$3::jsonb,'auto','UTC','30000000-0000-4000-8000-000000000001',$2)",[true,s.revision,closedWindows()]);
   await svc('select * from claim_retention_warnings()');assert.equal((await claimPush()).length,0,'outside the window: queued, not sent');
   assert.equal((await jobs())[0].completed_at,null);
   await windowsOff();assert.equal((await claimPush()).length,1,'window open');
