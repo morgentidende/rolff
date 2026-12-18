@@ -1,5 +1,5 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { listTime, previewText } from "../../apps/web/src/convList.ts";
+import { listDate, listTime, previewText } from "../../apps/web/src/convList.ts";
 
 const now = new Date(2026, 10, 9, 13, 45);
 Deno.test("list time: today HH:MM, yesterday I går, older date (browser-local)", () => {
@@ -10,6 +10,13 @@ Deno.test("list time: today HH:MM, yesterday I går, older date (browser-local)"
   assertEquals(listTime(new Date(2026, 10, 7, 12, 0).toISOString(), "da", now), "07.11.26");
   assertEquals(listTime(null, "da", now), "");
   assertEquals(listTime("not a date", "da", now), "");
+});
+Deno.test("list date: always dd.mm.yy, empty for missing or invalid input", () => {
+  assertEquals(listDate(new Date(2026, 11, 12, 15, 46).toISOString(), "da"), "12.12.26");
+  assertEquals(listDate(new Date(2026, 0, 3, 9, 0).toISOString(), "en"), "03/01/26"); // en-GB slashes, same as listTime
+  assertEquals(listDate(null, "da"), "");
+  assertEquals(listDate(undefined, "da"), "");
+  assertEquals(listDate("not a date", "da"), "");
 });
 Deno.test("list time: yesterday across month boundary", () => {
   assertEquals(listTime(new Date(2026, 9, 31, 22, 0).toISOString(), "da", new Date(2026, 10, 1, 9, 0)), "I går");
