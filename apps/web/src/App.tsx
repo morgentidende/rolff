@@ -56,7 +56,7 @@ import { dayLabel, groupMessagesByDay } from "./daySeparator";
 
 import { labelOf, convDisplay, isPendingOnly } from "./convDisplay";
 import { PendingInviteMenu } from "./PendingInviteMenu";
-import { listTime, previewText, type ConvPreview } from "./convList";
+import { listDate, listTime, previewText, type ConvPreview } from "./convList";
 import { cleanExplanation } from "./blockExplanation";
 import { attachmentMedia, blockedNoticeText, smileyBlock } from "./blockedCopy";
 
@@ -68,7 +68,7 @@ export function writerCount(c: { role: string; left_at?: string | null; others?:
   return me + (c.others ?? []).filter((o) => isWriterRole(o.role)).length;
 }
 export const hasTwoWriters = (c: Parameters<typeof writerCount>[0]) => writerCount(c) === 2;
-type Conv = { id: string; role: string; members: number; others: Other[]; color: string | null; pending_invitee?: string | null; pending_invitation_id?: string | null; pending_alias?: string | null; left_at?: string | null };
+type Conv = { id: string; role: string; members: number; others: Other[]; color: string | null; pending_invitee?: string | null; pending_invitation_id?: string | null; pending_alias?: string | null; pending_invited_at?: string | null; left_at?: string | null };
 const convLabel = (c: Conv, da: boolean) => convDisplay(c, da).title;
 /** Who can be given a private nickname in this conversation: the members, or - before anyone accepted - the invitation. */
 const renameTargets = (c: Conv): Other[] => c.others?.length ? c.others
@@ -76,7 +76,7 @@ const renameTargets = (c: Conv): Other[] => c.others?.length ? c.others
 type Msg = Message;
 const count = (s: string) => [...s].length;
 
-type Peek = { inviter_email: string; invitee_email: string; expires_at: string };
+type Peek = { inviter_email: string; invitee_email: string; expires_at: string; withdrawn?: boolean };
 // Invite link: #invite=TOKEN. Kept in sessionStorage until accepted, then removed from URL.
 function readInviteToken(): string | null {
   const m = location.hash.match(/invite=([0-9a-f]{16,128})/);
@@ -167,11 +167,13 @@ export function App() {
   }, [inviteToken]);
   useEffect(() => {
     if (!session || !inviteToken) return;
-    callFn("invitation", { action: "accept", token: inviteToken }).then((r) => {
+    callFn("invitation", { action: "accept", token: inviteToken }).then(async (r) => {
       sessionStorage.removeItem("invite"); setInviteToken(null);
-      if (r.status === 200) supabase.rpc("list_my_conversations").then(({ data }) => { const c = ((data as Conv[]) ?? []).find((x) => x.id === r.data?.data); if (c) setConv(c); });
-      setInviteMsg(r.status === 200 ? (da ? "Du er nu med i samtalen." : "You have joined the conversation.")
-        : (da ? "Invitationen kunne ikke bruges. Den kan være udløbet, brugt eller sendt til en anden e-mail. Er der kommet en ny deltager i samtalen, skal den også godkende – så får du en ny mail med et nyt link." : "The invitation could not be used. It may be expired, used, or meant for another email. If someone new joined the conversation, they must approve too – you will then get a new email with a new link."));
+      if (r.status === 200) { supabase.rpc("list_my_conversations").then(({ data }) => { const c = ((data as Conv[]) ?? []).find((x) => x.id === r.data?.data); if (c) setConv(c); }); setInviteMsg(da ? "Du er nu med i samtalen." : "You have joined the conversation."); return; }
+      // A withdrawn invitation gets its own message, not the generic one: the sender cancelled it.
+      const pk = ((await supabase.rpc("peek_invitation", { p_token: inviteToken })).data as Peek[] ?? [])[0];
+      if (pk?.withdrawn) { setInviteMsg(da ? `${pk.inviter_email} har aflyst sin invitation.` : `${pk.inviter_email} has cancelled their invitation.`); return; }
+      setInviteMsg(da ? "Invitationen kunne ikke bruges. Den kan være udløbet, brugt eller sendt til en anden e-mail. Er der kommet en ny deltager i samtalen, skal den også godkende – så får du en ny mail med et nyt link." : "The invitation could not be used. It may be expired, used, or meant for another email. If someone new joined the conversation, they must approve too – you will then get a new email with a new link.");
     });
   }, [session, inviteToken]);
   useEffect(() => {
@@ -793,7 +795,9 @@ function Auth({ lang, peek, onForgot }: { lang: Lang; peek?: Peek | null; onForg
   return (
     <div className="card">
       <div style={{ textAlign: "center" }}><img src="./icons/rolff-192.png" alt="Rolff logo" width={96} height={96} style={{ borderRadius: 22 }} /><h1 style={{ marginTop: 8 }}>Rolff</h1></div>
-      {peek ? <div className="notice"><strong>{lang === "da" ? `${peek.inviter_email} har inviteret dig.` : `${peek.inviter_email} invited you.`}</strong> {lang === "da" ? "Vælg en adgangskode for at komme ind i samtalen. Har du allerede en konto, så log ind." : "Choose a password to join. Already have an account? Log in."}<p className="meta" style={{ marginBottom: 0 }}>{evidenceNote(lang)} {emailVisibleNote(lang)}</p></div>
+      {peek ? (peek.withdrawn
+        ? <div className="notice" role="alert"><strong>{lang === "da" ? `${peek.inviter_email} har aflyst sin invitation.` : `${peek.inviter_email} has cancelled their invitation.`}</strong></div>
+        : <div className="notice"><strong>{lang === "da" ? `${peek.inviter_email} har inviteret dig.` : `${peek.inviter_email} invited you.`}</strong> {lang === "da" ? "Vælg en adgangskode for at komme ind i samtalen. Har du allerede en konto, så log ind." : "Choose a password to join. Already have an account? Log in."}<p className="meta" style={{ marginBottom: 0 }}>{evidenceNote(lang)} {emailVisibleNote(lang)}</p></div>)
         : peek === null ? <div className="notice" role="alert">{lang === "da" ? "Invitationen er ugyldig, udløbet eller allerede brugt." : "The invitation is invalid, expired or already used."}</div> : null}
       {new URLSearchParams(location.search).has("deleted") && <div className="notice" role="status">{lang === "da" ? "Din konto er slettet." : "Your account has been deleted."}</div>}
       <div className="notice" role="note"><strong>{t.demoWarn}</strong></div>
@@ -972,7 +976,7 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
   /** "Annullér invitation": confirm, then revoke the open invitation and drop the empty row (nothing is sent to the invitee). */
   const cancelInvite = async (c: ConvRow) => {
     const who = convDisplay(c, da).title;
-    const ok = await confirmDialog({ title: da ? "Annullér invitationen?" : "Cancel the invitation?", body: da ? `${who} bliver ikke inviteret. Du kan sende en ny senere.` : `${who} will not be invited. You can send a new one later.`,
+    const ok = await confirmDialog({ title: da ? "Annullér invitationen?" : "Cancel the invitation?", body: da ? `${who} kan ikke længere acceptere invitationen, og linket holder op med at virke. Du kan sende en ny invitation senere.` : `${who} will no longer be able to accept the invitation, and the link stops working. You can send a new invitation later.`,
       confirm: da ? "Annullér invitation" : "Cancel invitation", cancel: da ? "Behold" : "Keep", danger: true });
     if (!ok || !c.pending_invitation_id) return;
     const { error } = await supabase.rpc("cancel_pending_invitation", { inv: c.pending_invitation_id });
@@ -993,7 +997,7 @@ function Home({ uid, lang, open, invite, rename, refreshKey }: { uid: string; la
         <p className="meta">{da ? "Inviter den person, du vil skrive med – fx den anden forælder. I får en fælles samtale, så snart invitationen er taget imod." : "Invite the person you want to write with – e.g. the other parent. You get a shared conversation as soon as the invitation is accepted."}</p>
         <button type="button" className="invite-btn invite-btn-lg" aria-haspopup="dialog" onClick={invite}><InviteIcon />{da ? "Invitér til Rolff" : "Invite to Rolff"}</button></div>}
       {!!convs?.length && <ul className="convitems">
-        {convs.map((c) => { const d = convDisplay(c, da); const prev = previewText(c, da); const time = listTime(c.last_at, lang, now); const blockedRow = blocks.includes(c.id); const mutedRow = !!activeMute(mutes, c.id, muteNow); return (
+        {convs.map((c) => { const d = convDisplay(c, da, listDate(c.pending_invited_at, lang)); const prev = previewText(c, da); const time = listTime(c.last_at, lang, now); const blockedRow = blocks.includes(c.id); const mutedRow = !!activeMute(mutes, c.id, muteNow); return (
           <li key={c.id} className="convrow">
             <ColorDot lang={lang} conv={c} label={d.title} initial={d.initial} changed={(col) => setConvs((convs ?? []).map((x) => x.id === c.id ? { ...x, color: col } : x))} />
             <ContactButton open={() => (isPendingOnly(c) ? setPendingMenu(c) : open(c))} onPrime={isPendingOnly(c) ? undefined : () => { void loadCachedMessages(uid, c.id); prefetchInvites(c.id); }} rename={() => { dropHint(); if (isPendingOnly(c)) setPendingMenu(c); else rename(renameTargets(c)); }}>
@@ -1461,7 +1465,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     if (action === "decline") {
       const withdraw = !!iv?.mine && !!iv?.i_consented; const who = iv?.invitee_email ?? (da ? "personen" : "this person");
       const ok = await confirmDialog(withdraw
-        ? { title: da ? "Træk invitationen tilbage?" : "Withdraw the invitation?", body: da ? `${who} bliver ikke inviteret. Du kan sende en ny senere.` : `${who} will not be invited. You can send a new one later.`, confirm: da ? "Træk tilbage" : "Withdraw", cancel: da ? "Annuller" : "Cancel", danger: true }
+        ? { title: da ? "Træk invitationen tilbage?" : "Withdraw the invitation?", body: da ? `${who} kan ikke længere acceptere invitationen, og linket holder op med at virke. Du kan sende en ny invitation senere.` : `${who} will no longer be able to accept the invitation, and the link stops working. You can send a new invitation later.`, confirm: da ? "Træk tilbage" : "Withdraw", cancel: da ? "Annuller" : "Cancel", danger: true }
         : { title: da ? "Afvis invitationen?" : "Reject the invitation?", body: da ? `Ét afslag stopper invitationen af ${who}.` : `One rejection stops the invitation of ${who}.`, confirm: da ? "Afvis" : "Reject", cancel: da ? "Annuller" : "Cancel", danger: true });
       if (!ok) return;
     }
@@ -1488,7 +1492,7 @@ function Chat({ session, lang, conv, back, openPlans, planKey, rename, menuButto
     // On Android 13+ the system already confirms the copy; show the link field with the 72-hour note instead of a second pill.
     return ok && !(await osShowsClipboardConfirmAsync()) ? null : link;
   };
-  const d = convDisplay({ others, pending_invitee: conv.pending_invitee, pending_alias: conv.pending_alias }, da); const label = d.title;
+  const d = convDisplay({ others, pending_invitee: conv.pending_invitee, pending_alias: conv.pending_alias }, da, listDate(conv.pending_invited_at, lang)); const label = d.title;
   const replyWho = (m: Pick<ReplyTarget, "mine" | "sender_id" | "sender_name" | "sender_email">) => {
     if (m.mine) return da ? "dig selv" : "yourself";
     const o = (others ?? []).find((x) => x.user_id === m.sender_id);
