@@ -54,7 +54,7 @@ test('Beskedfrekvens: closing after a change flushes a save and shows the saved 
   try {
     await click(d.querySelector('.convbtn')); await delay(40);
     await click(label(d, 'Menu')); await click(button(d, 'Beskedfrekvens')); await delay(40);
-    const min = [...d.querySelectorAll('.person-settings .choice')].find(c => c.textContent.includes('1 pr. minut'));
+    const min = [...d.querySelectorAll('.person-settings .choice')].find(c => c.textContent.includes('Højest 1 hvert minut'));
     assert.ok(min, '1 per minute choice');
     await click(min.querySelector('input')); await delay(30);
     await click(d.querySelector('.sheet [aria-label="Luk"], .sheet [aria-label="Close"]'));
@@ -72,7 +72,7 @@ test('Beskedfrekvens: a failed save shows the error pill on close', { timeout: 8
   try {
     await click(d.querySelector('.convbtn')); await delay(40);
     await click(label(d, 'Menu')); await click(button(d, 'Beskedfrekvens')); await delay(40);
-    const min = [...d.querySelectorAll('.person-settings .choice')].find(c => c.textContent.includes('1 pr. minut'));
+    const min = [...d.querySelectorAll('.person-settings .choice')].find(c => c.textContent.includes('Højest 1 hvert minut'));
     await click(min.querySelector('input')); await delay(30);
     await click(d.querySelector('.sheet [aria-label="Luk"], .sheet [aria-label="Close"]'));
     await delay(80);
