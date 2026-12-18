@@ -47,7 +47,7 @@ export async function testPendingInvitationAlias({ db, as, svc, t, assert, rejec
     const cols = (await db.query(`select column_name from information_schema.columns where table_schema='public' and table_name='invitation_aliases'`)).rows.map(r => r.column_name);
     assert.ok(cols.includes('alias'));
     const peek = (await as(Q, `select * from peek_invitation($1)`, [token]))[0];
-    assert.deepEqual(Object.keys(peek).sort(), ['expires_at', 'invitee_email', 'inviter_email']);
+    assert.deepEqual(Object.keys(peek).sort(), ['expires_at', 'invitee_email', 'inviter_email', 'withdrawn']);
     assert.ok(!JSON.stringify(peek).includes('Far'));
     assert.equal((await as(Q, `select * from list_pending_invitations($1)`, [conv])).length, 0, 'a non-member sees no pending invitations');
     assert.equal((await as(Q, `select * from list_my_conversations()`)).length, 0, 'invitee has no row yet');
@@ -89,7 +89,8 @@ export async function testPendingInvitationAlias({ db, as, svc, t, assert, rejec
     await as(P, `select set_invitation_alias($1,'Tante')`, [a.invitation_id]);
     await db.query(`update invitations set expires_at = now() - interval '2 days' where id=$1`, [a.invitation_id]);
     const row = (await as(P, `select * from list_my_conversations() where id=$1`, [a.conversation_id]))[0];
-    assert.equal(row.pending_invitee, null, 'expired: no live invitee e-mail (existing behaviour)');
+    assert.equal(row.pending_invitee, 'pa-t@test.invalid', 'expired: the invitee e-mail follows the row for the whole 30-day window (bug fix 2026-12-18)');
+    assert.ok(row.pending_invited_at, 'expired: the sent time follows the row too');
     assert.equal(row.pending_alias, 'Tante', 'the nickname is still there so the row is not anonymous');
     await as(P, `select set_invitation_alias($1,'Tante Anne')`, [a.invitation_id]);
     await db.query(`update invitations set revoked_at = now() where id=$1`, [a.invitation_id]);

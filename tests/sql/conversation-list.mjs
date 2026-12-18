@@ -86,6 +86,18 @@ export async function testConversationList({ db, as, svc, t, assert }) {
   });
   await t('Samtaleliste: v1 er uændret (gamle klienter)', async () => {
     const r = await as(A, `select * from list_my_conversations()`);
-    assert.deepEqual(Object.keys(r[0]).sort(), ['color', 'id', 'members', 'others', 'pending_alias', 'pending_invitation_id', 'pending_invitee', 'role']);
+    assert.deepEqual(Object.keys(r[0]).sort(), ['color', 'id', 'members', 'others', 'pending_alias', 'pending_invitation_id', 'pending_invited_at', 'pending_invitee', 'role']);
+  });
+  await t('Samtaleliste: udløbet invitation (over 72 timer, under 30 dage) viser stadig hvem den er til, og hvornår den blev sendt', async () => {
+    const r = (await as(A, `select * from create_email_invitation('list-venter@example.invalid')`))[0];
+    // Sent 10 days ago; the 72-hour acceptance window ran out a week ago, but the row is still pending (renewable < 30 days).
+    await db.query(`update invitations set created_at = now() - interval '10 days', expires_at = now() - interval '7 days' where id = $1`, [r.invitation_id]);
+    for (const fn of ['list_my_conversations', 'list_my_conversations_v2']) {
+      const row = (await as(A, `select * from ${fn}() where id = $1`, [r.conversation_id]))[0];
+      assert.equal(row.pending_invitation_id, r.invitation_id, fn);
+      assert.equal(row.pending_invitee, 'list-venter@example.invalid', fn + ': e-mailen må ikke forsvinde, når invitationen udløber');
+      assert.ok(row.pending_invited_at, fn + ': afsendelsestidspunktet følger med');
+      assert.ok(Math.abs(new Date(row.pending_invited_at).getTime() - (Date.now() - 10 * 86400e3)) < 120e3, fn + ': pending_invited_at er invitationens created_at');
+    }
   });
 }
