@@ -8,6 +8,17 @@ Deno.test("pending invite shows invitee email and M initial, not V", () => {
   assertEquals(d.initial, "M");
 });
 
+Deno.test("pending invite with a sent date names it in the status", () => {
+  const d = convDisplay({ others: [], pending_invitee: "maya@test.invalid" }, true, "12.12.26");
+  assertEquals(d.title, "maya@test.invalid");
+  assertEquals(d.status, "Invitation sendt 12.12.26 — venter på accept");
+  assertEquals(convDisplay({ others: [], pending_invitee: "maya@test.invalid" }, false, "12.12.26").status, "Invitation sent 12.12.26 — awaiting acceptance");
+  // no date (older server) keeps the plain status; joined members never get one
+  assertEquals(convDisplay({ others: [], pending_invitee: "maya@test.invalid" }, true, "").status, "venter på accept");
+  assertEquals(convDisplay({ others: [], pending_invitee: "maya@test.invalid" }, true, null).status, "venter på accept");
+  assertEquals(convDisplay({ others: [{ user_id: "1", email: "maya@test.invalid", alias: null }], pending_invitee: null }, true, "12.12.26").status, null);
+});
+
 Deno.test("no invitee falls back without inventing an identity", () => {
   const d = convDisplay({ others: [], pending_invitee: null }, true);
   assertEquals(d.title, "Venter på den anden part");

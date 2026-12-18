@@ -207,7 +207,7 @@ const others = async (u, cid) => (await as(u, `select others from list_my_conver
 await t('Invitation har ingen modtagernavn', async () => {
   assert.equal((await db.query(`select count(*)::int n from information_schema.columns where table_name='invitations' and column_name='invitee_name'`)).rows[0].n, 0);
   const p = await db.transaction(async tx => { await tx.exec('set local role anon'); return (await tx.query(`select * from peek_invitation('x')`)).fields.map(f => f.name).sort(); });
-  assert.deepEqual(p, ['expires_at', 'invitee_email', 'inviter_email']);
+  assert.deepEqual(p, ['expires_at', 'invitee_email', 'inviter_email', 'withdrawn']);
 });
 await t('Modpart vises som e-mail som standard', async () => { const o = await others(A, em.conversation_id); assert.equal(o[0].email, 'maya@test.invalid'); assert.equal(o[0].alias, null); });
 await t('Kaldenavn er privat for ejeren', async () => {
@@ -880,6 +880,8 @@ const {testPendingInvitationAlias}=await import('./pending-invitation-alias.mjs'
 await testPendingInvitationAlias({db,as,svc,hash,t,assert,rejects});
 const {testPendingInvitationCancel}=await import('./pending-invitation-cancel.mjs');
 await testPendingInvitationCancel({db,as,svc,hash,t,assert,rejects});
+const {testPendingInvitationWithdraw}=await import('./pending-invitation-withdraw.mjs');
+await testPendingInvitationWithdraw({db,as,svc,hash,t,assert,rejects});
 const {testCancelSubscription}=await import('./cancel-subscription.mjs');
 await testCancelSubscription({db,as,svc,hash,t,assert,rejects});
 const {testSignupConsent}=await import('./signup-consent.mjs');

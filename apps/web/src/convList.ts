@@ -19,6 +19,13 @@ export function listTime(iso: string | null | undefined, lang: string, now: Date
   return new Intl.DateTimeFormat(loc, { day: "2-digit", month: "2-digit", year: "2-digit" }).format(d);
 }
 
+/** Calendar date only, dd.mm.yy — the same format listTime uses for older rows. For "Invitation sendt 12.12.26". */
+export function listDate(iso: string | null | undefined, lang: string): string {
+  if (!iso) return "";
+  const d = new Date(iso); if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat(lang === "da" ? "da-DK" : "en-GB", { day: "2-digit", month: "2-digit", year: "2-digit" }).format(d);
+}
+
 /** One-line excerpt, or null when the conversation has no visible message. */
 export function previewText(c: ConvPreview, da: boolean): string | null {
   if (!c.last_at) return null;
