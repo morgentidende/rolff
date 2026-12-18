@@ -12,7 +12,7 @@ async function openLogoutCard(d) {
 }
 
 function cardButtons(card) {
-    const dismiss = [...card.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Bliv logget ind' || b.textContent.trim() === 'Stay logged in');
+    const dismiss = [...card.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Forbliv logget ind' || b.textContent.trim() === 'Stay logged in');
     const ok = [...card.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Log ud' || b.textContent.trim() === 'Log out');
     return { dismiss, ok };
 }
@@ -29,7 +29,7 @@ test('Log ud opens a confirm card and does not sign out until confirmed', { time
         assert.ok(![...card.querySelectorAll('button')].some((b) => /Annuller/.test(b.textContent)));
         const { dismiss, ok } = cardButtons(card);
         assert.ok(dismiss && ok);
-        assert.equal(dismiss.textContent.trim(), 'Bliv logget ind');
+        assert.equal(dismiss.textContent.trim(), 'Forbliv logget ind');
         assert.equal(ok.textContent.trim(), 'Log ud');
         assert.ok(ok.classList.contains('danger'), 'destructive confirm');
         assert.ok(ok.closest('.confirm-actions.end'), 'primary on the right');
@@ -41,7 +41,7 @@ test('Log ud opens a confirm card and does not sign out until confirmed', { time
     }
 });
 
-test('Bliv logget ind, X, outside tap and Back close the card without signing out', { timeout: 10000 }, async () => {
+test('Forbliv logget ind, X, outside tap and Back close the card without signing out', { timeout: 10000 }, async () => {
     const fixture = await env(false);
     const { w, d } = fixture;
     try {
