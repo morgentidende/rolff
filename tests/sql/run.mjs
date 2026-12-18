@@ -608,7 +608,7 @@ await t('Eksport: kun egne data, ingen andres aliaser/ord/feedback; rate limit',
   assert.ok((e.message_reports || []).some((r) => r.message_text === 'FilterReportSnapshotB'));
   const ea = JSON.stringify((await svc(`select export_user_data($1) e`, [A]))[0].e); assert.ok(ea.includes('HemmeligtAlias') && ea.includes('hemmeligtord'));
   assert.ok(!ea.includes('FilterReportSnapshotB'), 'A must not get B\'s filter reports');
-  await svc(`select export_user_data($1)`, [B]); await svc(`select export_user_data($1)`, [B]);
+  // Højst 1 eksport i døgnet (ændret fra 3): B har allerede eksporteret én gang ovenfor.
   await rejects(svc(`select export_user_data($1)`, [B]), /rate_limited/);
   await rejects(as(A, `select export_user_data($1)`, [A]), /permission|denied/);
 });
