@@ -1,11 +1,11 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { strings, type Lang } from "./i18n";
 import { supabase } from "./supabase";
-import { detectTimezone, searchTimezoneRows, timezoneLabel, unlistedZone, warmTimezones } from "./timezones";
+import { detectTimezone } from "./timezones";
 import { daysToWindows, mergeWindows, windowIssues, windowsToDays, type DayState, type WindowIssue } from "./receiveWindows";
 import { peekCard, putCard } from "./cardCache";
 import { CardSkeleton } from "./CardSkeleton";
-import { defaultReceiveWindows, invalidateReceiveTimezone, readReceiveSettings, saveReceiveSettings, syncReceiveTimezone, timezoneDevice, type ReceiveSettingsState, type ReceiveWindow } from "./receiveTimezone";
+import { defaultReceiveWindows, invalidateReceiveTimezone, readReceiveSettings, saveReceiveSettings, syncReceiveTimezone, type ReceiveSettingsState, type ReceiveWindow } from "./receiveTimezone";
 import { showToast } from "./toast";
 /** Debounce for autosave. Pending changes are also flushed as soon as the card closes. */
 export const RECEIVE_AUTOSAVE_MS = 700;
@@ -38,13 +38,6 @@ function nextRange(ranges:{start_minute:number;end_minute:number}[]) {
   if (end<=start || start>1439) return { start_minute: 8*60, end_minute: 9*60 };
   return { start_minute: Math.min(start, 22*60), end_minute: Math.min(start, 22*60)+60 };
 }
-/** Runs `fn` when the browser is idle (never in the middle of the card's open animation or a tap). */
-function whenIdle(fn:()=>void):()=>void {
-  const w=window as typeof window & {requestIdleCallback?:(cb:()=>void,o?:{timeout:number})=>number;cancelIdleCallback?:(h:number)=>void};
-  if(w.requestIdleCallback){const h=w.requestIdleCallback(fn,{timeout:400});return()=>w.cancelIdleCallback?.(h);}
-  const h=setTimeout(fn,0);return()=>clearTimeout(h);
-}
-
 type DayRowProps={day:DayState;flagged:boolean;da:boolean;showCopy:boolean;labels:{from:string;to:string;remove:string};onToggle:(weekday:number)=>void;onSet:(day:number,index:number,field:"start_minute"|"end_minute",v:number)=>void;onAdd:(weekday:number)=>void;onRemove:(weekday:number,index:number)=>void;onCopy:(weekday:number)=>void};
 /** One weekday, Google Business style: name, Åben/Lukket with a switch, one or more from–to windows, and add a window. “Kopiér til alle dage” is shown once, on the first open day. */
 const DayRow=memo(function DayRow({day,flagged,da,showCopy,labels,onToggle,onSet,onAdd,onRemove,onCopy}:DayRowProps) {
@@ -71,58 +64,6 @@ const DayRow=memo(function DayRow({day,flagged,da,showCopy,labels,onToggle,onSet
   </div>;
 });
 
-const zoneOptId=(z:string)=>"timezone-opt-"+z.replace(/[^A-Za-z0-9_-]/g,"_");
-const CheckIcon=()=> <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l5 5 9-11"/></svg>;
-/** Search + app-styled list of all timezones. Only mounted once "Brug en fast tidszone" is chosen. The rows come from a
- *  cached, precomputed index and are memoised, so typing and tapping never rebuild the whole list. */
-const TimezonePicker=memo(function TimezonePicker({lang,zone,extra,onPick}:{lang:Lang;zone:string;extra:string;onPick:(z:string)=>void}) {
-  const da=lang==="da"; const [query,setQuery]=useState(""); const deferred=useDeferredValue(query);
-  const rows=useMemo(()=>searchTimezoneRows(deferred,extra,lang),[deferred,extra,lang]);
-  const listRef=useRef<HTMLDivElement>(null);
-  const [active,setActive]=useState(zone);
-  const activeRef=useRef(active); activeRef.current=active;
-  const rowsRef=useRef(rows); rowsRef.current=rows;
-  const pickRef=useRef(onPick); pickRef.current=onPick;
-  const setList=useCallback((node:HTMLDivElement|null)=>{ listRef.current=node; },[]);
-  useEffect(()=>{
-    const onKey=(e:KeyboardEvent)=>{
-      const root=listRef.current;
-      if(!root||e.target!==root)return;
-      const list=rowsRef.current; if(!list.length)return;
-      const cur=activeRef.current;
-      const i=Math.max(0,list.findIndex(r=>r.zone===cur));
-      if(e.key==="ArrowDown"){e.preventDefault();setActive(list[Math.min(i+1,list.length-1)].zone);}
-      else if(e.key==="ArrowUp"){e.preventDefault();setActive(list[Math.max(i-1,0)].zone);}
-      else if(e.key==="Home"){e.preventDefault();setActive(list[0].zone);}
-      else if(e.key==="End"){e.preventDefault();setActive(list[list.length-1].zone);}
-      else if(e.key==="Enter"||e.key===" "){e.preventDefault();if(cur)pickRef.current(cur);}
-    };
-    document.addEventListener("keydown",onKey);
-    return()=>document.removeEventListener("keydown",onKey);
-  },[]);
-  useEffect(()=>{ setActive(rows.some(r=>r.zone===zone)?zone:(rows[0]?.zone??"")); },[rows,zone]);
-  useEffect(()=>{
-    const root=listRef.current; if(!root||!active)return;
-    const el=Array.from(root.querySelectorAll<HTMLElement>("[data-zone]")).find(n=>n.dataset.zone===active);
-    el?.scrollIntoView({block:"nearest"});
-  },[active,rows]);
-  return <div className="tz-picker">
-    <label htmlFor="timezone-search">{da?"Søg efter by eller land":"Search for city or country"}</label>
-    <input id="timezone-search" name="timezone-search" type="search" autoComplete="off" enterKeyHint="search" value={query} onChange={e=>setQuery(e.target.value)} aria-controls="timezone-results"/>
-    <div id="timezone-results-label" className="tz-list-label">{da?"Tidszoner":"Timezones"}</div>
-    <div ref={setList} id="timezone-results" className="tz-list" role="listbox" tabIndex={0} aria-labelledby="timezone-results-label" aria-activedescendant={active?zoneOptId(active):undefined}>
-      {rows.map(r=>{
-        const selected=r.zone===zone;
-        return <div key={r.zone} id={zoneOptId(r.zone)} role="option" data-zone={r.zone} aria-selected={selected} className={"tz-option-row"+(selected?" is-selected":"")+(r.zone===active?" is-active":"")} onClick={()=>onPick(r.zone)}>
-          <span className="tz-option-check" aria-hidden="true">{selected?<CheckIcon/>:null}</span>
-          <span className="tz-option-label">{r.label}</span>
-        </div>;
-      })}
-    </div>
-    {!rows.length&&<p className="meta" role="status">{da?"Ingen tidszoner fundet.":"No timezones found."}</p>}
-  </div>;
-});
-
 export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=>void}) {
   const da=lang==="da", t=strings[lang];
   // Opens at once: last known settings (cardCache, fetched when the chat opened) are shown instantly and refreshed
@@ -132,10 +73,9 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
   // With nothing saved yet, switching receive times on shows the default 18–19 week. While off, the week is collapsed.
   const shownWindows=(s:ReceiveSettingsState)=>!s.windows.length ? defaultReceiveWindows() : s.windows;
   const [uid,setUid]=useState(cached?.uid??""); const [base,setBase]=useState<ReceiveSettingsState|null>(cached?.s??null);
-  const [enabled,setEnabled]=useState(cached?.s.enabled??false), [zone,setZone]=useState(cached?(cached.s.timezone??detectTimezone()??""):""), [mode,setMode]=useState<"auto"|"fixed">(cached?.s.mode??"auto");
+  const [enabled,setEnabled]=useState(cached?.s.enabled??false);
   const [days,setDays]=useState<DayState[]>(()=>windowsToDays(cached?shownWindows(cached.s):[]));
   const [fresh,setFresh]=useState(false); const dirty=useRef(false), daysTouched=useRef(false);
-  const [takeOver,setTakeOver]=useState(false), [detected,setDetected]=useState<string|null>(detectTimezone);
   const [loading,setLoading]=useState(!cached), [conflict,setConflict]=useState(false);
   const [error,setError]=useState(""), [message,setMessage]=useState(""), [issues,setIssues]=useState<WindowIssue[]>([]), [nudge,setNudge]=useState(false);
   const mounted=useRef(true), saving=useRef(false);
@@ -146,7 +86,7 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
     const adopt=(s:ReceiveSettingsState)=>{
     setBase(s);setEnabled(s.enabled);dirty.current=false;daysTouched.current=false;
     setDays(windowsToDays(shownWindows(s)));
-    setMode(s.mode);setZone(s.timezone??detectTimezone()??"");setTakeOver(false);setConflict(false);setDetected(detectTimezone());
+    setConflict(false);
   };
   const load=async()=>{
     setFresh(false);if(!base)setLoading(true);setError("");setMessage("");
@@ -162,20 +102,18 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
     catch { if(mounted.current){ setBase(null); setError(da?"Modtagetiderne kunne ikke hentes. Prøv igen.":"Could not load receiving times. Please try again."); } }
     finally { if(mounted.current)setLoading(false); }
   };
-  const controllerElsewhere=base?.mode==="auto" && !base.is_controller && !takeOver;
-  const requiresDevice=mode==="auto" && !controllerElsewhere;
-  const autoAvailable=!!detected && !!uid && !!timezoneDevice(uid);
   const windows=useMemo(()=>daysToWindows(days),[days]);
   const needsWindow=enabled && !windows.length;
-  const latestRef=useRef({enabled,windows,mode,zone,takeOver,base,uid,fresh,loading,conflict,detected,controllerElsewhere,autoAvailable,needsWindow,requiresDevice});
-  latestRef.current={enabled,windows,mode,zone,takeOver,base,uid,fresh,loading,conflict,detected,controllerElsewhere,autoAvailable,needsWindow,requiresDevice};
+  const latestRef=useRef({enabled,windows,base,uid,fresh,loading,conflict,needsWindow});
+  latestRef.current={enabled,windows,base,uid,fresh,loading,conflict,needsWindow};
   const saveNow=async():Promise<SaveResult>=>{
     if(saving.current && savePromiseRef.current) return savePromiseRef.current;
     const run=(async():Promise<SaveResult>=>{
       const s=latestRef.current;
       if(!s.base||s.loading||!s.fresh) return "skipped";
       if(!dirty.current) return "skipped";
-      if(s.conflict||!s.zone||(s.requiresDevice&&!s.autoAvailable)) return "skipped";
+      const timezone=detectTimezone()??s.base.timezone??"";
+      if(s.conflict||!timezone) return "skipped";
       if(s.enabled&&s.needsWindow){if(mounted.current)setNudge(true);return "skipped";}
       const found=s.enabled?windowIssues(s.windows).filter(x=>x.kind==="same"):[];
       if(found.length){if(mounted.current)setIssues(found);return "skipped";}
@@ -187,8 +125,7 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
         toSave=merged;
         if(merged!==s.windows && mounted.current) setDays(windowsToDays(merged));
       }
-      const timezone=s.mode==="auto"&&!s.controllerElsewhere&&s.detected?s.detected:s.zone;
-      if(!s.takeOver && s.base.enabled===s.enabled && s.base.mode===s.mode && (s.base.timezone??"")===timezone && sameWindows(s.base.windows,toSave)){
+      if(s.base.is_controller && s.base.enabled===s.enabled && (s.base.timezone??"")===timezone && sameWindows(s.base.windows,toSave)){
         dirty.current=false;
         return "skipped";
       }
@@ -197,7 +134,7 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
       if(mounted.current)setError("");
       try {
         if((await supabase.auth.getSession()).data.session?.user.id!==s.uid)throw new Error("unauthenticated");
-        const result=await saveReceiveSettings(s.uid,conv,s.base,{enabled:s.enabled,windows:toSave,mode:s.mode,timezone,takeOver:s.takeOver});
+        const result=await saveReceiveSettings(s.uid,conv,s.base,{enabled:s.enabled,windows:toSave,mode:"auto",timezone,takeOver:!s.base.is_controller});
         invalidateReceiveTimezone(s.uid);
         putCard(cacheKey,{uid:s.uid,s:result});
         lastSaveRef.current="saved";
@@ -258,18 +195,9 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
     if(on && !days.some(d=>d.on)){daysTouched.current=true;setDays(windowsToDays(defaultReceiveWindows()));}
     changed();
   };
-  const onPickZone=useCallback((z:string)=>{setZone(z);changed();},[changed]);
   const dayLabels=useMemo(()=>({from:t.from,to:t.to,remove:t.remove}),[t]);
-  // The long timezone list is built while the browser is idle and only once "fixed" is chosen: the card itself opens at once.
-  const extraZone=useMemo(()=>unlistedZone(zone),[zone]);
-  const [listReady,setListReady]=useState(false);
-  useEffect(()=>{ if(mode!=="fixed"||listReady)return; return whenIdle(()=>{warmTimezones(extraZone,lang);setListReady(true);}); },[mode,listReady,extraZone,lang]);
-  useEffect(()=>{ if(loading||!base)return; return whenIdle(()=>warmTimezones(extraZone,lang)); },[loading,!!base,extraZone,lang]);
-  const zoneText=useMemo(()=>zone?timezoneLabel(zone,lang):"",[zone,lang]);
-  const detectedText=useMemo(()=>detected?timezoneLabel(detected,lang):"",[detected,lang]);
   if(loading)return <CardSkeleton lang={lang} label={da?"Henter modtagetider…":"Loading receiving times…"} minHeight={500} rows={[60,"gap",90,90,90,90,90,90,90,"gap",45,80]} />;
   if(!base)return <><p className="err" role="alert">{error}</p><button type="button" onClick={()=>void load()}>{da?"Prøv igen":"Try again"}</button></>;
-  const showAuto=mode==="auto"&&!controllerElsewhere&&!!detectedText;
   const copyWeekday=days.find(d=>d.on)?.weekday;
   return <div className="times">
     <fieldset className="receive-fields">
@@ -280,16 +208,8 @@ export function ReceiveSettings({lang,conv}:{lang:Lang;conv:string;onCancel?:()=
       {!enabled&&<p className="meta days-hint" id="days-hint">{da?"Modtagetider er slået fra, så beskeder kommer frem med det samme. Slå dem til for at ændre tiderne.":"Receive times are off, so messages arrive right away. Turn them on to change the times."}</p>}
       <div className={"times-details"+(enabled?" is-open":"")} aria-hidden={!enabled||undefined}>
         <div className="times-details-inner" inert={!enabled||undefined}>
-          <fieldset id="timezone-choices" className="timezone-choices"><legend>{da?"Vælg tidszone":"Choose timezone"}</legend>
-            <label className="switch tz-option"><input type="radio" name="timezone-mode" value="auto" checked={mode==="auto"} onChange={()=>{setMode("auto");setTakeOver(false);setZone(base.mode==="auto"&&!base.is_controller?(base.timezone??""):(detectTimezone()??""));setDetected(detectTimezone());changed();}}/><span className="tz-text"><span className="tz-title">{da?"Følg denne enheds tidszone":"Follow this device’s timezone"}</span>{showAuto&&<span className="tz-value timezone-detected">{detectedText}</span>}</span></label>
-            <label className="switch tz-option"><input type="radio" name="timezone-mode" value="fixed" checked={mode==="fixed"} onChange={()=>{setMode("fixed");setTakeOver(false);changed();}}/><span className="tz-text"><span className="tz-title">{da?"Brug en fast tidszone":"Use a fixed timezone"}</span>{mode==="fixed"&&zoneText&&<span className="tz-value tz-chosen">{zoneText}</span>}</span></label>
-            {mode==="fixed" && (listReady ? <TimezonePicker lang={lang} zone={zone} extra={extraZone} onPick={onPickZone}/> : <div className="tz-picker tz-picker-wait" aria-hidden="true"/>)}
-            {mode==="auto" && controllerElsewhere && <div className="notice"><p>{da?"Modtagetiderne følger en anden enhed.":"Receiving times follow another device."}</p><button type="button" className="ghost" disabled={!autoAvailable} onClick={()=>{setTakeOver(true);setZone(detected??"");changed();}}>{da?"Brug denne enhed":"Use this device"}</button></div>}
-            {mode==="auto"&&takeOver&&<p className="notice">{da?"Denne enhed vil fremover bestemme tidszonen for dine modtagetider.":"This device will control your receiving timezone from now on."}</p>}
-          </fieldset>
-          {requiresDevice&&!autoAvailable&&<p className="notice">{da?"Vi kunne ikke følge denne enheds tidszone. Vælg en fast tidszone.":"We could not follow this device’s timezone. Choose a fixed timezone."}</p>}
           <h3 className="days-title">{da?"Tidsrum for beskeder":"Message times"}</h3>
-          <p className="meta days-hint" id="days-hint-on">{da?"Uden for tiderne venter nye beskeder, til næste tidsrum begynder.":"Outside these times, new messages wait until the next window starts."}</p>
+          <p className="meta days-hint" id="days-hint-on">{da?"Modtagetider betyder, at du kun får nye beskeder i de tidsrum, du vælger her. Beskeder, der kommer uden for tidsrummene, venter og når frem, når næste tidsrum begynder. Tiderne følger altid telefonens tidszone.":"Receive times mean you only get new messages in the times you choose here. Messages that arrive outside the times wait and reach you when the next time window begins. The times always follow your phone’s timezone."}</p>
           <div className="daylist" role="list" aria-describedby="days-hint-on">
             {days.map(day=><DayRow key={day.weekday} day={day} da={da} labels={dayLabels} showCopy={day.weekday===copyWeekday}
               flagged={issues.some(x=>x.kind==="same"?windows[x.index]?.weekday===day.weekday:x.weekday===day.weekday)}
