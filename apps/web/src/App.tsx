@@ -393,7 +393,7 @@ function Faq({ lang }: { lang: Lang }) {
     ["Hvordan blokerer jeg en samtale?", "Når præcis to kan skrive i samtalen (andre der kun læser, tæller ikke): tryk ⋮ → “Blokér samtale”. Så kan ingen længere sende beskeder i samtalen, heller ikke du selv, før du trykker “Afblokér”. Den anden får kun at vide, at beskeden ikke kan sendes – ikke hvem eller hvornår. Blokeringen udløber aldrig af sig selv. Når flere end to kan skrive, kan du ikke blokere hele samtalen. Slå lyden fra, eller forlad samtalen. Se “Når flere end to kan skrive i en chat”."],
     ["Hvad er “Blokerede ord”?", "Et valgfrit filter (slået fra som standard): Under ⋮ → “Blokerede ord” kan du tilføje enkeltord, udtryk på flere ord eller hele sætninger (op til 120 tegn), som ikke må nå frem til dig. Store/små bogstaver og accenter er ligegyldige (fx matcher “dårlig far” også “DÅRLIG FAR” og “darlig far”), og ordene skal stå i samme rækkefølge. Afslutter du med * (fx “pis*”), rammes også ord, der begynder sådan. Listen gælder den samtale, du står i, og er privat. Rammer en besked noget på listen, bliver den ikke leveret – afsenderen får at vide præcis hvilket ord eller udtryk, og at modtageren har blokeret det, og kan omformulere. Derfor skal du bekræfte det for hvert ord. Du kan fjerne ord igen når som helst."],
     ["Hvad er “Blokerede emner”?", "Under ⋮ → “Blokeringer” kan du blokere beskeder ud fra, hvad de handler om – også venlig eller neutral omtale. Skriv fx “omtaler mine forældre” eller “omtaler mit udseende”. “Mine” og “mit” betyder dig som modtager. Listen er privat: afsenderen får kun at vide, at du har blokeret et emne, ikke hvilket. Emner tjekkes af AI, som kan tage fejl; ved usikker betydning beder vi om præcisering, og der er ingen “send alligevel”. Dine emner sendes til AI-tjenesten sammen med beskeden; der er endnu ingen garanti om EU-behandling eller Zero Data Retention. Højst 20 emner."],
-    ["Kan jeg begrænse hvor tit en person skriver?", "Ja. Åbn “Beskedfrekvens” og vælg højst 1 besked pr. minut, pr. 5 minutter, pr. time eller et brugerdefineret antal minutter (1 til 1.440 = 24 timer). Standard er ingen grænse. Det regnes fra personens seneste leverede besked til dig i alle jeres samtaler, hvor præcis to kan skrive; afviste beskeder tæller ikke, vedhæftninger tæller som en besked. For tidlige beskeder gemmes ikke, og afsenderen får at vide, hvornår der kan sendes igen. Muligheden er der kun, når præcis to kan skrive i chatten. Andre, der kun kan læse, tæller ikke. Se “Når flere end to kan skrive i en chat”."],
+    ["Kan jeg begrænse hvor tit en person skriver?", "Ja. Åbn “Beskedfrekvens” og vælg, hvor ofte personen må sende dig beskeder: altid, højst 1 hvert minut, højst 1 hvert 5. minut, højst 1 i timen eller højst 1 i døgnet. Standard er “Altid”, altså ingen grænse. Det regnes fra personens seneste leverede besked til dig i alle jeres samtaler, hvor præcis to kan skrive; afviste beskeder tæller ikke, vedhæftninger tæller som en besked. For tidlige beskeder gemmes ikke, og afsenderen får at vide, hvornår der kan sendes igen. Muligheden er der kun, når præcis to kan skrive i chatten. Andre, der kun kan læse, tæller ikke. Se “Når flere end to kan skrive i en chat”."],
     ["Når flere end to kan skrive i en chat", "Beskedfrekvens, Modtagetider og Blokér (blokér samtale, blokerede ord og emner) kan kun bruges, når præcis to personer kan skrive i chatten. Personer, der kun kan læse med, tæller ikke – så to der skriver og en der kun læser, kan stadig bruge mulighederne. Når flere end to kan skrive, vises mulighederne ikke i den chat, og de gælder ikke dér. Eventuelle gemte indstillinger bliver husket og bruges igen, hvis I senere igen er præcis to der kan skrive."],
     ["Hvad kan de andre se om mig?", "Du logger ind med din e-mail. Din e-mail er også det navn, de andre i samtalen ser – du kan ikke selv vælge et andet navn. Hver person kan give dig et privat kaldenavn, som kun de selv ser (hold fingeren på samtalen). Glemt adgangskode: brug linket på login-siden eller under ⋮ → Konto. Skift e-mail eller adgangskode: ⋮ → Konto. Sletning af konto: ⋮ → Konto."],
     ["Hvad sker der med beskeder, hvis jeg sletter min konto?", "Rolff kan bruges som dokumentation. Det, du skriver og modtager, bliver hos de andre i samtalen – også hvis du senere sletter din konto. Du kan slette din egen kopi, men ikke kræve de andres slettet."],
@@ -421,7 +421,7 @@ function Faq({ lang }: { lang: Lang }) {
     ["How do I block a conversation?", "When exactly two people can write in the conversation (people who can only read do not count): tap ⋮ → “Block conversation”. No one can send messages there, including you, until you tap “Unblock”. The other person is only told the message cannot be sent – not who or when. A block never expires by itself. When more than two can write, you cannot block the whole conversation. Mute it, or leave. See “When more than two people can write in a chat”."],
     ["What are “Blocked words”?", "An optional filter (off by default): under ⋮ → “Blocked words” you can add single words, multi-word expressions or whole sentences (up to 120 characters) that must not reach you. Case and accents are ignored, and words must appear in the same order. Ending with * (e.g. “pis*”) also matches words starting that way. The list applies to the current conversation and is private. If a message hits it, it is not delivered – the sender is told exactly which word or phrase and that the recipient blocked it, and can rephrase. That is why you confirm each word. You can remove words at any time."],
     ["What are “Blocked topics”?", "Under ⋮ → “Blocking lists” you can block messages by what they are about – including friendly or neutral mentions. Try “mentions my parents” or “mentions my appearance”. “My” means you as the recipient. The list is private: the sender is only told that you have blocked a topic, not which one. Topics are checked by AI, which can make mistakes; if the meaning is uncertain we ask for clarification, and there is no “send anyway”. Your topics are sent to the AI service with the message; EU processing and Zero Data Retention are not yet guaranteed. Up to 20 topics."],
-    ["Can I limit how often a person writes?", "Yes. Open “Message frequency” and choose at most 1 message per minute, per 5 minutes, per hour, or a custom number of minutes (1 to 1,440 = 24 hours). Default: no limit. It counts from the person's latest delivered message to you in any of your conversations where exactly two people can write; rejected messages do not count; attachments count as a message. Early messages are not stored and the sender is told when they can send again. The option is only there when exactly two people can write in the chat. People who can only read do not count. See “When more than two people can write in a chat”."],
+    ["Can I limit how often a person writes?", "Yes. Open “Message frequency” and choose how often the person may send you messages: always, at most 1 every minute, at most 1 every 5 minutes, at most 1 an hour or at most 1 a day. The default is “Always”, i.e. no limit. It counts from the person's latest delivered message to you in any of your conversations where exactly two people can write; rejected messages do not count; attachments count as a message. Early messages are not stored and the sender is told when they can send again. The option is only there when exactly two people can write in the chat. People who can only read do not count. See “When more than two people can write in a chat”."],
     ["When more than two people can write in a chat", "Message frequency, receive times and Block (block conversation, blocked words and topics) only work when exactly two people can write in the chat. People who can only read along do not count – so two who write and one who only reads can still use the options. When more than two can write, the options are not available in that chat, and they do not apply there. Any saved settings are kept and used again if it later goes back to exactly two people who can write."],
     ["Who can add an extra person to a conversation?", "Anyone can invite the other parent when creating a conversation. Adding an extra person (e.g. a lawyer) requires that YOU, the inviter, are on “Premium” (79 DKK/month). Other members and the invitee may be on Standard. If you downgrade later, existing members stay."],
     ["What can others see about me?", "You log in with your e-mail. Your e-mail is also the name others in the conversation see – you cannot choose a different name yourself. Each person can give you a private nickname that only they see (press and hold the conversation). Forgot password: use the link on the login page or under ⋮ → Account. Change e-mail or password: ⋮ → Account. Account deletion: ⋮ → Account."],
@@ -2117,21 +2117,31 @@ function announceFreqClose(kind: "saved" | "error", lang: Lang) {
   }, 20);
 }
 
-function parseFreq(fr: string, frC: string): number | null | "invalid" {
+// The fixed choices are the only ones offered. A value stored earlier, when any
+// number of minutes could be typed in ("custom"), is kept as-is and passed through
+// via fr === "legacy" until the user actively picks one of the fixed choices.
+function parseFreq(fr: string, legacyMin: number | null): number | null | "invalid" {
   if (fr === "none") return null;
-  if (fr === "custom") {
-    const iv = Number(frC);
-    if (!Number.isInteger(iv) || iv < 1 || iv > FREQ_MAX) return "invalid";
-    return iv;
-  }
+  if (fr === "legacy") return legacyMin;
   const iv = Number(fr);
   if (!Number.isInteger(iv) || iv < 1 || iv > FREQ_MAX) return "invalid";
   return iv;
 }
 
+// Short answer-style label for a stored interval, used by the "Now:" line and by the
+// extra choice shown while a preserved custom value is still in effect.
+function freqAnswer(iv: number | null, da: boolean): string {
+  if (iv == null) return da ? "Altid" : "Always";
+  if (iv === 1) return da ? "Højest 1 hvert minut" : "At most 1 every minute";
+  if (iv === 5) return da ? "Højest 1 hvert 5. minut" : "At most 1 every 5 minutes";
+  if (iv === 60) return da ? "Højest 1 i timen" : "At most 1 an hour";
+  if (iv === 1440) return da ? "Højest 1 i døgnet" : "At most 1 a day";
+  return da ? `Højest 1 hvert ${iv}. minut` : `At most 1 every ${iv} minutes`;
+}
+
 function PersonSettings({ lang, sender, label }: { lang: Lang; sender: string; label: string }) {
   const da = lang === "da"; const id = sender.slice(0, 8); const titleId = `freq-title-${id}`;
-  const [fr, setFr] = useState("none"); const [frC, setFrC] = useState("");
+  const [fr, setFr] = useState("none"); const [legacyMin, setLegacyMin] = useState<number | null>(null);
   const [cur, setCur] = useState<{ interval_min: number | null } | null>(null);
   const [invalid, setInvalid] = useState("");
   const dirty = useRef(false);
@@ -2139,24 +2149,29 @@ function PersonSettings({ lang, sender, label }: { lang: Lang; sender: string; l
   const saving = useRef(false);
   const savePromise = useRef<Promise<"saved" | "error" | "skipped"> | null>(null);
   const lastSave = useRef<"saved" | "error" | "skipped">("skipped");
-  const latest = useRef({ fr, frC, cur, sender, label });
-  latest.current = { fr, frC, cur, sender, label };
+  const latest = useRef({ fr, legacyMin, cur, sender, label });
+  latest.current = { fr, legacyMin, cur, sender, label };
   const langRef = useRef(lang); langRef.current = lang;
   const timer = useRef(0);
   const mounted = useRef(true);
   const apply = (r: { interval_min: number | null }) => {
     setCur(r); const f = r.interval_min;
-    if (f == null) setFr("none"); else if ([1, 5, 60].includes(f)) setFr(String(f)); else { setFr("custom"); setFrC(String(f)); }
+    // Fixed choices: none, 1, 5, 60, 1440 (a day). Any other stored value is an old
+    // custom interval: keep it exactly (shown as its own choice) until the user
+    // picks a fixed one — it is never silently rounded or lost.
+    if (f == null) { setFr("none"); setLegacyMin(null); }
+    else if ([1, 5, 60, 1440].includes(f)) { setFr(String(f)); setLegacyMin(null); }
+    else { setFr("legacy"); setLegacyMin(f); }
   };
-  const desc = (r: { interval_min: number | null }) => (da ? `Frekvens: ${r.interval_min ? `højst 1 besked pr. ${r.interval_min} min` : "ingen grænse"}.` : `Frequency: ${r.interval_min ? `at most 1 message per ${r.interval_min} min` : "no limit"}.`);
+  const desc = (r: { interval_min: number | null }) => `${da ? "Frekvens" : "Frequency"}: ${freqAnswer(r.interval_min, da)}.`;
   const saveNow = async (): Promise<"saved" | "error" | "skipped"> => {
     if (saving.current && savePromise.current) return savePromise.current;
     const run = (async (): Promise<"saved" | "error" | "skipped"> => {
       const s = latest.current;
       if (!loaded.current || !dirty.current) return "skipped";
-      const iv = parseFreq(s.fr, s.frC);
+      const iv = parseFreq(s.fr, s.legacyMin);
       if (iv === "invalid") {
-        if (mounted.current) setInvalid(da ? `Intervallet skal være et helt antal minutter fra 1 til ${FREQ_MAX} (24 timer).` : `The interval must be whole minutes from 1 to ${FREQ_MAX} (24 hours).`);
+        if (mounted.current) setInvalid(da ? "Ugyldigt valg." : "Invalid choice.");
         return "skipped";
       }
       if ((s.cur?.interval_min ?? null) === iv) { dirty.current = false; return "skipped"; }
@@ -2187,7 +2202,6 @@ function PersonSettings({ lang, sender, label }: { lang: Lang; sender: string; l
   const saveNowRef = useRef(saveNow); saveNowRef.current = saveNow;
   const schedule = () => { window.clearTimeout(timer.current); timer.current = window.setTimeout(() => { void saveNowRef.current(); }, FREQ_AUTOSAVE_MS); };
   const changeFr = (v: string) => { dirty.current = true; setInvalid(""); setFr(v); schedule(); };
-  const changeCustom = (v: string) => { dirty.current = true; setInvalid(""); setFrC(v); schedule(); };
   useEffect(() => {
     mounted.current = true; loaded.current = false; dirty.current = false;
     supabase.from("person_limits").select("interval_min").eq("sender_id", sender).maybeSingle().then(({ data }) => {
@@ -2210,11 +2224,10 @@ function PersonSettings({ lang, sender, label }: { lang: Lang; sender: string; l
   }, [sender]);
   return (
     <div className="person-settings" aria-label={(da ? "Beskedfrekvens for " : "Message frequency for ") + label}>
-      <p className="meta" style={{ marginTop: 0 }}>{da ? `Gælder beskeder fra ${label} til dig i samtaler, hvor præcis to kan skrive. Andre, der kun kan læse, tæller ikke. ${label} ser ventetiden, når grænsen rammer.` : `Applies to messages from ${label} to you in conversations where exactly two people can write. People who can only read do not count. ${label} sees the waiting time when the limit applies.`}</p>
+      <h3 className="freq-title" id={titleId}>{da ? `Hvor ofte må ${label} kunne sende beskeder til dig?` : `How often may ${label} send messages to you?`}</h3>
+      <p className="meta" style={{ marginTop: 0 }}>{da ? `Når grænsen er nået, kan ${label} se, hvornår der kan sendes igen.` : `When the limit is reached, ${label} can see when sending is possible again.`}</p>
       {cur && <p className="freq-now" role="status"><strong>{da ? "Nu: " : "Now: "}</strong>{desc(cur)}</p>}
-      <h3 className="freq-title" id={titleId}>{da ? "Hvor ofte må der komme en besked" : "How often messages may arrive"}</h3>
-      <Choice name={`fr-${id}`} value={fr} set={changeFr} labelledBy={titleId} opts={[["none", da ? "Ingen grænse (standard)" : "No limit (default)"], ["1", da ? "1 pr. minut" : "1 per minute"], ["5", da ? "1 pr. 5 minutter" : "1 per 5 minutes"], ["60", da ? "1 pr. time" : "1 per hour"], ["custom", da ? "Brugerdefineret" : "Custom"]]} />
-      {fr === "custom" && <><label htmlFor={`frc-${id}`}>{da ? `Minutter mellem beskeder (1–${FREQ_MAX})` : `Minutes between messages (1–${FREQ_MAX})`}</label><input id={`frc-${id}`} name="minutes-between" autoComplete="off" type="number" inputMode="numeric" min={1} max={FREQ_MAX} step={1} required value={frC} onChange={(e) => changeCustom(e.target.value)} /></>}
+      <Choice name={`fr-${id}`} value={fr} set={changeFr} labelledBy={titleId} opts={[["none", da ? "Altid" : "Always"], ["1", da ? "Højest 1 hvert minut" : "At most 1 every minute"], ["5", da ? "Højest 1 hvert 5. minut" : "At most 1 every 5 minutes"], ["60", da ? "Højest 1 i timen" : "At most 1 an hour"], ["1440", da ? "Højest 1 i døgnet" : "At most 1 a day"], ...(legacyMin != null ? [["legacy", `${freqAnswer(legacyMin, da)} (${da ? "nuværende indstilling" : "current setting"})`] as [string, string]] : [])]} />
       {invalid && <p className="err" role="alert">{invalid}</p>}
     </div>
   );
